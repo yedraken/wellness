@@ -24,7 +24,10 @@ await until('Do Not Disturb never came on', async () => (await sh('settings get 
 
 await contacts(); await until('An app that isn\u2019t approved stayed open', async () => (await front()) === APP);
 await p.waitForSelector('[role=alert]'); console.log('ok   An unapproved app is sent back');
-await sh('am start -a android.settings.SETTINGS'); await new Promise((r) => setTimeout(r, 5000)); assert.match(await front(), /settings/, 'Settings must always open'); console.log('ok   Settings always opens');
+// Two separate questions: did it open at all, and was it then left alone?
+await sh('am start -W -a android.settings.SETTINGS'); await until('Settings never opened', async () => /settings/.test(await front()));
+for (let i = 0; i < 12; i++) { assert.match(await front(), /settings/, `Settings was taken away after ${i / 2} seconds`); await new Promise((r) => setTimeout(r, 500)); }
+console.log('ok   Settings opens and is left alone');
 await sh(`am start -n ${APP}/.MainActivity`); await p.click('button:has-text("I\u2019m done")');
 await until('Do Not Disturb was left on', async () => (await sh('settings get global zen_mode')) === '0');
 await contacts(); await new Promise((r) => setTimeout(r, 5000)); assert.notEqual(await front(), APP, 'Still holding after the block ended'); console.log('ok   Everything opens again afterwards');

@@ -10,4 +10,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FocusGuardPlugin.class);
         super.onCreate(savedInstanceState);
     }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        FocusGuardService.onScreen();
+    }
 }

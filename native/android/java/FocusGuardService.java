@@ -59,6 +59,7 @@ public class FocusGuardService extends Service {
     );
 
     private static FocusGuardService live;
+    private static volatile long onScreenAt;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::check;
@@ -70,6 +71,8 @@ public class FocusGuardService extends Service {
     private boolean quiet;
     private String current = "";
     private long lookedAt;
+    /** When the newest app the log has told us about came to the front. */
+    private long seenAt;
     private long pulledAt;
     private int pulls;
     private boolean wasHolding;
@@ -94,6 +97,11 @@ public class FocusGuardService extends Service {
         prefs(c).edit().remove("windows").apply();
         if (live != null) live.finish();
         else tidy(c);
+    }
+
+    /** Called when the app itself comes to the front, so we never have to guess that from the log. */
+    static void onScreen() {
+        onScreenAt = System.currentTimeMillis();
     }
 
     static void allow(String id, int minutes) {
@@ -137,6 +145,7 @@ public class FocusGuardService extends Service {
         system = systemApps();
         current = getPackageName();
         lookedAt = System.currentTimeMillis();
+        seenAt = lookedAt;
         check();
         return START_STICKY;
     }
@@ -201,15 +210,17 @@ public class FocusGuardService extends Service {
         UsageStatsManager usage = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
         UsageEvents events = usage.queryEvents(lookedAt - 3000, now);
         UsageEvents.Event e = new UsageEvents.Event();
-        long newest = 0;
         while (events != null && events.hasNextEvent()) {
             events.getNextEvent(e);
             // 1 is "came to the front" on every version (it has had two names).
-            if (e.getEventType() == 1 && e.getTimeStamp() >= newest) {
-                newest = e.getTimeStamp();
+            if (e.getEventType() == 1 && e.getTimeStamp() >= seenAt) {
+                seenAt = e.getTimeStamp();
                 current = e.getPackageName();
             }
         }
+        // The log can run seconds behind on a busy phone. If we've been on screen since the last app it knows
+        // about, that app has already been left, and pulling again could drag someone out of Settings.
+        if (onScreenAt >= seenAt) current = getPackageName();
         lookedAt = now;
     }
 
