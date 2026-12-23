@@ -9,7 +9,7 @@ const srv = spawn('npx', ['vite', 'preview', '--port', '4188', '--strictPort'], 
 const stop = () => { try { process.kill(-srv.pid); } catch { /* gone */ } };
 process.on('exit', stop);
 for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
-const browser = await chromium.launch({ channel: process.env.CHROME ? 'chrome' : undefined });
+const browser = await chromium.launch({ channel: process.env.CHROME ? 'chrome' : 'chromium' });
 const errors = [];
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'en-GB', timezoneId: 'Europe/London' };
 const open = async (opts = {}, init, arg) => {
