@@ -1,0 +1,46 @@
+{
+  "name": "wellness",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p .",
+    "android:sync": "vite build && cap sync android && node scripts/patch-android.mjs",
+    "e2e": "node tests/e2e.mjs",
+    "e2e:extension": "node tests/extension.mjs"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/share": "^8.0.4",
+    "@capawesome-team/capacitor-android-foreground-service": "^8.1.0",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "playwright": "^1.63.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "^1.3.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^3.2.7"
+  }
+}

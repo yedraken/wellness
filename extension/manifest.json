@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Wellness Focus",
+  "version": "1.0.0",
+  "description": "During a deep focus block, only the websites you've approved open. Works with the Wellness study timer.",
+  "minimum_chrome_version": "116",
+  "permissions": ["declarativeNetRequest", "storage", "alarms", "tabs", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://yedraken.github.io/wellness/*", "http://localhost/*", "http://127.0.0.1/*"], "js": ["bridge.js"], "run_at": "document_start" }],
+  "web_accessible_resources": [{ "resources": ["blocked.html"], "matches": ["http://*/*", "https://*/*"] }],
+  "action": { "default_popup": "popup.html", "default_title": "Wellness Focus" },
+  "icons": { "48": "icon-48.png", "128": "icon-128.png" }
+}

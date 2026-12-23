@@ -1,0 +1,67 @@
+# Wellness
+
+A gym, study, breathing and food companion for Android and PC. It builds each session around the equipment your gym has, has a loop-band version for when you're away, and a 15-minute version for when you can't be bothered.
+
+No account, no server and no adverts. Your data stays on your devices.
+
+## Get it
+
+**Android:** once the build has run, download `wellness.apk` from the [latest release](https://github.com/yedraken/wellness/releases/latest), open it on your phone and allow installs from that source. New versions install over the old one and keep your data.
+
+**PC:** turn on Pages (Settings > Pages > Source: GitHub Actions), then run **Actions > Publish the PC version**. Open the address it gives you in Chrome or Edge and choose Install.
+
+## Reminders
+
+On Android they arrive with the app closed. If they're late or missing:
+1. Open Reminders and tap **Send a test**.
+2. In your phone's settings, set Wellness to **Unrestricted** battery use. Samsung, Xiaomi and OnePlus phones are strict about this.
+3. Open the app at least once a week: it plans seven days ahead.
+
+On a PC they only arrive while Wellness is open or minimised. **Get the calendar file** adds your training days to your normal calendar.
+
+## Study and sounds
+
+Under **Mind** there's a study timer (single blocks or Pomodoro), focus music that keeps changing, and twelve other sounds. All of it is generated on the device by `src/core/music.ts` and `src/core/sounds.ts`: no recordings, no downloads and nothing to license.
+
+On Android they keep playing with the screen off, with a Stop button in the notification. If they cut out, set battery use to **Unrestricted** as above.
+
+## Deep focus
+
+**On Android:** open Mind > Study, choose Deep focus and follow the two steps. On Android 15 and newer you'll probably need to open the app's page in your phone's settings, tap the three dots and choose **Allow restricted settings** first, because it wasn't installed from the Play Store.
+
+**On a PC:** download `wellness-focus-extension.zip` from the [latest release](https://github.com/yedraken/wellness/releases/latest) and unzip it. Open `chrome://extensions` or `edge://extensions`, turn on Developer mode, choose **Load unpacked** and pick the folder. It works with the app at `yedraken.github.io/wellness` or on `localhost`. If you host it anywhere else, add that address to `extension/manifest.json` and to `APP` in `extension/background.js`.
+
+The extension asks to read and change all websites because it has to be able to cover any of them. It only acts during a deep focus block, and it records and sends nothing.
+
+## Sync
+
+Use a **private** repository, not this one, which is public. The app checks and refuses public ones.
+
+1. Make a private repository, such as `wellness-data`.
+2. [Make a token](https://github.com/settings/personal-access-tokens/new) for that repository only, with "Contents: Read and write".
+3. In the app, open Settings > Sync and put both in. Do the same on each device.
+
+On a PC you can choose a folder inside Google Drive, Dropbox or OneDrive instead.
+
+The sync file and backups aren't encrypted. Your token is never put in either.
+
+## Working on it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # rules: plans, swaps, progression, reminders, merging, sounds
+npm run build && npm run e2e   # a real browser, with stand-ins for Android and GitHub
+npm run e2e:extension          # the extension, against pretend websites
+```
+
+`src/core` holds the rules and has no interface code. `src/app` is storage, reminders and sync. `src/ui` is the screens. `extension` is the PC helper, and `native/android/java` is deep focus on the phone. To release, raise the version in `package.json` and push to `main`.
+
+`native/android/wellness.keystore` is in this repository on purpose so every build can update the last. It isn't a secret, so only install APKs from your own releases page. Replace it before publishing on Google Play, and see the note about exact alarms in `scripts/patch-android.mjs`.
+
+- [Audit of the original specification](docs/AUDIT.md)
+- [Specification](docs/SPECIFICATION-v3.md)
+
+## Please note
+
+This is general fitness information, not medical advice. Check with a professional first if you have a health condition, an injury or you're pregnant.

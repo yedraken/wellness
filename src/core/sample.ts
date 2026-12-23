@@ -1,0 +1,52 @@
+import { addDays, at, dayKey, fromKey, weekStart } from './dates';
+import { DEFAULT_BANDS, DEFAULT_GYM } from './equipment';
+import { exercise } from './exercises';
+import { nextLoad } from './loads';
+import { plan } from './plans';
+import { buildDay } from './swap';
+import type { Profile, Rec, SetLog } from './types';
+
+/** Eight weeks of made-up training so you can look round before adding your own. */
+export function sampleRecords(now: number): Rec[] {
+  const today = dayKey(now);
+  const out: Rec[] = [];
+  const add = (id: string, kind: Rec['kind'], day: string, data: unknown) => out.push({ id, kind, updatedAt: at(day, '20:00').getTime(), data } as Rec);
+  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
+  add('profile', 'profile', today, p);
+  const start: Record<string, number> = { squat: 60, bench: 45, cablerow: 40, legcurlm: 25, dblateral: 6, rdl: 60, dbohp: 14, pulldown: 40, legpress: 90, dbcurl: 8, pushdown: 15, bss: 10, incdb: 16, dbrow: 18, hipthrust: 60, facepull: 15, calfm: 40 };
+  const load: Record<string, { kg: number; r: number }> = {};
+  const days = plan('full3').list;
+  let n = 0;
+  const first = addDays(weekStart(today), -49);
+  for (let d = first; d < today; d = addDays(d, 1)) {
+    const dow = fromKey(d).getDay();
+    if (p.trainDays.includes(dow) && !(n === 10)) {
+      const pd = days[n % 3], place = n % 7 === 5 ? 'lazy' as const : 'gym' as const;
+      const slots = buildDay(pd, place, 2, p, d).map((s) => {
+        const e = exercise(s.ex);
+        const sets: SetLog[] = Array.from({ length: s.sets }, (_, i) => {
+          if (e.kind === 'time') return { done: true, secs: Math.min(60, 25 + n), rir: 2 };
+          if (e.kind === 'band') return { done: true, band: { bands: ['b2'] }, reps: 12 + ((n + i) % 5), rir: 2 };
+          if (e.kind === 'bodyweight') return { done: true, reps: 8 + ((n + i) % 5), rir: 2 };
+          const l = (load[e.id] ??= { kg: start[e.id] ?? 20, r: s.lo });
+          return { done: true, kg: l.kg, reps: l.r, rir: i === s.sets - 1 ? 1 : 2 };
+        });
+        const l = load[e.id];
+        if (l && place === 'gym') { l.r += 2; if (l.r > s.hi) { l.kg = nextLoad(l.kg, e, p.gym); l.r = s.lo; } }
+        return { slot: s.from, exercise: s.ex, lo: s.lo, hi: s.hi, rest: s.rest, sets };
+      });
+      const t = at(d, '17:40').getTime();
+      add(`sample-s${n}`, 'session', d, { day: d, start: t, end: t + (place === 'lazy' ? 16 : 54) * 60_000, status: 'done', plan: 'full3', planDay: pd.id, place, energy: 2, slots, moodBefore: 2 + (n % 2), moodAfter: 4, lastTouch: t });
+    }
+    if (p.trainDays.includes(dow)) n++;
+    const i = Math.round((fromKey(d).getTime() - fromKey(first).getTime()) / 86_400_000);
+    if (i % 3 === 0) add(`body:${d}`, 'body', d, { day: d, kg: Math.round((81.6 - i * 0.035 + Math.sin(i * 1.7) * 0.5) * 10) / 10 });
+    if (i % 6) add(`fuel:${d}`, 'fuel', d, { day: d, kcal: 2380 + ((i * 137) % 330), protein: 128 + ((i * 29) % 38) });
+    if (i % 2) add(`sample-m${i}`, 'mind', d, { day: d, what: i % 4 === 1 ? 'cooldown' : 'even', secs: 180, before: 3, after: 4 });
+  }
+  [['Flashcards', 1500, 0, true], ['Read chapter 3', 1500, 0, false], ['Practice questions', 3000, 1, true], ['Plan the week', 300, 2, true], ['Tidy up my notes', 1500, 2, true], ['Tidy up my notes', 1500, 3, false], ['Past paper', 3000, 5, true]].forEach(([task, secs, ago, finished], i) => { const d = addDays(today, -(ago as number)); add(`sample-st${i}`, 'study', d, { day: d, start: at(d, `${10 + i}:00`).getTime(), secs, task, finished }); });
+  add('sample-th1', 'thought', today, { day: today, text: 'Text Sam back about Saturday' });
+  add('sample-w1', 'water', today, { day: today, ml: 500 });
+  add('sample-w2', 'water', today, { day: today, ml: 250 });
+  return out;
+}

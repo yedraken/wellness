@@ -1,0 +1,18 @@
+# Puts the browser version online for your PC. Run by hand after turning Pages on:
+# Settings > Pages > Source: GitHub Actions. Only the app goes online; your data stays on your devices.
+name: Publish the PC version
+on: workflow_dispatch
+permissions: { contents: read, pages: write, id-token: write }
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: d
+        uses: actions/deploy-pages@v4

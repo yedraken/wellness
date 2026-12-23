@@ -1,0 +1,125 @@
+import Dexie, { type Table } from 'dexie';
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_BANDS, DEFAULT_GYM } from '../core/equipment';
+import { merge, sameRecords } from '../core/merge';
+import { applyPreset, TYPE_INFO, type NotifySettings } from '../core/notify';
+import { sampleRecords } from '../core/sample';
+import type { Kind, KindMap, Profile, Rec, Session } from '../core/types';
+import { isPreview, local } from './platform';
+
+class DB extends Dexie {
+  records!: Table<Rec, string>;
+  constructor() { super('wellness'); this.version(1).stores({ records: 'id, kind, updatedAt' }); }
+}
+let db: DB | null = null;
+let recs = new Map<string, Rec>();
+let version = 0;
+let clock = 0; // never goes backwards, even if another device's clock is ahead of ours
+let sample = false;
+const subs = new Set<() => void>();
+const writes = new Set<(local: boolean) => void>();
+export let storageProblem: string | null = null;
+
+export const DEFAULT_PROFILE: Profile = {
+  name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: false, gym: DEFAULT_GYM, swaps: {}, avoid: {},
+  fuelMode: 'total', waterTarget: 2000, setupDone: false,
+};
+
+function emit(isLocal: boolean) { version++; cached = null; subs.forEach((f) => f()); writes.forEach((f) => f(isLocal)); }
+export const onWrite = (f: (isLocal: boolean) => void) => { writes.add(f); return () => { writes.delete(f); }; };
+
+export async function openStore(): Promise<void> {
+  if (isPreview || local.get('sample', false)) { startSample(false); return; }
+  try {
+    db = new DB();
+    const all = await db.records.toArray();
+    recs = new Map(all.map((r) => [r.id, r]));
+    clock = all.reduce((a, r) => Math.max(a, r.updatedAt), 0);
+    void navigator.storage?.persist?.().catch(() => false);
+  } catch {
+    db = null;
+    storageProblem = 'This browser is blocking storage, so nothing will be kept after you close it.';
+  }
+  emit(false);
+}
+const stamp = () => (clock = Math.max(Date.now(), clock + 1));
+async function save(r: Rec[]) {
+  if (!db || sample) return;
+  try { await db.records.bulkPut(r); } catch (e) {
+    storageProblem = 'Your last change couldn’t be saved. The device may be full. Export a backup from Settings now.';
+    console.error(e); version++; subs.forEach((f) => f());
+  }
+}
+export function put<K extends Kind>(id: string, kind: K, data: KindMap[K]): void {
+  const r = { id, kind, updatedAt: stamp(), data } as Rec;
+  recs.set(id, r);
+  void save([r]);
+  emit(true);
+}
+export function remove(id: string): void {
+  const r = recs.get(id);
+  if (!r) return;
+  const t = { ...r, updatedAt: stamp(), deleted: true };
+  recs.set(id, t);
+  void save([t]);
+  emit(true);
+}
+export function restore(id: string): void {
+  const r = recs.get(id);
+  if (r) put(id, r.kind, r.data);
+}
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+export const allRecords = () => [...recs.values()];
+/** Folds in entries from a file or another device. Returns true if anything here changed. */
+export async function mergeIn(other: Rec[]): Promise<boolean> {
+  if (sample) return false;
+  const next = merge(allRecords(), other);
+  if (sameRecords(next, allRecords())) return false;
+  recs = new Map(next.map((r) => [r.id, r]));
+  clock = next.reduce((a, r) => Math.max(a, r.updatedAt), clock);
+  await save(next);
+  emit(false);
+  return true;
+}
+export async function eraseAll(): Promise<void> {
+  recs = new Map();
+  if (db && !sample) await db.records.clear();
+  emit(false);
+}
+
+// ── Sample data lives only in memory: it's never saved, synced or mixed with yours.
+export const isSample = () => sample;
+export function startSample(announce = true) { sample = true; local.set('sample', true); recs = new Map(sampleRecords(Date.now()).map((r) => [r.id, r])); if (announce) emit(false); else { version++; cached = null; } }
+export async function endSample() { sample = false; local.set('sample', null); recs = new Map(); await openStore(); }
+
+export interface State {
+  profile: Profile;
+  notify: NotifySettings;
+  sessions: (Session & { id: string })[];
+  active: (Session & { id: string }) | null;
+  list<K extends Kind>(k: K): (KindMap[K] & { id: string; updatedAt: number })[];
+  get<K extends Kind>(k: K, id: string): KindMap[K] | undefined;
+}
+let cached: State | null = null;
+export function state(): State {
+  if (cached) return cached;
+  const live = [...recs.values()].filter((r) => !r.deleted);
+  const list = <K extends Kind>(k: K) => live.filter((r) => r.kind === k).map((r) => ({ ...(r.data as KindMap[K]), id: r.id, updatedAt: r.updatedAt }));
+  const raw = recs.get('profile')?.data as Partial<Profile> | undefined;
+  const n = recs.get('notify')?.data as NotifySettings | undefined;
+  const base = applyPreset('plenty');
+  const sessions = list('session').sort((a, b) => b.start - a.start);
+  return (cached = {
+    profile: { ...DEFAULT_PROFILE, ...raw, gym: { ...DEFAULT_GYM, ...raw?.gym } },
+    // Fill in any reminder types added since these settings were saved.
+    notify: n ? { ...base, ...n, types: Object.fromEntries(TYPE_INFO.map((t) => [t.id, { ...base.types[t.id], ...(n.types[t.id] ?? { on: false }) }])) as NotifySettings['types'] } : base,
+    sessions, active: sessions.find((s) => s.status === 'active') ?? null, list,
+    get: (k, id) => { const r = recs.get(id); return r && !r.deleted && r.kind === k ? (r.data as never) : undefined; },
+  });
+}
+export function useStore(): State {
+  useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => version);
+  return state();
+}
+export const setProfile = (x: Partial<Profile>) => put('profile', 'profile', { ...state().profile, ...x });
+export const setNotify = (x: NotifySettings) => put('notify', 'notify', x);

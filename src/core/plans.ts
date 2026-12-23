@@ -1,0 +1,53 @@
+export interface PlanSlot { ex: string; sets: number; lo: number; hi: number; rest: number }
+export interface PlanDay { id: string; name: string; slots: PlanSlot[] }
+export interface Plan { id: string; name: string; days: number[]; about: string; best: string; list: PlanDay[] }
+
+const s = (ex: string, sets: number, lo: number, hi: number, rest: number): PlanSlot => ({ ex, sets, lo, hi, rest });
+
+export const PLANS: Plan[] = [
+  {
+    id: 'full3', name: 'Full body', days: [1, 3, 5], best: '3 days a week', about: 'Everything, three times a week. The easiest plan to keep going, and missing a day costs you little.',
+    list: [
+      { id: 'a', name: 'Full body A', slots: [s('squat', 3, 5, 8, 150), s('bench', 3, 6, 10, 120), s('cablerow', 3, 8, 12, 90), s('legcurlm', 2, 10, 15, 75), s('dblateral', 2, 12, 20, 60), s('plank', 2, 20, 60, 45)] },
+      { id: 'b', name: 'Full body B', slots: [s('rdl', 3, 6, 10, 150), s('dbohp', 3, 8, 12, 120), s('pulldown', 3, 8, 12, 90), s('legpress', 2, 10, 15, 90), s('dbcurl', 2, 10, 15, 60), s('pushdown', 2, 10, 15, 60)] },
+      { id: 'c', name: 'Full body C', slots: [s('bss', 3, 8, 12, 90), s('incdb', 3, 8, 12, 120), s('dbrow', 3, 8, 12, 90), s('hipthrust', 2, 8, 12, 90), s('facepull', 2, 12, 20, 60), s('calfm', 2, 10, 15, 60)] },
+    ],
+  },
+  {
+    id: 'ul4', name: 'Upper / lower', days: [1, 2, 4, 5], best: '4 days a week', about: 'Upper body twice, lower body twice. More work for each muscle without marathon sessions.',
+    list: [
+      { id: 'u1', name: 'Upper 1', slots: [s('bench', 3, 5, 8, 150), s('row', 3, 6, 10, 120), s('dbohp', 3, 8, 12, 90), s('pulldown', 3, 8, 12, 90), s('dbcurl', 2, 10, 15, 60), s('pushdown', 2, 10, 15, 60)] },
+      { id: 'l1', name: 'Lower 1', slots: [s('squat', 3, 5, 8, 180), s('rdl', 3, 8, 12, 120), s('legextm', 2, 10, 15, 75), s('legcurlm', 2, 10, 15, 75), s('calfm', 3, 10, 15, 60), s('cablecrunch', 2, 10, 15, 60)] },
+      { id: 'u2', name: 'Upper 2', slots: [s('incdb', 3, 8, 12, 120), s('pullup', 3, 5, 10, 120), s('cablefly', 2, 12, 15, 60), s('cablerow', 3, 10, 15, 90), s('dblateral', 3, 12, 20, 60), s('facepull', 2, 12, 20, 60)] },
+      { id: 'l2', name: 'Lower 2', slots: [s('deadlift', 2, 4, 6, 180), s('legpress', 3, 10, 15, 120), s('bss', 2, 8, 12, 90), s('hipthrust', 3, 8, 12, 90), s('calfm', 3, 12, 20, 60), s('plank', 2, 30, 60, 45)] },
+    ],
+  },
+  {
+    id: 'ppl', name: 'Push / pull / legs', days: [1, 3, 5], best: '3 to 6 days a week', about: 'One movement type a day. Best if you can train more than three days; at three, each muscle only gets one day.',
+    list: [
+      { id: 'push', name: 'Push', slots: [s('bench', 3, 5, 8, 150), s('dbohp', 3, 8, 12, 120), s('incdb', 3, 8, 12, 90), s('dblateral', 3, 12, 20, 60), s('pushdown', 3, 10, 15, 60)] },
+      { id: 'pull', name: 'Pull', slots: [s('pullup', 3, 5, 10, 120), s('row', 3, 6, 10, 120), s('cablerow', 2, 10, 15, 90), s('facepull', 3, 12, 20, 60), s('dbcurl', 3, 10, 15, 60)] },
+      { id: 'legs', name: 'Legs', slots: [s('squat', 3, 5, 8, 180), s('rdl', 3, 8, 12, 120), s('legextm', 2, 10, 15, 75), s('legcurlm', 3, 10, 15, 75), s('calfm', 3, 10, 15, 60), s('plank', 2, 30, 60, 45)] },
+    ],
+  },
+  {
+    id: 'busy2', name: 'Busy weeks', days: [2, 6], best: '2 days a week', about: 'Two sessions of four big exercises, about 35 minutes each. Enough to hold what you have and keep building slowly.',
+    list: [
+      { id: 'a', name: 'Busy A', slots: [s('legpress', 3, 8, 12, 120), s('dbbench', 3, 8, 12, 90), s('cablerow', 3, 8, 12, 90), s('plank', 2, 20, 60, 45)] },
+      { id: 'b', name: 'Busy B', slots: [s('dbrdl', 3, 8, 12, 120), s('dbohp', 3, 8, 12, 90), s('pulldown', 3, 8, 12, 90), s('dblunge', 2, 10, 15, 75)] },
+    ],
+  },
+  {
+    id: 'bands3', name: 'Bands anywhere', days: [1, 3, 5], best: '3 days a week', about: 'Built around your loops, for travel or training at home. If you make it to the gym, it swaps back to weights.',
+    list: [
+      { id: 'a', name: 'Bands A', slots: [s('bandsquat', 3, 12, 20, 75), s('bandpushup', 3, 8, 15, 75), s('bandrow', 3, 12, 20, 75), s('bandlateral', 2, 12, 20, 45), s('banddeadbug', 2, 8, 15, 45)] },
+      { id: 'b', name: 'Bands B', slots: [s('bandrdl', 3, 12, 20, 75), s('bandohp', 3, 10, 15, 75), s('bandlatpull', 3, 12, 20, 60), s('bandcurl', 2, 12, 20, 45), s('bandtriceps', 2, 12, 20, 45)] },
+      { id: 'c', name: 'Bands C', slots: [s('bandlunge', 3, 10, 15, 75), s('bandincpress', 3, 10, 15, 75), s('bandbentrow', 3, 12, 20, 75), s('bandpullapart', 3, 12, 20, 45), s('bandcalf', 2, 15, 20, 45)] },
+    ],
+  },
+];
+export const plan = (id: string): Plan => PLANS.find((p) => p.id === id) ?? PLANS[0];
+export const planDayName = (planId: string, dayId: string): string => plan(planId).list.find((d) => d.id === dayId)?.name ?? 'Workout';
+/** Rough length, including rest and moving between things. */
+export const estMinutes = (slots: { sets: number; rest: number }[]): number =>
+  Math.round(slots.reduce((t, x) => t + x.sets * (45 + x.rest) - x.rest * 0.5 + 60, 0) / 60 / 5) * 5 || 5;

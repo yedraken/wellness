@@ -1,0 +1,31 @@
+// On a real Android emulator: starts deep focus, opens something that isn't approved, and checks the app comes back.
+// GitHub runs this after installing the APK. Needs a device on adb.
+import assert from 'node:assert/strict';
+import { _android as android } from 'playwright';
+
+const APP = 'app.yedraken.wellness';
+const [d] = await android.devices();
+const sh = async (c) => (await d.shell(c)).toString().trim();
+const front = async () => ((await sh('dumpsys activity activities')).match(/(?:topResumedActivity|mResumedActivity)[^\n]*? ([\w.]+)\/[\w.$]+/) ?? [])[1] ?? '';
+const until = async (what, f, secs = 15) => { for (let i = 0; i < secs * 2; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 500)); } assert.fail(`${what} (in front: ${await front()})`); };
+const contacts = () => sh('am start -a android.intent.action.VIEW -d content://contacts/people/');
+
+for (const c of [`appops set ${APP} GET_USAGE_STATS allow`, `appops set ${APP} SYSTEM_ALERT_WINDOW allow`, `cmd notification allow_dnd ${APP}`, `pm grant ${APP} android.permission.POST_NOTIFICATIONS`, `am force-stop ${APP}`, `am start -W -n ${APP}/.MainActivity`]) await sh(c);
+const p = await (await d.webView({ pkg: APP })).page();
+await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")'); await p.click('button:has-text("Not now")');
+await p.waitForSelector('text=Coming up');
+await p.evaluate(() => { location.hash = '/study'; });
+await p.getByRole('radio', { name: 'Deep focus' }).click();
+await p.waitForSelector('button:has-text("Start deep focus")'); // both permissions seen
+await p.click('button:has-text("Choose apps to approve")'); await p.waitForSelector('dialog [role=switch]'); // the phone's real apps are listed
+await p.click('[aria-label="Close"]');
+await p.click('button:has-text("Start deep focus")'); await p.waitForSelector('text=Deep focus');
+await until('Do Not Disturb never came on', async () => (await sh('settings get global zen_mode')) === '1');
+
+await contacts(); await until('An app that isn\u2019t approved stayed open', async () => (await front()) === APP);
+await p.waitForSelector('[role=alert]'); console.log('ok   An unapproved app is sent back');
+await sh('am start -a android.settings.SETTINGS'); await new Promise((r) => setTimeout(r, 5000)); assert.match(await front(), /settings/, 'Settings must always open'); console.log('ok   Settings always opens');
+await sh(`am start -n ${APP}/.MainActivity`); await p.click('button:has-text("I\u2019m done")');
+await until('Do Not Disturb was left on', async () => (await sh('settings get global zen_mode')) === '0');
+await contacts(); await new Promise((r) => setTimeout(r, 5000)); assert.notEqual(await front(), APP, 'Still holding after the block ended'); console.log('ok   Everything opens again afterwards');
+await d.close(); process.exit(0);

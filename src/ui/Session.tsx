@@ -1,0 +1,255 @@
+import { Check, ChevronDown, ExternalLink, Play, RefreshCw } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { clock } from '../core/dates';
+import { exercise } from '../core/exercises';
+import { bandKey, bandLabel, bandLadder, barFor, nextLoad, platesFor, prevLoad, rung, warmups } from '../core/loads';
+import { planDayName } from '../core/plans';
+import { working } from '../core/progress';
+import { prs, sessionsIn, streak, weeklyTarget } from '../core/stats';
+import { alternatives } from '../core/swap';
+import { dayKey, weekStart } from '../core/dates';
+import { PLACES, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
+import { addRest, addSet, adviceFor, changeSet, finishSession, getRest, onRest, removeSet, setMood, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
+import { keepAwake, tick, wakeSound } from '../app/sound';
+import { remove, restore, useStore } from '../app/store';
+import { Loops, PlateStack, WeekBar } from './art';
+import { Choice, Sheet, Stepper, toast } from './bits';
+
+export function useNow(ms: number, on = true) {
+  const [, f] = useState(0);
+  useEffect(() => { if (!on) return; const t = setInterval(() => f((x) => x + 1), ms); return () => clearInterval(t); }, [ms, on]);
+  return Date.now();
+}
+export function RestBar() {
+  const r = useSyncExternalStore(onRest, getRest);
+  const now = useNow(250, !!r);
+  if (!r) return null;
+  const left = Math.max(0, r.ends - now) / 1000;
+  return (
+    <div className="floor border-t-2 border-line" role="timer" aria-label="Rest timer">
+      <div className="h-1.5 bg-yellow origin-left" style={{ transform: `scaleX(${Math.min(1, left / r.total)})` }} />
+      <div className="flex items-center gap-3 px-4 py-2">
+        <span className="flex-1 min-w-0"><span className="wide text-[1.625rem] block">{clock(Math.ceil(left))}</span><span className="block text-soft text-[0.875rem] leading-tight">{r.next}</span></span>
+        <button className="btn btn-sm" onClick={() => addRest(30)}>+30 s</button>
+        <button className="btn btn-sm" onClick={stopRest}>Skip</button>
+      </div>
+    </div>
+  );
+}
+
+export function SessionScreen({ go }: { go: (r: string) => void }) {
+  const st = useStore();
+  const s = st.active;
+  const [open, setOpen] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  const now = useNow(15_000);
+  useEffect(() => { keepAwake(true); return () => keepAwake(false); }, []);
+  if (!s) return <div className="p-6"><p className="mb-4">No workout’s running.</p><button className="btn btn-go" onClick={() => go('/')}>Back to today</button></div>;
+  const left = (l: SlotLog) => !l.skipped && l.sets.some((x) => !x.done);
+  const cur = open !== null && open < s.slots.length ? open : s.slots.findIndex(left);
+  const done = s.slots.reduce((a, l) => a + working(l).length, 0), all = s.slots.reduce((a, l) => a + (l.skipped ? working(l).length : l.sets.length), 0);
+  const end = () => { const id = finishSession(); if (id) go(`/done/${id}`); };
+  const bin = () => { remove(s.id); stopRest(); go('/'); toast('Workout deleted', () => restore(s.id)); };
+  return (
+    <div className="floor min-h-full">
+      <div className="max-w-2xl mx-auto px-4 py-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="h-page">{planDayName(s.plan, s.planDay)}</h1>
+            <p className="text-soft mt-1">{PLACES.find((p) => p.id === s.place)!.name}, {Math.max(0, Math.round((now - s.start) / 60_000))} min in. {done} of {all} sets done.</p>
+          </div>
+          <button className="btn btn-sm" onClick={() => (done === all && done ? end() : setAsking(true))}>Finish</button>
+        </div>
+        {s.moodBefore === undefined && !done && (
+          <div className="mt-4"><p className="text-soft mb-2">How do you feel? Optional; you’ll see the difference afterwards.</p><Mood value={undefined} onChange={(v) => setMood('moodBefore', v)} /></div>
+        )}
+        <ol className="rows mt-4 border-t border-b border-line">
+          {s.slots.map((l, i) => <li key={`${i}${l.exercise}`}><Slot l={l} i={i} open={i === cur} onOpen={() => setOpen(i === cur ? -1 : i)} onNext={() => setOpen(null)} /></li>)}
+        </ol>
+        {done === all && done > 0 && <button className="btn btn-go w-full mt-5" onClick={end}>Finish workout</button>}
+      </div>
+      {asking && (
+        <Sheet title={done ? 'Finish here?' : 'Nothing logged yet'} onClose={() => setAsking(false)}>
+          <p className="mb-4">{done ? `You’ve done ${done} of ${all} sets. Stopping early still counts towards your week.` : 'Delete this workout, or carry on and tick off a set.'}</p>
+          <div className="grid gap-2">
+            {done > 0 && <button className="btn btn-go" onClick={end}>Finish and save</button>}
+            <button className="btn" onClick={() => setAsking(false)}>Keep going</button>
+            <button className="btn btn-bad" onClick={bin}>Delete this workout</button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+const range = (l: { lo: number; hi: number }, e: Exercise) => `${l.lo}–${l.hi} ${e.kind === 'time' ? 'seconds' : 'reps'}${e.sides ? ' each side' : ''}`;
+
+function Slot({ l, i, open, onOpen, onNext }: { l: SlotLog; i: number; open: boolean; onOpen: () => void; onNext: () => void }) {
+  const { profile, active } = useStore();
+  const e = exercise(l.exercise);
+  const [swap, setSwap] = useState(false);
+  const a = adviceFor(l.exercise, l.lo, l.hi, active ?? undefined);
+  const n = working(l).length, complete = n === l.sets.length;
+  const kg = l.sets.find((x) => !x.done)?.kg ?? l.sets[0]?.kg;
+  const plates = e.kind === 'barbell' && kg ? platesFor(kg, barFor(e, profile.gym), profile.gym.plates) : null;
+  const warm = e.kind === 'barbell' && kg && !n ? warmups(kg, e, profile.gym) : [];
+  const lastDone = [...l.sets.keys()].filter((k) => l.sets[k].done).pop();
+  return (
+    <section>
+      <button className="w-full min-h-16 py-3 flex items-center gap-3 text-left" aria-expanded={open} onClick={onOpen}>
+        <span className="flex-1 min-w-0">
+          <span className={`block h-sec ${l.skipped ? 'line-through text-soft' : ''}`}>{e.name}</span>
+          <span className="block text-soft text-[0.9375rem]">{l.skipped ? 'Skipped' : `${l.sets.length} × ${range(l, e)}`}</span>
+        </span>
+        {complete ? <Check className="text-good" aria-label="Done" /> : <span className="num text-soft">{n}/{l.sets.length}</span>}
+        <ChevronDown className={open ? 'rotate-180' : ''} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="pb-5">
+          {l.skipped ? <button className="btn btn-sm" onClick={() => skipSlot(i, false)}>Put it back</button> : <>
+            <p className="mb-3">{a.why}{a.tryInstead && <button className="btn btn-quiet btn-sm" onClick={() => swapSlot(i, a.tryInstead!, 'fancy')}>Switch now</button>}</p>
+            {e.kind === 'barbell' && (
+              <div className="flex items-center gap-3 mb-3 text-[0.9375rem]">
+                {plates && <PlateStack plates={plates} />}
+                <div>{kg ? plates ? <p>{plates.length ? <>Each side: <b>{plates.join(' + ')} kg</b></> : 'Just the bar'}</p> : <p className="text-bad">Your gym’s plates can’t make {kg} kg.</p> : <p>Start with the empty bar ({barFor(e, profile.gym)} kg) and add weight until it feels right.</p>}
+                  {warm.length > 0 && <p className="text-soft">Warm up: {warm.map((w) => `${w.kg} × ${w.reps}`).join(', ')}</p>}</div>
+              </div>
+            )}
+            {e.note && <p className="mb-3 text-soft">{e.note}</p>}
+            <div className="grid gap-2">
+              <div className="setrow text-soft text-sm" aria-hidden="true"><span /><span className="text-center">{e.kind === 'band' ? 'Band' : e.kind === 'bodyweight' || e.kind === 'time' ? '' : e.kind === 'dumbbell' ? 'kg each' : 'kg'}</span><span className="text-center">{e.kind === 'time' ? 'Seconds' : 'Reps'}</span><span className="text-center">Done</span></div>
+              {l.sets.map((x, k) => (
+                <div key={k}>
+                  <SetRow e={e} s={x} i={i} n={k} />
+                  {k === lastDone && <Rir s={x} onChange={(rir) => { changeSet(i, k, { rir }); }} />}
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <button className="btn btn-sm" onClick={() => setSwap(true)}><RefreshCw size={18} aria-hidden="true" />Swap</button>
+              <button className="btn btn-sm" onClick={() => addSet(i)}>Add set</button>
+              {l.sets.length > 1 && !l.sets[l.sets.length - 1].done && <button className="btn btn-sm" onClick={() => removeSet(i)}>Drop a set</button>}
+              {!n && <button className="btn btn-sm" onClick={() => { skipSlot(i, true); onNext(); }}>Skip</button>}
+            </div>
+            <HowTo e={e} />
+          </>}
+        </div>
+      )}
+      {swap && <SwapSheet i={i} l={l} onClose={() => setSwap(false)} />}
+    </section>
+  );
+}
+export function HowTo({ e, open }: { e: Exercise; open?: boolean }) {
+  return (
+    <details className="mt-4" open={open}>
+      <summary className="min-h-11 flex items-center font-semibold">How to do it</summary>
+      <ul className="list-disc pl-5 grid gap-1">{e.cues.map((c) => <li key={c}>{c}</li>)}</ul>
+      <a className="inline-flex items-center gap-1.5 min-h-11" target="_blank" rel="noreferrer" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} how to form`)}`}>Find a video on YouTube<ExternalLink size={16} aria-hidden="true" /></a>
+    </details>
+  );
+}
+function Rir({ s, onChange }: { s: SetLog; onChange: (n: number) => void }) {
+  return (
+    <div className="mt-2 mb-1">
+      <p className="text-soft text-[0.9375rem] mb-1.5">How many more could you have done?</p>
+      <Choice label="Reps left" value={s.rir} onChange={onChange} options={[{ id: 0, name: 'None' }, { id: 1, name: '1' }, { id: 2, name: '2' }, { id: 3, name: '3 or more' }]} />
+    </div>
+  );
+}
+function SetRow({ e, s, i, n }: { e: Exercise; s: SetLog; i: number; n: number }) {
+  const { profile } = useStore();
+  const [pick, setPick] = useState(false);
+  const [timing, setTiming] = useState<number | null>(null);
+  const t = e.kind === 'time';
+  const val = t ? s.secs : s.reps;
+  const setVal = (v: number | undefined) => changeSet(i, n, t ? { secs: v } : { reps: v });
+  const jump = t ? 5 : 1;
+  const weights = e.kind === 'barbell' || e.kind === 'dumbbell' || e.kind === 'machine';
+  const now = useNow(200, timing !== null);
+  const held = timing === null ? 0 : Math.floor((now - timing) / 1000);
+  const goal = s.secs ?? 30;
+  useEffect(() => { if (timing !== null && held >= goal) { setTiming(null); tick(); tickSet(i, n); } }, [held, goal, timing, i, n]);
+  const done = () => {
+    if (!s.done && weights && s.kg === undefined) { toast('Add the weight first'); return; }
+    if (!s.done && !val) { toast(t ? 'Add the seconds first' : 'Add your reps first'); return; }
+    tickSet(i, n);
+  };
+  return (
+    <div className="setrow">
+      <span className="num text-soft text-center">{n + 1}</span>
+      {weights ? <Stepper label={`Weight for set ${n + 1}`} value={s.kg} onChange={(kg) => changeSet(i, n, { kg })} down={() => changeSet(i, n, { kg: s.kg === undefined ? undefined : prevLoad(s.kg, e, profile.gym) })} up={() => changeSet(i, n, { kg: s.kg === undefined ? (e.kind === 'barbell' ? barFor(e, profile.gym) : e.kind === 'dumbbell' ? profile.gym.dbMin : profile.gym.machineStep) : nextLoad(s.kg, e, profile.gym) })} />
+        : e.kind === 'band' ? <button className="flex items-center gap-1 rounded-lg border-[1.5px] border-[var(--control)] bg-sunk min-h-14 px-1 text-left text-[0.875rem] leading-tight font-semibold" onClick={() => setPick(true)} aria-label={`Band for set ${n + 1}: ${bandLabel(s.band, profile.bands)}`}><Loops load={s.band} bands={profile.bands} size={38} /><span className="min-w-0">{bandLabel(s.band, profile.bands)}</span></button>
+          : t ? <button className="btn !px-2 !min-h-14" disabled={s.done} onClick={() => { wakeSound(); if (timing === null) setTiming(Date.now()); else { changeSet(i, n, { secs: Math.max(1, held) }); setTiming(null); tickSet(i, n); } }}>{timing === null ? <><Play size={18} aria-hidden="true" />Start</> : `Stop, ${held} s`}</button>
+            : <span className="text-soft text-center text-[0.9375rem]">Bodyweight</span>}
+      <Stepper label={`${t ? 'Seconds' : 'Reps'} for set ${n + 1}`} value={val} onChange={setVal} down={() => setVal(Math.max(t ? 5 : 1, (val ?? 0) - jump))} up={() => setVal((val ?? 0) + jump)} />
+      <button className="tick" aria-pressed={s.done} aria-label={`Set ${n + 1} done`} onClick={done}><Check aria-hidden="true" /></button>
+      {pick && <BandSheet value={s.band} onClose={() => setPick(false)} onPick={(band) => { changeSet(i, n, { band }); setPick(false); }} />}
+    </div>
+  );
+}
+function BandSheet({ value, onPick, onClose }: { value?: BandLoad; onPick: (b: BandLoad) => void; onClose: () => void }) {
+  const { profile } = useStore();
+  const ladder = bandLadder(profile.bands), cur = rung(value, profile.bands);
+  return (
+    <Sheet title="Which band?" onClose={onClose}>
+      <p className="text-soft mb-3">Easiest at the top. “Slow lower” means three seconds on the way back.</p>
+      <div className="rows">{ladder.map((b, k) => (
+        <button key={bandKey(b)} className="w-full flex items-center gap-3 min-h-14 text-left" onClick={() => onPick(b)}><Loops load={b} bands={profile.bands} size={42} /><span className="flex-1 font-medium">{bandLabel(b, profile.bands)}</span>{k === cur && <Check aria-label="Selected" />}</button>
+      ))}</div>
+    </Sheet>
+  );
+}
+const WHYS: { id: Why; name: string; after: string }[] = [
+  { id: 'taken', name: 'It’s busy', after: 'Just for today.' }, { id: 'missing', name: 'Not here', after: 'Your plan will use this one here from now on.' },
+  { id: 'hurts', name: 'It hurts', after: 'These are the gentler options, and the old one stays out for two weeks. If the pain is sharp, or still there after a few days, see a GP or physio.' }, { id: 'fancy', name: 'Fancy a change', after: 'Just for today.' },
+];
+function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => void }) {
+  const { profile, active } = useStore();
+  const [why, setWhy] = useState<Why>('taken');
+  const [any, setAny] = useState(false);
+  if (!active) return null;
+  const used = active.slots.map((x) => x.exercise);
+  const here = alternatives(l.exercise, active.place, profile, dayKey(), used, why === 'hurts').slice(0, 7);
+  const bands = active.place === 'gym' ? alternatives(l.exercise, 'bands', profile, dayKey(), used).filter((e) => e.kind === 'band' && !here.includes(e)).slice(0, 3) : [];
+  return (
+    <Sheet title={`Swap ${exercise(l.exercise).name.toLowerCase()}`} onClose={onClose}>
+      <p className="mb-2 font-medium">Why?</p>
+      <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Reason">{WHYS.map((w) => <button key={w.id} className="chip" aria-pressed={why === w.id} onClick={() => setWhy(w.id)}>{w.name}</button>)}</div>
+      <p className="text-soft mb-3">{WHYS.find((w) => w.id === why)!.after}</p>
+      <div className="rows">
+        {[...here, ...(any ? bands : [])].map((e) => (
+          <button key={e.id} className="w-full text-left min-h-14 py-2 flex items-center gap-3" onClick={() => { swapSlot(i, e.id, why); onClose(); toast(`Swapped to ${e.name.toLowerCase()}`); }}>
+            <span className="flex-1"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{e.kind === 'band' ? 'Loop band' : e.kind === 'bodyweight' ? 'Bodyweight' : e.kind === 'time' ? 'Hold' : e.kind === 'machine' ? 'Machine or cable' : e.kind === 'dumbbell' ? 'Dumbbells' : 'Bar'}</span></span>
+          </button>
+        ))}
+      </div>
+      {!here.length && !bands.length && <p>Nothing else here works the same muscle. Skip it, and it’ll be back next time.</p>}
+      {bands.length > 0 && !any && <button className="btn btn-quiet mt-2" onClick={() => setAny(true)}>Show band versions too</button>}
+    </Sheet>
+  );
+}
+
+const many = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const FACES = ['Rough', 'Low', 'OK', 'Good', 'Great'];
+export function Mood({ value, onChange }: { value: number | undefined; onChange: (v: number) => void }) {
+  return <Choice label="How you feel" value={value} onChange={onChange} options={FACES.map((name, i) => ({ id: i + 1, name: <span className="text-[0.9375rem]">{name}</span> }))} />;
+}
+export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) {
+  const st = useStore();
+  const s = st.sessions.find((x) => x.id === id);
+  if (!s) return <div className="p-6"><p className="mb-4">That workout isn’t here any more.</p><button className="btn" onClick={() => go('/')}>Back to today</button></div>;
+  const best = prs(s, st.sessions.filter((x) => x.status === 'done'));
+  const wk = sessionsIn(weekStart(s.day), st.sessions).length, target = weeklyTarget(st.profile), k = streak(st.sessions, target, dayKey());
+  const up = s.moodBefore && s.moodAfter ? s.moodAfter - s.moodBefore : null;
+  return (
+    <div className="floor min-h-full"><div className="max-w-2xl mx-auto px-4 py-6 grid gap-6">
+      <div><h1 className="h-page">{wk > target ? 'That’s one extra' : wk === target ? 'That’s your week done' : 'That’s one more on the bar'}</h1>
+        <p className="text-soft mt-1">{many(Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60_000)), 'minute')}, {many(s.slots.reduce((a, l) => a + working(l).length, 0), 'set')}. {wk} of {target} this week{k.weeks > 1 ? `, and ${k.weeks} good weeks in a row` : ''}.</p></div>
+      <WeekBar done={wk} target={target} />
+      {best.length > 0 && <section><h2 className="h-sec mb-2">New bests</h2><ul className="rows border-y border-line">{best.map((b) => <li key={b.exercise} className="py-3"><b>{exercise(b.exercise).name}</b><span className="block text-soft">{b.text}</span></li>)}</ul></section>}
+      <section><h2 className="h-sec mb-2">How do you feel now?</h2><Mood value={s.moodAfter} onChange={(v) => setMood('moodAfter', v, id)} />
+        {up !== null && <p className="mt-2">{up > 0 ? `Better than when you started. Remember that next time you can’t be bothered.` : up === 0 ? 'About the same as when you started.' : 'Some days take more than they give. Eat, sleep and go easy tomorrow.'}</p>}</section>
+      <div className="grid gap-2"><button className="btn btn-go" onClick={() => go('/breathe/cooldown')}>Cool down for 3 minutes</button><button className="btn" onClick={() => go('/')}>Done</button></div>
+    </div></div>
+  );
+}

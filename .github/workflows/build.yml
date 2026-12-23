@@ -1,0 +1,84 @@
+# Runs on every push to main, or by hand (Actions > Build > Run workflow).
+# Tests everything, builds the Android app, and publishes wellness.apk and the browser extension under Releases when the
+# version in package.json is new.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run e2e:extension
+      - run: cd extension && zip -r ../wellness-focus-extension.zip .
+      - uses: actions/upload-artifact@v4
+        with: { name: wellness-extension, path: wellness-focus-extension.zip }
+      - uses: actions/upload-artifact@v4
+        with: { name: wellness-web, path: dist }
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add android && npx cap sync android && node scripts/patch-android.mjs
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk ../wellness.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: wellness-apk, path: wellness.apk }
+  phone:
+    name: Opens and holds deep focus on an Android emulator
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: wellness-apk }
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash tests/android-smoke.sh wellness.apk && node tests/android-focus.mjs }
+  release:
+    needs: android
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: wellness-apk }
+      - uses: actions/download-artifact@v4
+        with: { name: wellness-extension }
+      - name: Publish when the version is new
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          gh release view "$V" >/dev/null 2>&1 && { echo "$V is already published"; exit 0; }
+          gh release create "$V" wellness.apk wellness-focus-extension.zip --title "Wellness $V" --notes "Phone: download wellness.apk, open it and allow installs from this source. PC: wellness-focus-extension.zip is the optional deep focus helper for Chrome and Edge." --target "$GITHUB_SHA"

@@ -1,0 +1,91 @@
+import { Apple, Bell, Brain, ChartNoAxesColumn, Dumbbell, House, Settings as Gear } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { startNotifier } from '../app/notifier';
+import { isAndroid, isPreview } from '../app/platform';
+import { endSample, isSample, state, storageProblem, useStore } from '../app/store';
+import { startSession } from '../app/session';
+import { addWater, Today } from './Today';
+import { Breathe } from './Breathe';
+import { Toaster } from './bits';
+import { Food } from './Food';
+import { Progress } from './Progress';
+import { Reminders } from './Reminders';
+import { DoneScreen, RestBar, SessionScreen } from './Session';
+import { Settings } from './Settings';
+import { Setup } from './Setup';
+import { Train } from './Train';
+import { Sounds } from './Sounds';
+import { StudyExtras } from './PopOut';
+import { Study, useStudy } from './Study';
+import { mixName } from '../core/sounds';
+import { clock } from '../core/dates';
+import { stop, useAmbient } from '../app/ambient';
+import { elapsed, remaining } from '../app/study';
+import { useNow } from './Session';
+
+const NAV = [['/', 'Today', House], ['/train', 'Train', Dumbbell], ['/breathe', 'Mind', Brain], ['/food', 'Food', Apple], ['/progress', 'Progress', ChartNoAxesColumn]] as const;
+const read = () => decodeURI(location.hash.slice(1)) || '/';
+export const go = (r: string) => { if (read() === r) window.scrollTo(0, 0); else location.hash = r; };
+
+/** What's still going when you've moved to another screen. */
+function NowBar({ top }: { top: string }) {
+  const r = useStudy(), a = useAmbient(), running = !!r && (r.phase === 'focus' || r.phase === 'break');
+  const now = useNow(1000, running && !!r?.since);
+  if (running && top !== '/study') return <a href="#/study" className="floor border-t-2 border-line flex items-center gap-3 px-4 min-h-14 no-underline"><span className="wide text-[1.25rem] text-chalk">{clock(r.total ? Math.ceil(remaining(r, now)) : elapsed(r, now))}</span><span className="flex-1 min-w-0 truncate text-soft">{r.phase === 'break' ? 'Break' : r.task || 'Studying'}</span><span className="font-semibold text-link">Open</span></a>;
+  if (a.on && !['/study', '/sounds', '/breathe'].includes(top)) return <div className="floor border-t-2 border-line flex items-center gap-3 pl-4 pr-2 min-h-14"><a href="#/sounds" className="flex-1 min-w-0 truncate text-chalk no-underline py-3">{mixName(a.mixes[a.slot])} playing</a><button className="btn btn-sm" onClick={() => stop()}>Stop</button></div>;
+  return null;
+}
+export function App() {
+  const st = useStore();
+  const [route, setRoute] = useState(read);
+  const main = useRef<HTMLElement>(null), first = useRef(true);
+  useEffect(() => { const f = () => setRoute(read()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const [path, q] = route.split('?'), seg = path.split('/').filter(Boolean);
+  useEffect(() => { window.scrollTo(0, 0); if (first.current) first.current = false; else main.current?.focus({ preventScroll: true }); }, [path]);
+  useEffect(() => {
+    void startNotifier({
+      // "Train" reminders land on Today, where the workout starts, or on the workout that's already open.
+      go: (r) => go(r.startsWith('/train') ? (state().active ? '/session' : `/${r.includes('?') ? r.slice(r.indexOf('?')) : ''}`) : r),
+      act: (a, n) => {
+        if (a === 'water') return addWater(250);
+        if (a === 'food') return go('/food');
+        if (a === 'breathe') return go(n.type === 'winddown' ? '/breathe/478' : '/breathe/cooldown');
+        if (a === 'study') return go('/study');
+        if (a === 'start' || a === 'lazy') { if (!state().active) startSession(a === 'lazy' ? 'lazy' : state().sessions.find((s) => s.place !== 'lazy')?.place ?? 'gym', 2); return go('/session'); }
+        go(state().active ? '/session' : '/');
+      },
+    });
+  }, []);
+  useEffect(() => {
+    if (!isAndroid) return;
+    let off = () => {};
+    void import('@capacitor/app').then(async ({ App: A }) => {
+      const h = await A.addListener('backButton', () => { const d = document.querySelector<HTMLDialogElement>('dialog[open]'); if (d) d.close(); else if (read() === '/') void A.minimizeApp(); else if (history.length > 1) history.back(); else go('/'); });
+      off = () => void h.remove();
+    });
+    return () => off();
+  }, []);
+  if (!st.profile.setupDone) return <><Setup /><Toaster /></>;
+  const top = `/${seg[0] ?? ''}`;
+  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food /> : top === '/progress' ? <Progress /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
+  const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
+  return (
+    <div className="pc:grid pc:grid-cols-[13.5rem_minmax(0,1fr)] min-h-dvh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
+      <nav aria-label="Main" className="floor flecked hidden pc:flex flex-col gap-1 p-4 sticky top-0 h-dvh border-r border-line">
+        <p className="wide text-[1.375rem] px-3 py-3 mb-2">Wellness</p>
+        {NAV.map(([to, n, I]) => link(to, n, I, 'flex items-center gap-3 px-3 min-h-12 rounded-lg'))}
+        <div className="mt-auto grid gap-1">{link('/reminders', 'Reminders', Bell, 'flex items-center gap-3 px-3 min-h-12 rounded-lg')}{link('/settings', 'Settings', Gear, 'flex items-center gap-3 px-3 min-h-12 rounded-lg')}</div>
+      </nav>
+      <div className="flex flex-col min-h-dvh min-w-0">
+        <div className="floor flecked pc:hidden flex items-center justify-between pl-4 pr-1 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] min-h-14"><span className="wide text-[1.125rem]">Wellness</span><span className="flex"><a className="icon-btn text-chalk" href="#/reminders" aria-label="Reminders"><Bell size={22} /></a><a className="icon-btn text-chalk" href="#/settings" aria-label="Settings"><Gear size={22} /></a></span></div>
+        {isSample() && <div className="bg-yellow text-rubber px-4 py-1.5 flex items-center justify-between gap-3"><span className="font-medium py-1">{isPreview ? 'Preview with made-up data. Nothing you do here is kept.' : 'Sample data. Nothing you do here is kept.'}</span>{!isPreview && <button className="min-h-11 font-bold underline shrink-0" onClick={() => void endSample().then(() => go('/'))}>Leave</button>}</div>}
+        {storageProblem && <p role="alert" className="bg-surface text-bad px-4 py-3 border-b border-line">{storageProblem}</p>}
+        <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none [&>*]:min-h-full flex flex-col [&>*]:flex-1 [&>*]:w-full">{screen}</main>
+        <div className="sticky bottom-0 z-20"><NowBar top={top} /><RestBar />
+          <nav aria-label="Main" className="floor pc:hidden grid grid-cols-5 border-t border-line pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]">{NAV.map(([to, n, I]) => link(to, n, I, 'flex flex-col items-center justify-center gap-0.5 min-h-16 text-[0.8125rem]'))}</nav></div>
+      </div>
+      <Toaster /><StudyExtras />
+    </div>
+  );
+}

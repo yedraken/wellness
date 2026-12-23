@@ -1,0 +1,40 @@
+import { useState } from 'react';
+import { applyPreset, PRESETS, presetOf } from '../core/notify';
+import { turnOn } from '../app/notifier';
+import { canNotify, isAndroid } from '../app/platform';
+import { setNotify, setProfile, startSample, useStore } from '../app/store';
+import { WeekBar } from './art';
+import { DayPicker, toast } from './bits';
+import { Dot, Time } from './Reminders';
+import { BandEditor, EquipmentPicker } from './Settings';
+import { PlanList } from './Train';
+
+export function Setup() {
+  const { profile, notify } = useStore();
+  const [step, setStep] = useState(0);
+  const finish = async (ask: boolean) => { if (ask) { const p = await turnOn(); if (p !== 'granted') toast('Reminders are off. You can turn them on later'); } setProfile({ setupDone: true }); };
+  const next = () => { setStep(step + 1); window.scrollTo(0, 0); };
+  if (step === 0) return (
+    <div className="floor flecked min-h-dvh grid place-items-center p-6"><div className="w-full max-w-lg grid gap-7">
+      <WeekBar done={2} target={3} />
+      <div><h1 className="wide text-[2.25rem]">Train with the kit you’ve got</h1><p className="text-soft mt-3 text-[1.0625rem]">Plans that fit your gym, a band version of everything for when you’re away, and a 15-minute version for when you can’t be bothered.</p></div>
+      <div className="grid gap-2"><button className="btn btn-go" onClick={next}>Set it up</button><button className="btn" onClick={() => startSample()}>Look round with sample data</button></div>
+    </div></div>
+  );
+  const steps = [
+    { t: 'Pick a plan', b: <><PlanList value={profile.plan} onPick={(p) => setProfile({ plan: p.id, trainDays: p.days })} /><p className="font-medium mt-5 mb-2">Which days suit you?</p><DayPicker label="Training days" days={profile.trainDays} onChange={(d) => d.length && setProfile({ trainDays: d })} /></> },
+    { t: 'What’s in your gym?', b: <EquipmentPicker /> },
+    { t: 'Your loop bands', b: <BandEditor /> },
+    { t: 'Reminders', b: <><div className="rows border-y border-line" role="radiogroup" aria-label="How many reminders">{PRESETS.map((p) => <button key={p.id} role="radio" aria-checked={presetOf(notify) === p.id} className="w-full py-3 text-left flex items-center gap-3" onClick={() => setNotify(applyPreset(p.id, notify))}><Dot on={presetOf(notify) === p.id} /><span><span className="block font-semibold">{p.name}</span><span className="text-soft">{p.about}</span></span></button>)}</div>
+      <label className="flex items-center justify-between gap-3 mt-5"><span className="font-medium">When do you usually train?</span><Time label="Training time" value={notify.types.workout.time!} onChange={(time) => setNotify({ ...notify, types: { ...notify.types, workout: { ...notify.types.workout, time } } })} /></label>
+      <p className="text-soft mt-4">{!canNotify ? 'This preview can’t send reminders. The installed app can.' : isAndroid ? 'Your phone will ask for permission next.' : 'In a browser they arrive while Wellness is open. The Android app sends them any time.'} You can change every one later.</p></> },
+  ];
+  const s = steps[step - 1], last = step === steps.length;
+  return (
+    <div className="min-h-dvh flex flex-col"><div className="floor h-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]" /><div className="flex-1 w-full max-w-2xl mx-auto px-4 pt-6 pb-8">
+      <p className="text-soft">Step {step} of {steps.length}</p><h1 className="h-page mb-5" key={step}>{s.t}</h1>{s.b}</div>
+      <div className="sticky bottom-0 bg-ground border-t border-line"><div className="max-w-2xl mx-auto p-4 pb-[calc(1rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] flex gap-2"><button className="btn" onClick={() => setStep(step - 1)}>Back</button>
+        {last && canNotify ? <><button className="btn" onClick={() => void finish(false)}>Not now</button><button className="btn btn-go flex-1" onClick={() => void finish(true)}>Turn on reminders</button></> : <button className="btn btn-go flex-1" onClick={() => (last ? void finish(false) : next())}>{last ? 'Finish' : 'Next'}</button>}</div></div>
+    </div>
+  );
+}
