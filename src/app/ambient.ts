@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { make, type Key } from '../core/make';
-import { barSecs, partSecs, PULSE_HZ, track, type PartKey } from '../core/music';
+import { barSecs, partSecs, pulseHz, track, type PartKey } from '../core/music';
 import { PLAYING_ID } from '../core/notify';
 import { isTrack, mixName, RATE, SOUNDS, type LoopId, type Mix, type SoundId, type Stereo, type TrackId } from '../core/sounds';
 import Render from './render.worker?worker&inline';
@@ -99,8 +99,8 @@ async function trackVoice(c: AudioContext, id: TrackId, v: Voice) {
     const cut = (type: BiquadFilterType, hz: number, from: AudioNode) => { let n = from; for (let i = 0; i < 2; i++) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = -3.01; n.connect(f); n = f; } return n; }; // Q here is in dB
     const upper = cut('highpass', 200, bus), am = c.createGain(), osc = c.createOscillator(), depth = c.createGain(), d = DEPTH[st.pulse];
     cut('lowpass', 200, bus).connect(v.gain); cut('highpass', 1000, upper).connect(v.gain); cut('lowpass', 1000, upper).connect(am).connect(v.gain);
-    am.gain.value = 1 - d / 2; depth.gain.value = d / 2; osc.frequency.value = PULSE_HZ; osc.connect(depth).connect(am.gain); // swings between full and (1 − d)
-    osc.start(t0 - 1 / (4 * PULSE_HZ)); // peaks land on the beat
+    am.gain.value = 1 - d / 2; depth.gain.value = d / 2; osc.frequency.value = pulseHz(t); osc.connect(depth).connect(am.gain); // swings between full and (1 − d)
+    osc.start(t0 - 1 / (4 * pulseHz(t))); // peaks land on the beat
     v.sources.push(osc); v.setPulse = (x, s) => { ramp(am.gain, 1 - x / 2, s); ramp(depth.gain, x / 2, s); };
   }
   for (const p of t.parts) { // the first part plays as soon as it's made and the rest join in

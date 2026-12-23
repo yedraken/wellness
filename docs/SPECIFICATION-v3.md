@@ -64,7 +64,7 @@ Reminders are planned seven days ahead ("welcome back" up to 20), so they stop i
 - **Breathe:** five breathing patterns with a loop to follow, and four meditations with on-screen lines that can be read aloud. Either can have a background sound, which fades out at the end.
 - **Study:** name one thing, then pick one block (5, 15, 25 or 50 minutes, or "until I stop") or a **Pomodoro** set (three presets, or your own numbers) that moves on by itself. A weight plate gets used up as time passes. Park stray thoughts for later. Breaks suggest something physical. Time is logged by day.
 - **Shutting out distractions:** nothing, reminders only, or **deep focus** (below).
-- **Focus music:** five original pieces made of layers with different lengths, so none comes back to the same place for at least 25 minutes. Four carry an adjustable **focus pulse**: 16 times a second, on the beat, only between 200 Hz and 1 kHz.
+- **Focus music:** ten original pieces, grouped by vibe: mellow (ambient, piano, guitar, lo-fi), upbeat (upbeat, marimba, arcade) and high energy (electronic, techno, drum and bass). A calm one, Floating, is for winding down. They're made of layers with different lengths, so none comes back to the same place for at least 25 minutes. The ten carry an adjustable **focus pulse**: about 16 times a second, on the beat, only between 200 Hz and 1 kHz.
 - **Sounds:** twelve more, from brown noise to singing bowls. Mix any of them, with a fade-out timer. All generated on the device. On Android they keep playing with the screen off.
 
 #### Deep focus
@@ -101,7 +101,7 @@ Camera form checks, AR anchor overlay, smart scales and voice-only logging. Each
 - Reminders are never in the past, never doubled, and never over the cap, however often they're re-planned.
 - Two devices that clash both end up with everything.
 - Every sound loops without a click, never clips, and is measurably playing when it says it is.
-- The focus pulse is measurably there at 16 times a second, and its strength setting changes it.
+- The focus pulse is measurably there, and its strength setting changes it.
 - No reminder except your own lands inside a study block when they're held.
 - In deep focus, an unapproved app or site is held, an approved one isn't, and everything opens again afterwards. Nothing typed into an open page is lost.
 - No screen scrolls sideways at 320 pixels wide.

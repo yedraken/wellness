@@ -4,15 +4,21 @@
  */
 export const RATE = 32000;
 export type LoopId = 'brown' | 'pink' | 'white' | 'fan' | 'rain' | 'ocean' | 'stream' | 'wind' | 'fire' | 'bowls' | 'drone' | 'chimes';
-export type TrackId = 'tide' | 'drive' | 'keys' | 'wood' | 'float';
+export type TrackId = 'tide' | 'piano' | 'guitar' | 'keys' | 'wood' | 'sunny' | 'arcade' | 'drive' | 'techno' | 'rush' | 'float';
 export type SoundId = LoopId | TrackId;
 export type Mix = Partial<Record<SoundId, number>>;
 export interface SoundInfo { id: SoundId; name: string; about: string; group: 'Music' | 'Steady noise' | 'Outdoors' | 'Tones' }
 export const SOUNDS: SoundInfo[] = [
-  { id: 'tide', name: 'Slow tide', about: 'Deep, wide and almost still. For reading and writing', group: 'Music' },
-  { id: 'drive', name: 'Night drive', about: 'Steady electronic beat. For problems and getting going', group: 'Music' },
-  { id: 'keys', name: 'Warm keys', about: 'Soft electric piano over a slow beat', group: 'Music' },
-  { id: 'wood', name: 'Wood and glass', about: 'Interlocking marimbas, light and busy', group: 'Music' },
+  { id: 'tide', name: 'Ambient', about: 'Deep, wide and almost still', group: 'Music' },
+  { id: 'piano', name: 'Piano', about: 'Felt piano with lots of space', group: 'Music' },
+  { id: 'guitar', name: 'Mellow guitar', about: 'Fingerpicked and warm', group: 'Music' },
+  { id: 'keys', name: 'Lo-fi', about: 'Soft electric piano over a slow beat', group: 'Music' },
+  { id: 'wood', name: 'Marimba', about: 'Light, busy and wooden', group: 'Music' },
+  { id: 'sunny', name: 'Upbeat', about: 'Bright, bouncy and major', group: 'Music' },
+  { id: 'arcade', name: 'Arcade', about: 'Soft retro game music', group: 'Music' },
+  { id: 'drive', name: 'Electronic', about: 'Smooth synths and a steady beat', group: 'Music' },
+  { id: 'techno', name: 'Techno', about: 'Dark, driving and hypnotic', group: 'Music' },
+  { id: 'rush', name: 'Drum and bass', about: 'Fast drums under slow, warm chords', group: 'Music' },
   { id: 'float', name: 'Floating', about: 'Swells about six times a minute. For winding down, not working', group: 'Music' },
   { id: 'brown', name: 'Brown noise', about: 'Deep and soft, like a far-off waterfall', group: 'Steady noise' },
   { id: 'pink', name: 'Pink noise', about: 'Balanced, like steady rain', group: 'Steady noise' },
@@ -28,16 +34,21 @@ export const SOUNDS: SoundInfo[] = [
   { id: 'chimes', name: 'Soft chimes', about: 'A few notes, lots of space', group: 'Tones' },
 ];
 export const soundName = (id: SoundId) => SOUNDS.find((s) => s.id === id)!.name;
-export const TRACKS: TrackId[] = ['tide', 'drive', 'keys', 'wood', 'float'];
+export const TRACKS: TrackId[] = ['tide', 'piano', 'guitar', 'keys', 'wood', 'sunny', 'arcade', 'drive', 'techno', 'rush', 'float'];
 export const isTrack = (id: string): id is TrackId => (TRACKS as string[]).includes(id);
 /** One piece of music at a time; anything else can sit on top of it. */
 export function withSound(mix: Mix, id: SoundId, level: number): Mix {
   const next = Object.fromEntries(Object.entries(mix).filter(([k]) => !(isTrack(id) && isTrack(k)))) as Mix;
   return { ...next, [id]: level };
 }
-export const FOCUS_MUSIC: { name: string; mix: Mix }[] = [
-  { name: 'Slow tide', mix: { tide: 0.75 } }, { name: 'Night drive', mix: { drive: 0.7 } }, { name: 'Warm keys', mix: { keys: 0.75 } }, { name: 'Wood and glass', mix: { wood: 0.7 } }, { name: 'Keys in the rain', mix: { keys: 0.65, rain: 0.35 } },
+type Preset = { name: string; mix: Mix };
+/** Focus music by vibe, calmest first. */
+export const VIBES: { name: string; list: Preset[] }[] = [
+  { name: 'Mellow', list: [{ name: 'Ambient', mix: { tide: 0.75 } }, { name: 'Piano', mix: { piano: 0.75 } }, { name: 'Mellow guitar', mix: { guitar: 0.75 } }, { name: 'Lo-fi', mix: { keys: 0.75 } }, { name: 'Lo-fi and rain', mix: { keys: 0.65, rain: 0.35 } }] },
+  { name: 'Upbeat', list: [{ name: 'Upbeat', mix: { sunny: 0.7 } }, { name: 'Marimba', mix: { wood: 0.7 } }, { name: 'Arcade', mix: { arcade: 0.65 } }] },
+  { name: 'High energy', list: [{ name: 'Electronic', mix: { drive: 0.7 } }, { name: 'Techno', mix: { techno: 0.7 } }, { name: 'Drum and bass', mix: { rush: 0.7 } }] },
 ];
+export const FOCUS_MUSIC: Preset[] = VIBES.flatMap((v) => v.list);
 export const FOCUS_NOISE: { name: string; mix: Mix }[] = [{ name: 'Brown noise', mix: { brown: 0.8 } }, { name: 'Pink noise', mix: { pink: 0.7 } }, { name: 'White noise', mix: { white: 0.6 } }, { name: 'Rainy desk', mix: { rain: 0.6, brown: 0.4 } }, { name: 'Fan', mix: { fan: 0.7 } }];
 export const FOCUS_MIXES = [...FOCUS_MUSIC, ...FOCUS_NOISE];
 export const CALM_MIXES: { name: string; mix: Mix }[] = [
@@ -104,10 +115,11 @@ const brownSource = (r: () => number) => { let b = 0; const h = hp1(22); return 
 export function strike(b: Stereo, at: number, hz: number, amp: number, pan: number, parts: [ratio: number, level: number, fade: number][], attack = 0.004, beat = 0) {
   const longest = Math.max(...parts.map((p) => p[2]));
   const n = Math.min(b[0].length, secs(longest * 5));
-  const st = parts.map(([ratio, level, fade]) => ({ w: (TAU * hz * ratio) / RATE, level, k: Math.exp(-1 / (fade * RATE)), e: 1 }));
+  // Each partial rings like a real one: the next sample comes from the last two, which is far cheaper than sin().
+  const st = parts.map(([ratio, level, fade]) => { const w = (TAU * hz * ratio) / RATE, k = Math.exp(-1 / (fade * RATE)); return { a: 2 * k * Math.cos(w), b: -k * k, now: 0, next: k * Math.sin(w), level, left: Math.ceil(fade * RATE * 7.6) }; });
   put(b, at, n, pan, (i) => {
     let v = 0;
-    for (const p of st) { if (p.e > 0.0005) v += Math.sin(p.w * i) * p.level * p.e; p.e *= p.k; }
+    for (const p of st) { if (i > p.left) continue; v += p.now * p.level; const t = p.a * p.next + p.b * p.now; p.now = p.next; p.next = t; }
     const tail = i > n - 800 ? (n - i) / 800 : 1;
     return v * amp * Math.min(1, i / (attack * RATE)) * tail * (beat ? 1 + 0.35 * Math.sin((TAU * beat * i) / RATE) : 1);
   });

@@ -121,8 +121,8 @@ const loud = (p) => p.evaluate(() => window.__loud());
 await step('Sounds: every one plays, mixes, follows the volume and stops', async () => {
   const { c, p } = await open({}, ears); await setup(p, false); await p.goto(`${URL}#/sounds`);
   const names = await p.locator('main [role=switch]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
-  assert.equal(names.length, 17);
-  await p.getByRole('switch', { name: 'Slow tide' }).click(); // start from silence
+  assert.equal(names.length, 23);
+  await p.getByRole('switch', { name: 'Ambient', exact: true }).click(); // start from silence
   for (const n of names) {
     await p.getByRole('switch', { name: n, exact: true }).click(); await p.click('button:has-text("Play")');
     let l = 0; for (let i = 0; i < 60 && l < 0.0015; i++) { await p.waitForTimeout(200); l = Math.max(l, await loud(p)); }
@@ -130,6 +130,7 @@ await step('Sounds: every one plays, mixes, follows the volume and stops', async
     await p.getByRole('switch', { name: n, exact: true }).click(); await p.waitForSelector('text=Ready to play');
   }
   await p.waitForTimeout(1700); assert.ok((await loud(p)) < 0.0005, 'still making sound after stopping');
+  for (const v of ['Techno', 'Upbeat', 'Mellow guitar']) { await p.getByRole('button', { name: v, exact: true }).click(); await p.waitForSelector(`h2:has-text("${v}")`); assert.equal(await p.locator('main [role=switch][aria-checked=true]').count(), 1, 'two pieces of music at once'); }
   await p.click('button:has-text("Pink noise")'); await p.waitForTimeout(2500); const full = await loud(p);
   await p.getByRole('slider', { name: 'Volume' }).fill('0.2'); await p.waitForTimeout(500); assert.ok((await loud(p)) < full * 0.35, 'volume does nothing');
   await p.goto(`${URL}#/food`); await p.waitForSelector('text=Pink noise playing'); await p.click('button:has-text("Stop")'); await p.waitForTimeout(1600); assert.ok((await loud(p)) < 0.0005);
@@ -143,7 +144,7 @@ await step('Music: the focus pulse is really there, 16 times a second, and turns
     let sum = {}; for (let k = 0; k < 6; k++) { await new Promise((r) => setTimeout(r, 750)); const b = new Float32Array(32768); a.getFloatTimeDomainData(b); const w = (i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / b.length); let tot = 0; for (let i = 0; i < b.length; i++) tot += b[i] ** 2 * w(i); for (const f of [16, 11.3, 21.7]) { let s = 0, q = 0; for (let i = 0; i < b.length; i++) { const v = b[i] ** 2 * w(i), t = (2 * Math.PI * f * i) / x.sampleRate; s += v * Math.sin(t); q += v * Math.cos(t); } sum[f] = (sum[f] ?? 0) + Math.hypot(s, q) / tot / 6; } }
     lp.disconnect(); return sum;
   });
-  await p.click('button:has-text("Slow tide")'); await p.waitForSelector('text=Playing'); await p.waitForTimeout(3500);
+  await p.click('button:has-text("Ambient")'); await p.waitForSelector('text=Playing'); await p.waitForTimeout(3500);
   await p.getByRole('radio', { name: 'High' }).click(); await p.waitForTimeout(900); const high = await beat();
   await p.getByRole('radio', { name: 'Low' }).click(); await p.waitForTimeout(900); const low = await beat();
   await p.getByRole('radio', { name: 'Off' }).click(); await p.waitForTimeout(900); const off = await beat();
@@ -180,7 +181,7 @@ await step('Android: study holds reminders, rings for every round, and keeps the
   await p.goto(`${URL}#/study`); await p.click('button:has-text("50 min")'); await p.click('button:has-text("Start studying")'); await p.clock.runFor(1500); await p.waitForTimeout(300);
   assert.equal((await soon()).length, 0, 'a reminder would interrupt');
   assert.equal((await rings()).length, 1); assert.ok(Math.abs((await rings())[0].at - new Date('2026-12-23T13:20:01Z').getTime()) < 5000);
-  const s = await p.evaluate(() => ({ on: window.__svc.on, o: window.__svc.calls.at(-1) })); assert.ok(s.on); assert.equal(s.o.serviceType, 2); assert.equal(s.o.title, 'Studying with slow tide');
+  const s = await p.evaluate(() => ({ on: window.__svc.on, o: window.__svc.calls.at(-1) })); assert.ok(s.on); assert.equal(s.o.serviceType, 2); assert.equal(s.o.title, 'Studying with ambient');
   await p.clock.runFor(1000); await p.evaluate(() => window.__svc.press({ buttonId: 1 })); await p.clock.runFor(2500); await p.waitForTimeout(200);
   assert.equal(await p.evaluate(() => window.__svc.on), true, 'stopping the sound stopped the timer’s hold on the app'); assert.equal(await p.evaluate(() => window.__svc.calls.at(-1).title), 'Studying');
   await p.click('button:has-text("I’m done")'); await p.clock.runFor(2500); await p.waitForTimeout(300);
@@ -220,7 +221,7 @@ await step('Workout: survives a reload, remembers it next time, forgives lazy mo
   const { c, p } = await open();
   await setup(p, false);
   await p.getByRole('radio', { name: 'Lazy' }).click(); await p.click('button:has-text("Start Full body")');
-  assert.equal(await p.locator('ol > li').count(), 5);
+  await p.waitForSelector('text=0 of 10 sets done'); assert.equal(await p.locator('ol > li').count(), 5);
   await p.getByRole('button', { name: 'Set 1 done' }).click(); await p.waitForTimeout(200); await p.reload();
   await p.waitForSelector('text=1 of 10 sets done');
   await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); await p.waitForSelector('text=1 of 3 this week');

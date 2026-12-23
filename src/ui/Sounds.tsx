@@ -1,7 +1,7 @@
 import { Play, Square, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { track } from '../core/music';
-import { CALM_MIXES, FOCUS_MUSIC, FOCUS_NOISE, isTrack, mixName, sameMix, SOUNDS, withSound, type Mix, type SoundId } from '../core/sounds';
+import { CALM_MIXES, FOCUS_NOISE, isTrack, mixName, sameMix, SOUNDS, VIBES, withSound, type Mix, type SoundId } from '../core/sounds';
 import { play, setMix, setPulse, setVolume, sleepIn, stop, useAmbient, type Slot } from '../app/ambient';
 import { arrows, Choice, Page, Switch } from './bits';
 import { useNow } from './Session';
@@ -23,14 +23,14 @@ const pulses = (m: Mix) => (Object.keys(m) as SoundId[]).some((k) => isTrack(k) 
 export function PulsePicker({ mix }: { mix: Mix }) {
   const { pulse } = useAmbient();
   if (!pulses(mix)) return null;
-  return <div className="mt-4"><h3 className="font-semibold mb-2">Focus pulse</h3><Choice label="Focus pulse" value={pulse} onChange={setPulse} options={[{ id: 0, name: 'Off' }, { id: 1, name: 'Low' }, { id: 2, name: 'Medium' }, { id: 3, name: 'High' }]} /><p className="text-soft text-[0.9375rem] mt-1.5">A fast, even flutter inside the music, 16 times a second and in time with the beat. Turn it down if it bothers you.</p></div>;
+  return <div className="mt-4"><h3 className="font-semibold mb-2">Focus pulse</h3><Choice label="Focus pulse" value={pulse} onChange={setPulse} options={[{ id: 0, name: 'Off' }, { id: 1, name: 'Low' }, { id: 2, name: 'Medium' }, { id: 3, name: 'High' }]} /><p className="text-soft text-[0.9375rem] mt-1.5">A fast, even flutter inside the music, about 16 times a second and in time with the beat. Turn it down if it bothers you.</p></div>;
 }
 type Preset = { name: string; mix: Mix };
 const Chips = ({ list, mix, onPick, label }: { list: Preset[]; mix: Mix; onPick: (m: Mix) => void; label: string }) => <div className="flex flex-wrap gap-2" role="group" aria-label={label}>{list.map((p) => <button type="button" key={p.name} className="chip" aria-pressed={sameMix(p.mix, mix)} onClick={() => onPick(p.mix)}>{p.name}</button>)}</div>;
 /** Ready-made mixes, with your own underneath. Used before studying and meditating. */
 export function SoundPicker({ slot, title }: { slot: 'study' | 'calm'; title: string }) {
   const st = useAmbient(), mix = st.mixes[slot], on = st.on && st.slot === slot, any = Object.keys(mix).length > 0;
-  const groups: [string, Preset[]][] = slot === 'study' ? [['Music that keeps changing', FOCUS_MUSIC], ['Steady noise', FOCUS_NOISE]] : [['', CALM_MIXES]];
+  const groups: [string, Preset[]][] = slot === 'study' ? [...VIBES.map((v): [string, Preset[]] => [v.name, v.list]), ['Steady noise', FOCUS_NOISE]] : [['', CALM_MIXES]];
   const own = any && !groups.some(([, l]) => l.some((p) => sameMix(p.mix, mix)));
   return (
     <section>
@@ -70,7 +70,7 @@ export function Sounds({ go }: { go: (r: string) => void }) {
           <p className="text-soft">Keep it low enough that you’d still hear someone talking to you, especially in headphones. Everything here works offline.</p>
         </div>
         <div className="grid gap-7">
-          <section><h2 className="h-sec">Focus music</h2><p className="text-soft mb-2">Layers that drift past each other, so it never settles into a loop you can hear.</p><Chips label="Focus music" list={FOCUS_MUSIC} mix={st.mixes[slot]} onPick={pick} /></section>
+          <section><h2 className="h-sec">Focus music</h2><p className="text-soft mb-3">Layers that drift past each other, so it never settles into a loop you can hear.</p><div className="grid gap-4">{VIBES.map((v) => <div key={v.name}><h3 className="font-semibold mb-1.5">{v.name}</h3><Chips label={v.name} list={v.list} mix={st.mixes[slot]} onPick={pick} /></div>)}</div></section>
           <section><h2 className="h-sec mb-2">Steady noise</h2><Chips label="Steady noise" list={FOCUS_NOISE} mix={st.mixes[slot]} onPick={pick} /></section>
           <section><h2 className="h-sec mb-2">To calm down</h2><Chips label="To calm down" list={CALM_MIXES} mix={st.mixes[slot]} onPick={pick} /></section>
           <section><h2 className="h-sec mb-3">Mix your own</h2><Mixer slot={slot} /></section>
