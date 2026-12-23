@@ -12,7 +12,7 @@ import type { Profile, Session } from './types';
  */
 export type NotifyType =
   | 'workout' | 'prep' | 'nudge' | 'week' | 'unfinished' | 'rest' | 'recovery' | 'records' | 'comeback'
-  | 'water' | 'food' | 'weigh' | 'breathe' | 'winddown' | 'move' | 'recap' | 'backup' | 'study';
+  | 'water' | 'food' | 'weigh' | 'breathe' | 'winddown' | 'move' | 'recap' | 'backup' | 'study' | 'cardio' | 'ready';
 
 export interface TypeSetting { on: boolean; time?: string; from?: string; to?: string; every?: number; days?: number[] }
 export interface Custom { id: string; title: string; time: string; days: number[]; on: boolean }
@@ -35,6 +35,8 @@ export const TYPE_INFO: TypeInfo[] = [
   { id: 'week', group: 'Training', name: 'Week’s nearly over', about: 'Saturday and Sunday, if you can still hit your target', fields: ['time'] },
   { id: 'records', group: 'Training', name: 'New bests', about: 'The morning after you set one', fields: ['time'] },
   { id: 'recovery', group: 'Training', name: 'Rest days', about: 'A gentle idea the day after training', fields: ['time'] },
+  { id: 'ready', group: 'Training', name: 'Muscles ready again', about: 'Once, when everything from your last workout has recovered', fields: ['window'] },
+  { id: 'cardio', group: 'Training', name: 'Cardio', about: 'Skipped once you’ve done 150 active minutes that week', fields: ['time', 'days'] },
   { id: 'comeback', group: 'Training', name: 'Welcome back', about: 'After 5, 10 and 20 days away, never more', fields: ['time'] },
   { id: 'water', group: 'Food and body', name: 'Water', about: 'Stops once you reach your target', fields: ['window', 'every'] },
   { id: 'food', group: 'Food and body', name: 'Log calories and protein', about: 'Only if you haven’t yet', fields: ['time'] },
@@ -53,18 +55,19 @@ const BASE: Record<NotifyType, TypeSetting> = {
   water: { on: true, from: '09:00', to: '20:00', every: 120 }, food: { on: true, time: '20:15' }, weigh: { on: true, time: '07:30', days: [1] },
   breathe: { on: true, time: '13:00' }, winddown: { on: true, time: '22:15' }, move: { on: true, from: '09:30', to: '17:00', every: 90 },
   study: { on: true, time: '16:00', days: [1, 2, 3, 4, 5] },
+  ready: { on: true, from: '08:30', to: '20:00' }, cardio: { on: true, time: '10:00', days: [6] },
   recap: { on: true, time: '18:30' }, backup: { on: true, time: '12:00' },
 };
 const ON: Record<Preset, NotifyType[]> = {
   few: ['workout', 'rest', 'unfinished', 'week', 'comeback', 'backup'],
-  plenty: ['workout', 'rest', 'unfinished', 'week', 'comeback', 'backup', 'prep', 'nudge', 'records', 'water', 'food', 'weigh', 'breathe', 'recap'],
+  plenty: ['workout', 'rest', 'unfinished', 'week', 'comeback', 'backup', 'prep', 'nudge', 'records', 'water', 'food', 'weigh', 'breathe', 'recap', 'ready'],
   all: TYPE_INFO.map((t) => t.id),
 };
 export const CAPS: Record<Preset, number> = { few: 3, plenty: 9, all: 16 };
 export const PRESETS: { id: Preset; name: string; about: string }[] = [
   { id: 'few', name: 'A few', about: 'Training days and the rest timer' },
   { id: 'plenty', name: 'Plenty', about: 'Adds water, food, breathing, weigh-ins and new bests' },
-  { id: 'all', name: 'Everything', about: 'Adds study time, moving, rest days and wind-down' },
+  { id: 'all', name: 'Everything', about: 'Adds cardio, study time, moving, rest days and wind-down' },
 ];
 /** Switches types on and off but keeps any times you've changed. */
 export function applyPreset(preset: Preset, cur?: NotifySettings): NotifySettings {
@@ -76,14 +79,14 @@ export function presetOf(s: NotifySettings): Preset | null {
   return (['few', 'plenty', 'all'] as Preset[]).find((p) => TYPE_INFO.every((t) => s.types[t.id].on === ON[p].includes(t.id))) ?? null;
 }
 
-export type ActionId = 'start' | 'lazy' | 'snooze' | 'water' | 'food' | 'breathe' | 'study' | 'open';
+export type ActionId = 'start' | 'lazy' | 'snooze' | 'water' | 'food' | 'breathe' | 'study' | 'open' | 'cardio' | 'build';
 export const ACTION_NAMES: Record<ActionId, string> = {
-  start: 'Start', lazy: '15-min version', snooze: 'In 30 min', water: 'Add 250 ml', food: 'Log it', breathe: 'Breathe', study: 'Start', open: 'Open',
+  start: 'Start', lazy: '15-min version', snooze: 'In 30 min', water: 'Add 250 ml', food: 'Log it', breathe: 'Breathe', study: 'Start', open: 'Open', cardio: 'Log it', build: 'Build one',
 };
 export const ACTIONS: Record<NotifyType | 'custom', ActionId[]> = {
   workout: ['start', 'lazy', 'snooze'], nudge: ['lazy', 'snooze'], week: ['start', 'lazy'], comeback: ['lazy', 'start'], water: ['water', 'snooze'],
   food: ['food', 'snooze'], breathe: ['breathe', 'snooze'], winddown: ['breathe'], recovery: ['breathe'], study: ['study', 'snooze'], unfinished: ['open'],
-  prep: [], rest: [], records: [], weigh: ['snooze'], move: [], recap: [], backup: [], custom: ['snooze'],
+  cardio: ['cardio', 'snooze'], ready: ['start', 'build'], prep: [], rest: [], records: [], weigh: ['snooze'], move: [], recap: [], backup: [], custom: ['snooze'],
 };
 export interface Planned { id: number; key: string; type: NotifyType | 'custom'; at: number; title: string; body: string; route: string }
 
@@ -96,6 +99,10 @@ export interface NotifyContext {
   bodyDays: Set<string>;
   mindDays: Set<string>;
   studyDays?: Set<string>;
+  /** Active minutes so far this week. */
+  active?: number;
+  /** When the muscles from your last workout will all have recovered, and what to call them. */
+  ready?: { at: number; names: string[] } | null;
   waterToday: number;
   lastDrink?: number;
   /** Bests set, by day. */
@@ -123,7 +130,7 @@ export function inQuiet(d: Date, q: NotifySettings['quiet']): boolean {
 }
 
 // When there's a daily cap, the ones lower down this list go first.
-const PRIORITY: NotifyType[] = ['workout', 'week', 'nudge', 'comeback', 'food', 'weigh', 'records', 'recap', 'prep', 'study', 'breathe', 'winddown', 'backup', 'water', 'recovery', 'move'];
+const PRIORITY: NotifyType[] = ['workout', 'week', 'nudge', 'comeback', 'food', 'weigh', 'records', 'recap', 'ready', 'prep', 'cardio', 'study', 'breathe', 'winddown', 'backup', 'water', 'recovery', 'move'];
 const HORIZON = 7;
 const pick = (list: string[], seed: string) => list[idFor(seed) % list.length];
 
@@ -191,6 +198,15 @@ export function planNotifications(c: NotifyContext): Planned[] {
     if (T.weigh.on && !c.bodyDays.has(d) && (T.weigh.days ?? []).includes(fromKey(d).getDay())) add('weigh', T.weigh.time!, 'Weigh-in day', 'Before breakfast if you can. One number doesn’t matter; the trend does.', '/progress');
     if (T.breathe.on && !c.mindDays.has(d)) add('breathe', T.breathe.time!, 'Take three minutes', pick(['In for four, out for six. That’s all.', 'Slow your breathing and let your shoulders drop.'], d), '/breathe');
     if (T.study.on && !c.studyDays?.has(d) && (T.study.days ?? []).includes(fromKey(d).getDay())) add('study', T.study.time!, 'Just five minutes?', 'Pick one thing and start small. You can stop after that.', '/study');
+    if (T.cardio.on && (T.cardio.days ?? []).includes(fromKey(d).getDay()) && !(weekStart(d) === weekStart(today) && (c.active ?? 0) >= 150)) add('cardio', T.cardio.time!, 'Get your heart going', weekStart(d) === weekStart(today) && c.active ? `${Math.round(c.active)} of 150 active minutes so far. A brisk walk counts.` : 'Twenty minutes of anything. A brisk walk counts.', '/train/cardio');
+    if (T.ready.on && c.ready && !did) {
+      // In the small hours is no use to anyone, so it waits for the morning.
+      const from = at(d, T.ready.from!).getTime(), to = at(d, T.ready.to!).getTime(), was = at(addDays(d, -1), T.ready.to!).getTime();
+      if (c.ready.at > was && c.ready.at <= to) {
+        const t = new Date(Math.max(from, c.ready.at)), n = c.ready.names;
+        add('ready', `${t.getHours()}:${t.getMinutes()}`, 'You’ve recovered', `Your ${n.slice(0, 3).join(', ').replace(/, ([^,]+)$/, ' and $1')} ${n.length > 3 ? 'and the rest are' : 'should be'} ready to go again.`, '/train/recovery');
+      }
+    }
     if (T.winddown.on) add('winddown', T.winddown.time!, 'Time to wind down', 'Sleep does more for your lifts than one more scroll.', '/breathe');
     if (T.recap.on && fromKey(d).getDay() === 0) {
       const wk = sessionsIn(weekStart(d), sessions).length, target = weeklyTarget(p), st = streak(sessions, target, d);
@@ -234,7 +250,7 @@ export function planNotifications(c: NotifyContext): Planned[] {
 
 const litres = (ml: number) => `${(ml / 1000).toFixed(ml % 1000 && ml % 100 ? 2 : 1)} litres`;
 /** Interval reminders follow quiet hours. A time you set yourself is kept, even late at night. */
-const FOLLOWS_QUIET = new Set<NotifyType>(['water', 'move', 'week', 'recovery', 'records', 'backup', 'recap', 'nudge']);
+const FOLLOWS_QUIET = new Set<NotifyType>(['water', 'move', 'ready', 'week', 'recovery', 'records', 'backup', 'recap', 'nudge']);
 
 /** Applies quiet hours, spacing and the daily cap to a whole day, so re-planning at 3pm doesn't hand out a fresh allowance. */
 function thin(list: Planned[], s: NotifySettings): Planned[] {

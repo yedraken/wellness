@@ -1,19 +1,23 @@
-import { Check, ChevronDown, ExternalLink, Play, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Play, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { clock } from '../core/dates';
-import { exercise } from '../core/exercises';
-import { bandKey, bandLabel, bandLadder, barFor, nextLoad, platesFor, prevLoad, rung, warmups } from '../core/loads';
-import { planDayName } from '../core/plans';
+import { exercise, midName } from '../core/exercises';
+import { bandKey, bandLabel, bandLadder, barFor, gymFor, nextLoad, platesFor, prevLoad, rung, warmups } from '../core/loads';
+import { sessionName } from '../core/plans';
 import { working } from '../core/progress';
 import { prs, sessionsIn, streak, weeklyTarget } from '../core/stats';
 import { alternatives } from '../core/swap';
+import { coaching } from '../core/technique';
 import { dayKey, weekStart } from '../core/dates';
 import { PLACES, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
-import { addRest, addSet, adviceFor, changeSet, finishSession, getRest, onRest, removeSet, setMood, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
+import { addExercise, addRest, addSet, adviceFor, changeSet, dropSlot, finishSession, getRest, moveSlot, nameSession, onRest, removeSet, setMood, setRange, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
 import { keepAwake, tick, wakeSound } from '../app/sound';
 import { remove, restore, useStore } from '../app/store';
 import { Loops, PlateStack, WeekBar } from './art';
 import { Choice, Sheet, Stepper, toast } from './bits';
+import { Stage, Technique } from './Move';
+import { PickSheet } from './Picker';
+import { SlotFields } from './Plans';
 
 export function useNow(ms: number, on = true) {
   const [, f] = useState(0);
@@ -41,7 +45,7 @@ export function SessionScreen({ go }: { go: (r: string) => void }) {
   const st = useStore();
   const s = st.active;
   const [open, setOpen] = useState<number | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(false); const [adding, setAdding] = useState(false);
   const now = useNow(15_000);
   useEffect(() => { keepAwake(true); return () => keepAwake(false); }, []);
   if (!s) return <div className="p-6"><p className="mb-4">No workout’s running.</p><button className="btn btn-go" onClick={() => go('/')}>Back to today</button></div>;
@@ -55,7 +59,7 @@ export function SessionScreen({ go }: { go: (r: string) => void }) {
       <div className="max-w-2xl mx-auto px-4 py-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="h-page">{planDayName(s.plan, s.planDay)}</h1>
+            <h1 className="h-page">{sessionName(s)}</h1>
             <p className="text-soft mt-1">{PLACES.find((p) => p.id === s.place)!.name}, {Math.max(0, Math.round((now - s.start) / 60_000))} min in. {done} of {all} sets done.</p>
           </div>
           <button className="btn btn-sm" onClick={() => (done === all && done ? end() : setAsking(true))}>Finish</button>
@@ -64,10 +68,13 @@ export function SessionScreen({ go }: { go: (r: string) => void }) {
           <div className="mt-4"><p className="text-soft mb-2">How do you feel? Optional; you’ll see the difference afterwards.</p><Mood value={undefined} onChange={(v) => setMood('moodBefore', v)} /></div>
         )}
         <ol className="rows mt-4 border-t border-b border-line">
-          {s.slots.map((l, i) => <li key={`${i}${l.exercise}`}><Slot l={l} i={i} open={i === cur} onOpen={() => setOpen(i === cur ? -1 : i)} onNext={() => setOpen(null)} /></li>)}
+          {s.slots.map((l, i) => <li key={`${i}${l.exercise}`}><Slot l={l} i={i} open={i === cur} onOpen={() => setOpen(i === cur ? -1 : i)} onNext={() => setOpen(null)} onMoved={setOpen} last={i === s.slots.length - 1} /></li>)}
         </ol>
-        {done === all && done > 0 && <button className="btn btn-go w-full mt-5" onClick={end}>Finish workout</button>}
+        {!s.slots.length && <div className="border-y border-line py-5"><p className="mb-3">Nothing in here yet. Add your first exercise.</p><label className="block">Call it something<input className="field mt-1" value={s.name ?? ''} maxLength={40} onChange={(e) => nameSession(e.target.value)} /></label></div>}
+        <button className={`btn w-full mt-4 ${s.slots.length ? '' : 'btn-go'}`} onClick={() => setAdding(true)}><Plus size={19} aria-hidden="true" />Add an exercise</button>
+        {done === all && done > 0 && <button className="btn btn-go w-full mt-3" onClick={end}>Finish workout</button>}
       </div>
+      {adding && <PickSheet title="Add an exercise" place={s.place} exclude={s.slots.map((l) => l.exercise)} onClose={() => setAdding(false)} onPick={(id) => { const first = !s.slots.some(left); addExercise(id); setAdding(false); if (first) setOpen(s.slots.length); toast(`${exercise(id).name} added`); }} />}
       {asking && (
         <Sheet title={done ? 'Finish here?' : 'Nothing logged yet'} onClose={() => setAsking(false)}>
           <p className="mb-4">{done ? `You’ve done ${done} of ${all} sets. Stopping early still counts towards your week.` : 'Delete this workout, or carry on and tick off a set.'}</p>
@@ -84,10 +91,10 @@ export function SessionScreen({ go }: { go: (r: string) => void }) {
 
 const range = (l: { lo: number; hi: number }, e: Exercise) => `${l.lo}–${l.hi} ${e.kind === 'time' ? 'seconds' : 'reps'}${e.sides ? ' each side' : ''}`;
 
-function Slot({ l, i, open, onOpen, onNext }: { l: SlotLog; i: number; open: boolean; onOpen: () => void; onNext: () => void }) {
+function Slot({ l, i, open, onOpen, onNext, onMoved, last }: { l: SlotLog; i: number; open: boolean; onOpen: () => void; onNext: () => void; onMoved: (i: number) => void; last: boolean }) {
   const { profile, active } = useStore();
   const e = exercise(l.exercise);
-  const [swap, setSwap] = useState(false);
+  const [swap, setSwap] = useState(false); const [more, setMore] = useState(false);
   const a = adviceFor(l.exercise, l.lo, l.hi, active ?? undefined);
   const n = working(l).length, complete = n === l.sets.length;
   const kg = l.sets.find((x) => !x.done)?.kg ?? l.sets[0]?.kg;
@@ -130,22 +137,34 @@ function Slot({ l, i, open, onOpen, onNext }: { l: SlotLog; i: number; open: boo
               <button className="btn btn-sm" onClick={() => addSet(i)}>Add set</button>
               {l.sets.length > 1 && !l.sets[l.sets.length - 1].done && <button className="btn btn-sm" onClick={() => removeSet(i)}>Drop a set</button>}
               {!n && <button className="btn btn-sm" onClick={() => { skipSlot(i, true); onNext(); }}>Skip</button>}
+              <button className="btn btn-sm" onClick={() => setMore(true)}><SlidersHorizontal size={17} aria-hidden="true" />Change</button>
             </div>
-            <HowTo e={e} />
+            <Coach e={e} />
           </>}
         </div>
       )}
+      {more && <Sheet title="Change this exercise" onClose={() => setMore(false)}>
+        <p className="text-soft mb-3">Just for this workout. Your plan stays as it is.</p>
+        <SlotFields s={{ lo: l.lo, hi: l.hi, rest: l.rest }} time={e.kind === 'time'} sets={false} onChange={(x) => setRange(i, x)} />
+        <div className="grid grid-cols-2 gap-2 mt-5"><button className="btn" disabled={!i} onClick={() => { moveSlot(i, -1); onMoved(i - 1); setMore(false); }}><ArrowUp size={18} aria-hidden="true" />Do it sooner</button><button className="btn" disabled={last} onClick={() => { moveSlot(i, 1); onMoved(i + 1); setMore(false); }}><ArrowDown size={18} aria-hidden="true" />Do it later</button></div>
+        <button className="btn btn-bad w-full mt-2" onClick={() => { const undo = dropSlot(i); setMore(false); onNext(); toast(`${e.name} taken out`, undo); }}>Take it out</button>
+      </Sheet>}
       {swap && <SwapSheet i={i} l={l} onClose={() => setSwap(false)} />}
     </section>
   );
 }
-export function HowTo({ e, open }: { e: Exercise; open?: boolean }) {
+/** The moving picture with the one thing to watch. The rest opens in a sheet, out of the way of your sets. */
+function Coach({ e }: { e: Exercise }) {
+  const [open, setOpen] = useState(false), c = coaching(e), { profile } = useStore(), note = profile.prefs[e.id]?.note;
   return (
-    <details className="mt-4" open={open}>
-      <summary className="min-h-11 flex items-center font-semibold">How to do it</summary>
-      <ul className="list-disc pl-5 grid gap-1">{e.cues.map((c) => <li key={c}>{c}</li>)}</ul>
-      <a className="inline-flex items-center gap-1.5 min-h-11" target="_blank" rel="noreferrer" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} how to form`)}`}>Find a video on YouTube<ExternalLink size={16} aria-hidden="true" /></a>
-    </details>
+    <div className="mt-5">
+      <button className="w-full text-left flex items-center gap-3 rounded-md bg-surface p-2" onClick={() => setOpen(true)}>
+        <span className="w-36 shrink-0"><Stage e={e} at={c.watch} on={!open} label={`${e.name}: ${c.see}`} /></span>
+        <span className="min-w-0"><span className="block font-semibold leading-snug">{c.see}</span>{c.feel && <span className="block text-soft text-[0.9375rem] leading-snug mt-1">Feel it in {c.feel.where}</span>}<span className="block text-link font-medium mt-1">Technique and mistakes</span></span>
+      </button>
+      {note && <p className="mt-2 text-soft">Your note: {note}</p>}
+      {open && <Sheet title={e.name} onClose={() => setOpen(false)}><Technique e={e} /></Sheet>}
+    </div>
   );
 }
 function Rir({ s, onChange }: { s: SetLog; onChange: (n: number) => void }) {
@@ -160,7 +179,7 @@ function SetRow({ e, s, i, n }: { e: Exercise; s: SetLog; i: number; n: number }
   const { profile } = useStore();
   const [pick, setPick] = useState(false);
   const [timing, setTiming] = useState<number | null>(null);
-  const t = e.kind === 'time';
+  const t = e.kind === 'time', gym = gymFor(e, profile);
   const val = t ? s.secs : s.reps;
   const setVal = (v: number | undefined) => changeSet(i, n, t ? { secs: v } : { reps: v });
   const jump = t ? 5 : 1;
@@ -177,7 +196,7 @@ function SetRow({ e, s, i, n }: { e: Exercise; s: SetLog; i: number; n: number }
   return (
     <div className="setrow">
       <span className="num text-soft text-center">{n + 1}</span>
-      {weights ? <Stepper label={`Weight for set ${n + 1}`} value={s.kg} onChange={(kg) => changeSet(i, n, { kg })} down={() => changeSet(i, n, { kg: s.kg === undefined ? undefined : prevLoad(s.kg, e, profile.gym) })} up={() => changeSet(i, n, { kg: s.kg === undefined ? (e.kind === 'barbell' ? barFor(e, profile.gym) : e.kind === 'dumbbell' ? profile.gym.dbMin : profile.gym.machineStep) : nextLoad(s.kg, e, profile.gym) })} />
+      {weights ? <Stepper label={`Weight for set ${n + 1}`} value={s.kg} onChange={(kg) => changeSet(i, n, { kg })} down={() => changeSet(i, n, { kg: s.kg === undefined ? undefined : prevLoad(s.kg, e, gym) })} up={() => changeSet(i, n, { kg: s.kg === undefined ? (e.kind === 'barbell' ? barFor(e, profile.gym) : e.kind === 'dumbbell' ? profile.gym.dbMin : gym.machineStep) : nextLoad(s.kg, e, gym) })} />
         : e.kind === 'band' ? <button className="flex items-center gap-1 rounded-lg border-[1.5px] border-[var(--control)] bg-sunk min-h-14 px-1 text-left text-[0.875rem] leading-tight font-semibold" onClick={() => setPick(true)} aria-label={`Band for set ${n + 1}: ${bandLabel(s.band, profile.bands)}`}><Loops load={s.band} bands={profile.bands} size={38} /><span className="min-w-0">{bandLabel(s.band, profile.bands)}</span></button>
           : t ? <button className="btn !px-2 !min-h-14" disabled={s.done} onClick={() => { wakeSound(); if (timing === null) setTiming(Date.now()); else { changeSet(i, n, { secs: Math.max(1, held) }); setTiming(null); tickSet(i, n); } }}>{timing === null ? <><Play size={18} aria-hidden="true" />Start</> : `Stop, ${held} s`}</button>
             : <span className="text-soft text-center text-[0.9375rem]">Bodyweight</span>}
@@ -200,7 +219,7 @@ function BandSheet({ value, onPick, onClose }: { value?: BandLoad; onPick: (b: B
   );
 }
 const WHYS: { id: Why; name: string; after: string }[] = [
-  { id: 'taken', name: 'It’s busy', after: 'Just for today.' }, { id: 'missing', name: 'Not here', after: 'Your plan will use this one here from now on.' },
+  { id: 'taken', name: 'It’s busy', after: 'Just for today.' }, { id: 'missing', name: 'Not here', after: 'We’ll remember, and take it off your gym’s kit.' },
   { id: 'hurts', name: 'It hurts', after: 'These are the gentler options, and the old one stays out for two weeks. If the pain is sharp, or still there after a few days, see a GP or physio.' }, { id: 'fancy', name: 'Fancy a change', after: 'Just for today.' },
 ];
 function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => void }) {
@@ -212,13 +231,13 @@ function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => vo
   const here = alternatives(l.exercise, active.place, profile, dayKey(), used, why === 'hurts').slice(0, 7);
   const bands = active.place === 'gym' ? alternatives(l.exercise, 'bands', profile, dayKey(), used).filter((e) => e.kind === 'band' && !here.includes(e)).slice(0, 3) : [];
   return (
-    <Sheet title={`Swap ${exercise(l.exercise).name.toLowerCase()}`} onClose={onClose}>
+    <Sheet title={`Swap ${midName(exercise(l.exercise).name)}`} onClose={onClose}>
       <p className="mb-2 font-medium">Why?</p>
       <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Reason">{WHYS.map((w) => <button key={w.id} className="chip" aria-pressed={why === w.id} onClick={() => setWhy(w.id)}>{w.name}</button>)}</div>
       <p className="text-soft mb-3">{WHYS.find((w) => w.id === why)!.after}</p>
       <div className="rows">
         {[...here, ...(any ? bands : [])].map((e) => (
-          <button key={e.id} className="w-full text-left min-h-14 py-2 flex items-center gap-3" onClick={() => { swapSlot(i, e.id, why); onClose(); toast(`Swapped to ${e.name.toLowerCase()}`); }}>
+          <button key={e.id} className="w-full text-left min-h-14 py-2 flex items-center gap-3" onClick={() => { const off = swapSlot(i, e.id, why); onClose(); toast(off ? `Swapped, and ${off.toLowerCase()} is off your gym’s list` : `Swapped to ${midName(e.name)}`); }}>
             <span className="flex-1"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{e.kind === 'band' ? 'Loop band' : e.kind === 'bodyweight' ? 'Bodyweight' : e.kind === 'time' ? 'Hold' : e.kind === 'machine' ? 'Machine or cable' : e.kind === 'dumbbell' ? 'Dumbbells' : 'Bar'}</span></span>
           </button>
         ))}
@@ -239,7 +258,7 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
   const s = st.sessions.find((x) => x.id === id);
   if (!s) return <div className="p-6"><p className="mb-4">That workout isn’t here any more.</p><button className="btn" onClick={() => go('/')}>Back to today</button></div>;
   const best = prs(s, st.sessions.filter((x) => x.status === 'done'));
-  const wk = sessionsIn(weekStart(s.day), st.sessions).length, target = weeklyTarget(st.profile), k = streak(st.sessions, target, dayKey());
+  const wk = sessionsIn(weekStart(s.day), st.training).length, target = weeklyTarget(st.profile), k = streak(st.training, target, dayKey());
   const up = s.moodBefore && s.moodAfter ? s.moodAfter - s.moodBefore : null;
   return (
     <div className="floor min-h-full"><div className="max-w-2xl mx-auto px-4 py-6 grid gap-6">

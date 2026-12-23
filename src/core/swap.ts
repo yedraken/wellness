@@ -1,6 +1,7 @@
-import { EXERCISES, exercise, findExercise } from './exercises';
+import { ALL_EQUIPMENT } from './equipment';
+import { allExercises, exercise, findExercise } from './exercises';
 import type { PlanDay, PlanSlot } from './plans';
-import type { Exercise, Pattern, Place, Profile } from './types';
+import type { Exercise, Gym, Pattern, Place, Profile } from './types';
 
 const NEAR: Partial<Record<Pattern, Partial<Record<Pattern, number>>>> = {
   hpush: { ipush: 6, fly: 4, vpush: 2 }, ipush: { hpush: 6, vpush: 4, fly: 4 }, fly: { hpush: 5, ipush: 5 }, vpush: { ipush: 5, lateral: 3 },
@@ -8,14 +9,22 @@ const NEAR: Partial<Record<Pattern, Partial<Record<Pattern, number>>>> = {
   squat: { lunge: 6, legext: 4 }, lunge: { squat: 6, legext: 3 }, legext: { squat: 5, lunge: 4 },
   hinge: { legcurl: 4, glute: 5, backext: 5 }, legcurl: { hinge: 5, glute: 2 }, glute: { hinge: 5, lunge: 3 }, backext: { hinge: 5 },
   triceps: { hpush: 2 }, grip: { carry: 7 }, carry: { grip: 7 },
+  shrug: { hpull: 2 }, adduct: { squat: 2, lunge: 3 }, abduct: { glute: 6, lunge: 2 }, side: { abs: 5, carry: 3 }, abs: { side: 4 }, power: { hinge: 5, squat: 4, lunge: 3 },
 };
 
 export const isAvoided = (id: string, p: Profile, today: string) => !!p.avoid[id] && p.avoid[id] > today;
 
+const KNOWN = new Set(ALL_EQUIPMENT.map((e) => e.id));
+/** A gym has everything on the list except what's been taken off it. */
+export const inGym = (id: string, g: Gym) => (KNOWN.has(id) ? !g.missing.includes(id) : g.extra.some((x) => x.id === id));
+/** The one machine an exercise can't do without, if there is exactly one. */
+export const onlyNeeds = (e: Exercise): string | null => (e.needs.length === 1 && e.needs[0].length === 1 && KNOWN.has(e.needs[0][0]) ? e.needs[0][0] : null);
+export const hidden = (id: string, p: Profile) => !!p.prefs[id]?.hide;
+
 export function canDo(e: Exercise, place: Place, p: Profile): boolean {
   if (place === 'lazy') return !!e.lazy;
-  const have = new Set(place === 'gym' ? [...p.gym.equipment, 'loop'] : ['loop', ...(p.hasAnchor ? ['anchor'] : [])]);
-  return e.needs.some((n) => n.every((x) => have.has(x)));
+  const have = place === 'gym' ? (x: string) => x === 'loop' || inGym(x, p.gym) : (x: string) => x === 'loop' || (x === 'anchor' && p.hasAnchor);
+  return e.needs.some((n) => n.every(have));
 }
 
 function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): number {
@@ -34,8 +43,8 @@ function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): numb
 /** Best stand-ins first. Everything returned works the same main muscle and can be done where you are. */
 export function alternatives(id: string, place: Place, p: Profile, today: string, not: string[] = [], gentle = false): Exercise[] {
   const o = exercise(id);
-  return EXERCISES.filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today))
-    .map((e) => ({ e, s: score(o, e, place, gentle) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.e);
+  return allExercises().filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p))
+    .map((e) => { const s = score(o, e, place, gentle); return { e, s: s > 0 ? s + (p.prefs[e.id]?.fav ? 4 : 0) : s }; }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.e);
 }
 
 export const swapKey = (place: Place, id: string) => `${place}:${id}`;
@@ -43,7 +52,7 @@ export const swapKey = (place: Place, id: string) => `${place}:${id}`;
 export function resolve(id: string, place: Place, p: Profile, today: string, used: string[] = []): Exercise | null {
   const pick = p.swaps[swapKey(place, id)];
   const chosen = pick ? findExercise(pick) : undefined;
-  const ok = (e?: Exercise) => !!e && canDo(e, place, p) && !isAvoided(e.id, p, today) && !used.includes(e.id);
+  const ok = (e?: Exercise) => !!e && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !used.includes(e.id);
   if (ok(chosen)) return chosen!;
   const o = exercise(id);
   if (ok(o)) return o;

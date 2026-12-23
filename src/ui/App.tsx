@@ -14,6 +14,9 @@ import { DoneScreen, RestBar, SessionScreen } from './Session';
 import { Settings } from './Settings';
 import { Setup } from './Setup';
 import { Train } from './Train';
+import { Build } from './Build';
+import { EditWorkout } from './Edit';
+import { PlanEditor } from './Plans';
 import { Sounds } from './Sounds';
 import { StudyExtras } from './PopOut';
 import { Study, useStudy } from './Study';
@@ -45,12 +48,14 @@ export function App() {
   useEffect(() => {
     void startNotifier({
       // "Train" reminders land on Today, where the workout starts, or on the workout that's already open.
-      go: (r) => go(r.startsWith('/train') ? (state().active ? '/session' : `/${r.includes('?') ? r.slice(r.indexOf('?')) : ''}`) : r),
+      go: (r) => go(r.startsWith('/train') && !/^\/train\/\w/.test(r) ? (state().active ? '/session' : `/${r.includes('?') ? r.slice(r.indexOf('?')) : ''}`) : r),
       act: (a, n) => {
         if (a === 'water') return addWater(250);
         if (a === 'food') return go('/food');
         if (a === 'breathe') return go(n.type === 'winddown' ? '/breathe/478' : '/breathe/cooldown');
         if (a === 'study') return go('/study');
+        if (a === 'cardio') return go('/train/cardio');
+        if (a === 'build') return go('/build');
         if (a === 'start' || a === 'lazy') { if (!state().active) startSession(a === 'lazy' ? 'lazy' : state().sessions.find((s) => s.place !== 'lazy')?.place ?? 'gym', 2); return go('/session'); }
         go(state().active ? '/session' : '/');
       },
@@ -67,8 +72,8 @@ export function App() {
   }, []);
   if (!st.profile.setupDone) return <><Setup /><Toaster /></>;
   const top = `/${seg[0] ?? ''}`;
-  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food /> : top === '/progress' ? <Progress /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
-  const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
+  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/build' ? <Build key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/edit' ? <EditWorkout key={seg[1]} id={seg[1] ?? 'new'} go={go} /> : top === '/plan' ? <PlanEditor id={seg[1] ?? ''} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food go={go} /> : top === '/progress' ? <Progress go={go} /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
+  const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/train' && ['/plan', '/edit', '/build'].includes(top)) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
   return (
     <div className="pc:grid pc:grid-cols-[13.5rem_minmax(0,1fr)] min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>

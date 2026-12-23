@@ -228,11 +228,87 @@ await step('Workout: survives a reload, remembers it next time, forgives lazy mo
   await p.goto(`${URL}#/train/history`); await p.waitForSelector('text=lazy');
   await c.close();
 });
+await step('Your gym: everything to start with, and taking kit off changes what you’re given', async () => {
+  const { c, p } = await open();
+  await p.goto(URL); await p.click('text=Set it up'); await p.waitForSelector('text=What’s in your gym?');
+  const count = () => p.locator('p', { hasText: 'gym exercises fit your kit' }).innerText();
+  const all = await count(); assert.match(all, /^(\d+) of \1 /);
+  await p.getByRole('button', { name: 'Barbell and plates' }).click(); assert.notEqual(await count(), all);
+  await p.getByRole('button', { name: 'Start from nothing' }).click(); await p.getByRole('button', { name: 'Dumbbells', exact: true }).click(); await p.getByRole('button', { name: 'Flat bench' }).click();
+  for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")');
+  await p.click('button:has-text("Not now")'); await p.waitForSelector('text=Coming up');
+  const names = await p.locator('ol li').allInnerTexts(); assert.ok(names.length >= 5); assert.ok(!names.some((n) => /Barbell|Cable|Machine|Seated leg|Leg press/.test(n)), names.join(', '));
+  await c.close();
+});
+await step('Technique: the picture moves, pauses, and shows each mistake beside the right way', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.click('button:has-text("Start Full body")'); await p.click('text=Technique and mistakes');
+  const d = p.locator('dialog[open]'), pic = () => d.locator('svg[role=img]').first().innerHTML();
+  const a = await pic(); await p.waitForTimeout(500); assert.notEqual(await pic(), a, 'it moves');
+  await d.getByRole('button', { name: 'Pause' }).click(); await p.waitForTimeout(100); const b = await pic(); await p.waitForTimeout(400); assert.equal(await pic(), b, 'it stops');
+  await d.getByRole('button', { name: /Stopping halfway/ }).click(); await d.getByText('Do this', { exact: true }).waitFor(); await d.getByText('Not this', { exact: true }).waitFor();
+  assert.equal(await d.locator('svg[role=img]').count(), 2); await d.getByText('Where you should feel it').waitFor();
+  await d.getByRole('button', { name: 'Back to the right way' }).click(); assert.equal(await d.locator('svg[role=img]').count(), 1);
+  await c.close();
+});
+await step('Flexible: a blank workout with your own exercise, changed as you go, then fixed afterwards', async () => {
+  const { c, p } = await open();
+  await setup(p, false);
+  await p.click('button:has-text("Do something else")'); await p.click('text=Start with a blank workout');
+  await p.waitForSelector('text=Nothing in here yet'); await p.locator('main button:has-text("Add an exercise")').click();
+  await p.click('dialog[open] >> text=Make your own'); const f = p.locator('dialog[open]').last();
+  await f.getByLabel('Name').fill('Stone carry'); await f.getByRole('button', { name: 'Glutes', exact: true }).click(); await f.getByLabel('What you lift').selectOption('dumbbell'); await f.getByRole('button', { name: 'Add exercise' }).click();
+  await p.waitForSelector('main >> text=Stone carry'); await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('30'); await p.getByRole('button', { name: 'Set 1 done' }).click();
+  await p.locator('main button:has-text("Add an exercise")').click(); await p.getByPlaceholder('Search exercises').fill('hack squat'); await p.locator('dialog[open] .rows > button').first().click(); await p.waitForTimeout(150);
+  assert.equal(await p.locator('ol > li').count(), 2);
+  await p.locator('main button[aria-expanded]', { hasText: 'Hack squat' }).click(); await p.click('main button:has-text("Change")'); await p.click('text=Do it sooner'); await p.waitForTimeout(100);
+  assert.match(await p.locator('ol > li').first().innerText(), /Hack squat/);
+  await p.reload(); await p.waitForSelector('main >> text=Stone carry'); // your own exercise survives a restart
+  await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); await p.waitForSelector('text=1 of 3 this week');
+  await p.goto(`${URL}#/train/history`); await p.locator('summary', { hasText: 'My workout' }).click(); await p.locator('details[open] button:has-text("Edit")').click();
+  await p.getByLabel('Stone carry set 1 weight').fill('32.5'); await p.getByLabel('Name', { exact: true }).fill('Stones'); await p.locator('main button', { hasText: 'Save workout' }).click();
+  await p.locator('summary', { hasText: 'Stones' }).click(); await p.waitForSelector('text=32.5 kg');
+  // Kept as a day in a plan of your own, then changed there.
+  await p.click('details[open] >> text=Save to a plan'); await p.goto(`${URL}#/train/plan`); await p.click('text=Change plan'); await p.locator('dialog[open]').getByRole('radio', { name: /My plan/ }).click(); await p.waitForTimeout(150);
+  await p.click('button:has-text("Edit plan")'); await p.click('text=Add a day'); await p.locator('main button:has-text("Add an exercise")').last().click(); await p.getByPlaceholder('Search exercises').fill('plank'); await p.locator('dialog[open] .rows > button').first().click(); await p.keyboard.press('Escape');
+  await p.reload(); await p.waitForSelector('text=Day 2'); assert.ok((await p.locator('main ul li').allInnerTexts()).some((t) => /plank/i.test(t)));
+  await c.close();
+});
+await step('Not here: swapping something your gym lacks takes it off your kit', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.goto(`${URL}#/build?m=quads`); await p.click('text=Pick muscles one by one').catch(() => {});
+  await p.goto(`${URL}#/`); await p.click('button:has-text("Do something else")'); await p.click('text=Start with a blank workout'); await p.locator('main button:has-text("Add an exercise")').click(); await p.getByPlaceholder('Search exercises').fill('hack squat'); await p.locator('dialog[open] .rows > button').first().click();
+  await p.click('main button:has-text("Swap")'); await p.click('text=Not here'); await p.locator('dialog[open] .rows button').first().click(); await p.waitForSelector('text=hack squat is off your gym’s list');
+  await p.goto(`${URL}#/settings`); await p.waitForSelector('text=73 of 74 kinds of kit');
+  await c.close();
+});
+await step('Cardio, recovery and what you burn all add up from what’s logged', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.goto(`${URL}#/train/cardio`);
+  await p.getByRole('button', { name: 'Run', exact: true }).click(); await p.getByRole('textbox', { name: 'Minutes' }).fill('40'); await p.getByRole('textbox', { name: 'Distance (km)' }).fill('8'); await p.waitForSelector('text=5:00 per km'); await p.getByRole('radio', { name: 'Hard' }).click(); await p.locator('main').getByRole('button', { name: 'Save', exact: true }).click();
+  await p.waitForSelector('text=80 of 150 active minutes');
+  await p.goto(`${URL}#/train/recovery`); await p.getByRole('button', { name: 'Quads: Resting' }).first().click(); await p.click('button:has-text("Feels fine")'); await p.getByRole('button', { name: 'Quads: Ready' }).first().waitFor();
+  await p.goto(`${URL}#/food`); await p.waitForSelector('text=Days with food logged');
+  await p.goto(`${URL}#/settings`); await p.click('text=Look round with sample data'); await p.goto(`${URL}#/food`); await p.waitForSelector('text=give or take'); await p.click('button:has-text("Use this")'); await p.waitForSelector('text=That’s your target');
+  await c.close();
+});
+await step('Upgrading: a phone with version 1.1 on it keeps its data and gets the new kit list', async () => {
+  const { c, p } = await open();
+  await p.goto(URL); await p.waitForSelector('text=Set it up');
+  await p.evaluate(async () => {
+    const old = { id: 'profile', kind: 'profile', updatedAt: 1, data: { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: [], hasAnchor: false, gym: { equipment: ['dumbbells', 'bench', 'incline'], dbMin: 2, dbMax: 24, dbStep: 2, barKg: 20, plates: [20], machineStep: 5 }, swaps: {}, avoid: {}, fuelMode: 'total', waterTarget: 2000, setupDone: true } };
+    const day = new Date().toISOString().slice(0, 10), s = { id: 's1', kind: 'session', updatedAt: 2, data: { day, start: Date.now() - 7e6, end: Date.now() - 5e6, status: 'done', plan: 'full3', planDay: 'a', place: 'gym', energy: 2, lastTouch: 1, slots: [{ slot: 'bench', exercise: 'dbbench', lo: 6, hi: 10, rest: 90, sets: [{ done: true, kg: 20, reps: 10 }] }] } };
+    const db = await new Promise((ok) => { const r = indexedDB.open('wellness'); r.onsuccess = () => ok(r.result); }); const t = db.transaction('records', 'readwrite'); t.objectStore('records').put(old); t.objectStore('records').put(s); await new Promise((ok) => { t.oncomplete = ok; }); db.close();
+  });
+  await p.reload(); await p.waitForSelector('text=Coming up'); await p.goto(`${URL}#/train/history`); await p.locator('summary', { hasText: 'Full body A' }).click(); await p.waitForSelector('text=20 kg × 10');
+  await p.goto(`${URL}#/settings`); await p.waitForSelector('text=kinds of kit'); await p.goto(`${URL}#/train/recovery`); await p.getByRole('button', { name: 'Chest: Resting' }).first().waitFor();
+  await c.close();
+});
 await step('Every screen fits a small phone and a large one, light and dark', async () => {
   for (const [width, colorScheme] of [[320, 'light'], [412, 'dark'], [768, 'light'], [1280, 'dark']]) {
     const { c, p } = await open({ viewport: { width, height: 800 }, colorScheme });
     await p.goto(URL); await p.click('text=Look round with sample data');
-    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/reminders', '/settings']) {
+    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/reminders', '/settings']) {
       await p.goto(`${URL}#${r}`); await p.waitForTimeout(60);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 0, `${r} is ${over}px too wide at ${width}`);

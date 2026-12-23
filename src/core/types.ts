@@ -1,11 +1,12 @@
 export type Muscle =
   | 'chest' | 'lats' | 'upperback' | 'shoulders' | 'reardelts' | 'biceps' | 'triceps' | 'forearms'
-  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'lowerback';
+  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'lowerback' | 'traps' | 'obliques' | 'adductors';
 
 export const MUSCLES: { id: Muscle; name: string }[] = [
   { id: 'chest', name: 'Chest' },
   { id: 'lats', name: 'Lats' },
   { id: 'upperback', name: 'Upper back' },
+  { id: 'traps', name: 'Traps' },
   { id: 'shoulders', name: 'Shoulders' },
   { id: 'reardelts', name: 'Rear delts' },
   { id: 'biceps', name: 'Biceps' },
@@ -14,15 +15,25 @@ export const MUSCLES: { id: Muscle; name: string }[] = [
   { id: 'quads', name: 'Quads' },
   { id: 'hamstrings', name: 'Hamstrings' },
   { id: 'glutes', name: 'Glutes' },
+  { id: 'adductors', name: 'Inner thighs' },
   { id: 'calves', name: 'Calves' },
   { id: 'abs', name: 'Abs' },
+  { id: 'obliques', name: 'Side abs' },
   { id: 'lowerback', name: 'Lower back' },
 ];
 export const muscleName = (m: Muscle) => MUSCLES.find((x) => x.id === m)?.name ?? m;
 
 export type Pattern =
   | 'hpush' | 'ipush' | 'vpush' | 'fly' | 'hpull' | 'vpull' | 'lateral' | 'reardelt' | 'curl' | 'triceps' | 'grip'
-  | 'squat' | 'lunge' | 'legext' | 'hinge' | 'legcurl' | 'glute' | 'calf' | 'abs' | 'carry' | 'backext';
+  | 'squat' | 'lunge' | 'legext' | 'hinge' | 'legcurl' | 'glute' | 'calf' | 'abs' | 'carry' | 'backext'
+  | 'shrug' | 'adduct' | 'abduct' | 'side' | 'power';
+export const PATTERNS: { id: Pattern; name: string }[] = [
+  { id: 'hpush', name: 'Press forwards' }, { id: 'ipush', name: 'Press up at an angle' }, { id: 'vpush', name: 'Press overhead' }, { id: 'fly', name: 'Chest fly' },
+  { id: 'hpull', name: 'Row' }, { id: 'vpull', name: 'Pull down or pull up' }, { id: 'lateral', name: 'Raise to the side' }, { id: 'reardelt', name: 'Rear shoulder' }, { id: 'shrug', name: 'Shrug' },
+  { id: 'curl', name: 'Curl' }, { id: 'triceps', name: 'Straighten the arm' }, { id: 'grip', name: 'Grip or forearm' }, { id: 'squat', name: 'Squat' }, { id: 'lunge', name: 'Lunge or step' }, { id: 'legext', name: 'Straighten the knee' },
+  { id: 'hinge', name: 'Hip hinge' }, { id: 'legcurl', name: 'Leg curl' }, { id: 'glute', name: 'Hip thrust or kickback' }, { id: 'abduct', name: 'Legs apart' }, { id: 'adduct', name: 'Legs together' }, { id: 'calf', name: 'Calf raise' },
+  { id: 'abs', name: 'Abs' }, { id: 'side', name: 'Side bend or twist' }, { id: 'backext', name: 'Lower back' }, { id: 'carry', name: 'Carry' }, { id: 'power', name: 'Throw, jump or swing' },
+];
 
 /** How the load works, which decides how it progresses. */
 export type LoadKind = 'barbell' | 'dumbbell' | 'machine' | 'band' | 'bodyweight' | 'time';
@@ -54,6 +65,10 @@ export interface Exercise {
   harder?: string;
   /** Straight talk about what this can't do. */
   note?: string;
+  /** Which moving picture to show. Worked out from the movement if it isn't set. */
+  move?: string;
+  /** Made by the person using the app. */
+  own?: boolean;
 }
 
 export interface Band {
@@ -99,8 +114,10 @@ export interface Session {
   start: number;
   end?: number;
   status: 'active' | 'done';
-  plan: string;
+  plan: string; // '' for a workout that isn't from a plan
   planDay: string;
+  /** What it was called at the time, so renaming or deleting a plan doesn't rewrite history. */
+  name?: string;
   place: Place;
   energy: 1 | 2 | 3;
   slots: SlotLog[];
@@ -111,7 +128,10 @@ export interface Session {
 }
 
 export interface Gym {
-  equipment: string[];
+  /** What this gym doesn't have. Everything else is assumed to be there, including kit added to the app later. */
+  missing: string[];
+  /** Kit of your own that isn't in the app's list. */
+  extra: { id: string; name: string }[];
   /** Dumbbells available, kg each. */
   dbMin: number;
   dbMax: number;
@@ -122,13 +142,26 @@ export interface Gym {
   machineStep: number;
 }
 
+/** Your own settings for one exercise. */
+export interface ExPref { step?: number; note?: string; hide?: boolean; fav?: boolean }
+export type Goal = 'lose' | 'hold' | 'gain';
+
 export interface Profile {
   name: string;
   plan: string;
   trainDays: number[]; // 0 = Sunday
   bands: Band[];
   hasAnchor: boolean;
+  /** The gym you're using now. */
   gym: Gym;
+  gymId: string;
+  gymName: string;
+  /** The others, ready to switch to. */
+  gyms: { id: string; name: string; gym: Gym }[];
+  prefs: Record<string, ExPref>;
+  goal?: Goal;
+  needsOff?: boolean;
+  cardioCounts?: boolean;
   /** Slot swaps the person made: key `${place}:${exercise it replaced}` → exercise. */
   swaps: Record<string, string>;
   /** Exercises that hurt: id → day it can come back. */
@@ -151,6 +184,9 @@ export interface Mind { day: string; what: string; secs: number; before?: number
 export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean }
 /** Something that popped up while studying, parked for later. */
 export interface Thought { day: string; text: string }
+export interface Cardio { day: string; start: number; what: string; mins: number; km?: number; effort?: 1 | 2 | 3; kcal?: number; bpm?: number; note?: string }
+/** How a muscle feels, when you'd rather overrule the estimate. */
+export interface Sore { muscle: Muscle; feel: 'sore' | 'fine'; at: number }
 export interface Checkin { day: string; place: Place; energy: 1 | 2 | 3 }
 
 export interface KindMap {
@@ -165,6 +201,10 @@ export interface KindMap {
   checkin: Checkin;
   study: Study;
   thought: Thought;
+  cardio: Cardio;
+  sore: Sore;
+  exercise: Exercise;
+  plan: import('./plans').Plan;
 }
 export type Kind = keyof KindMap;
 

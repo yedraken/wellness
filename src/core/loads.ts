@@ -1,4 +1,4 @@
-import type { Band, BandLoad, Exercise, Gym } from './types';
+import type { Band, BandLoad, Exercise, Gym, Profile } from './types';
 
 const U = 4; // work in quarter-kilos so sums stay exact
 const MAX_SIDE = 200 * U;
@@ -20,9 +20,14 @@ function sideTable(plates: number[]): Int32Array {
   return last;
 }
 
+/** The gym as it applies to one exercise: some machines go up in their own steps. */
+export function gymFor(e: Exercise, p: Pick<Profile, 'gym' | 'prefs'>): Gym {
+  const own = p.prefs[e.id]?.step ?? (e.needs.some((n) => n.includes('dipbelt')) ? 2.5 : undefined);
+  return own && e.kind === 'machine' ? { ...p.gym, machineStep: own } : p.gym;
+}
 /** EZ bars are lighter than Olympic bars. */
 export const barFor = (e: Exercise, gym: Gym): number =>
-  e.needs.some((n) => n.includes('ezbar')) && gym.equipment.includes('ezbar') ? 10 : gym.barKg;
+  e.needs.some((n) => n.includes('ezbar')) && !gym.missing.includes('ezbar') ? 10 : gym.barKg;
 
 /** Plates for one side of the bar, heaviest first, or null if the gym's plates can't make it. */
 export function platesFor(kg: number, bar: number, plates: number[]): number[] | null {

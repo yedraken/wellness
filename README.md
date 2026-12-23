@@ -10,6 +10,14 @@ No account, no server and no adverts. Your data stays on your devices.
 
 **PC:** turn on Pages (Settings > Pages > Source: GitHub Actions), then run **Actions > Publish the PC version**. Open the address it gives you in Chrome or Edge and choose Install.
 
+## Your gym, your way
+
+- **Kit:** the app assumes your gym has everything. Under **Train > Change kit**, take off what it doesn't, or start from nothing and tick what it does. Add your own kit, or a second gym.
+- **Exercises and plans:** make your own exercises, copy and change any plan, or build one from scratch. Add, move or swap exercises mid-workout, and fix past ones under **Train > History**.
+- **Technique:** tap any exercise to see it move, where you should feel it, and the usual mistakes side by side with the right way.
+
+The exercise list is `src/core/exercises.ts`, the figures are poses in `src/core/moves.ts`, and the coaching is `src/core/technique.ts`.
+
 ## Reminders
 
 On Android they arrive with the app closed. If they're late or missing:

@@ -1,9 +1,10 @@
 import { addDays, dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
-import { plan } from '../core/plans';
+import { ALL_EQUIPMENT } from '../core/equipment';
+import { defaultSlot, plan, type PlanSlot } from '../core/plans';
 import { historyOf, suggest, type Suggestion } from '../core/progress';
 import { lastSessionDay, nextPlanDay } from '../core/stats';
-import { buildDay, swapKey, type ReadySlot } from '../core/swap';
+import { buildDay, onlyNeeds, swapKey, type ReadySlot } from '../core/swap';
 import type { Place, Session, SetLog, SlotLog } from '../core/types';
 import { local } from './platform';
 import { restOver, restStart, restStop } from './notifier';
@@ -28,14 +29,22 @@ export function readyDay(place: Place, energy: 1 | 2 | 3, dayId?: string) {
   const day = pl.list.find((d) => d.id === dayId) ?? nextPlanDay(s.profile, s.sessions);
   return { day, slots: buildDay(day, place, energy, s.profile, today()) };
 }
-export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): void {
+function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: string; name: string }, slots: SlotLog[]) {
   wakeSound();
+  const now = Date.now();
+  put('checkin:' + today(), 'checkin', { day: today(), place, energy });
+  put(uid(), 'session', { day: today(), start: now, status: 'active', ...about, place, energy, slots, lastTouch: now });
+}
+/** A workout that isn't from a plan: empty, built for you, or one you've done before. */
+export function startFree(place: Place, name: string, slots: PlanSlot[]): void {
+  if (state().active) return;
+  open(place, 2, { plan: '', planDay: '', name }, slots.map((s) => makeSlot({ ...s, from: s.ex })));
+}
+export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): void {
   const s = state();
   if (s.active) return;
   const { day, slots } = readyDay(place, energy, dayId);
-  const now = Date.now();
-  put('checkin:' + today(), 'checkin', { day: today(), place, energy });
-  put(uid(), 'session', { day: today(), start: now, status: 'active', plan: s.profile.plan, planDay: day.id, place, energy, slots: slots.map(makeSlot), lastTouch: now });
+  open(place, energy, { plan: plan(s.profile.plan).id, planDay: day.id, name: day.name }, slots.map(makeSlot));
 }
 function edit(f: (s: Session) => Session) {
   const a = state().active;
@@ -67,9 +76,32 @@ export const addSet = (i: number) => editSlot(i, (l) => { const last = l.sets[l.
 export const removeSet = (i: number) => editSlot(i, (l) => (l.sets.length > 1 ? { ...l, sets: l.sets.slice(0, -1) } : l));
 export const skipSlot = (i: number, skipped: boolean) => editSlot(i, (l) => ({ ...l, skipped }));
 
+/** Uses the reps and rest from last time you did it, so adding a favourite needs no setting up. */
+export function usualSlot(exId: string): PlanSlot {
+  const base = defaultSlot(exercise(exId)), last = historyOf(exId, state().sessions)[0]?.log;
+  return last ? { ex: exId, sets: Math.max(1, last.sets.length), lo: last.lo, hi: last.hi, rest: last.rest } : base;
+}
+export const addExercise = (exId: string) => edit((s) => ({ ...s, slots: [...s.slots, makeSlot({ ...usualSlot(exId), from: exId })] }));
+export const moveSlot = (i: number, by: 1 | -1) => edit((s) => { const l = [...s.slots], j = i + by; if (j < 0 || j >= l.length) return s; [l[i], l[j]] = [l[j], l[i]]; return { ...s, slots: l }; });
+/** Takes an exercise out, and hands back a way to undo it. */
+export function dropSlot(i: number): () => void {
+  const was = state().active?.slots[i];
+  edit((s) => ({ ...s, slots: s.slots.filter((_, k) => k !== i) }));
+  return () => { if (was) edit((s) => ({ ...s, slots: [...s.slots.slice(0, i), was, ...s.slots.slice(i)] })); };
+}
+export function setRange(i: number, x: Partial<Pick<SlotLog, 'lo' | 'hi' | 'rest'>>) {
+  editSlot(i, (l) => {
+    const n = { ...l, ...x };
+    if (n.lo > n.hi) { if ('lo' in x) n.hi = n.lo; else n.lo = n.hi; }
+    const a = adviceFor(l.exercise, n.lo, n.hi, state().active ?? undefined), t = exercise(l.exercise).kind === 'time';
+    return { ...n, sets: l.sets.map((s) => (s.done || !('lo' in x || 'hi' in x) ? s : { ...s, ...(t ? { secs: a.target } : { reps: a.target }) })) };
+  });
+}
+export const nameSession = (name: string) => edit((s) => ({ ...s, name }));
+
 export type Why = 'taken' | 'missing' | 'hurts' | 'fancy';
 /** Swaps an exercise. Finished sets of the old one stay in your log. */
-export function swapSlot(i: number, to: string, why: Why) {
+export function swapSlot(i: number, to: string, why: Why): string | undefined {
   const st = state(), a = st.active;
   if (!a) return;
   const l = a.slots[i], from = exercise(l.exercise), e = exercise(to);
@@ -82,7 +114,11 @@ export function swapSlot(i: number, to: string, why: Why) {
   edit((s) => ({ ...s, slots: s.slots.flatMap((x, k) => (k !== i ? [x] : done.length ? [{ ...x, sets: done }, fresh] : [fresh])) }));
   if (why === 'hurts') setProfile({ avoid: { ...st.profile.avoid, [l.exercise]: addDays(today(), 14) } });
   // "Not here" means this gym never has it, so remember. "Taken" is only today.
-  if (why === 'missing') setProfile({ swaps: { ...st.profile.swaps, [swapKey(a.place, l.slot)]: to } });
+  if (why === 'missing') {
+    const kit = a.place === 'gym' ? onlyNeeds(from) : null, g = st.profile.gym;
+    setProfile({ swaps: { ...st.profile.swaps, [swapKey(a.place, l.slot)]: to }, ...(kit && !g.missing.includes(kit) ? { gym: { ...g, missing: [...g.missing, kit] } } : {}) });
+    return kit ? ALL_EQUIPMENT.find((x) => x.id === kit)!.name : undefined;
+  }
 }
 export function setMood(which: 'moodBefore' | 'moodAfter', v: number, id?: string) {
   if (!id) return edit((s) => ({ ...s, [which]: v }));

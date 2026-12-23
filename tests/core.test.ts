@@ -43,8 +43,8 @@ describe('exercise library', () => {
 describe('building a session', () => {
   const places: Place[] = ['gym', 'bands', 'lazy'];
   it('fills every plan day everywhere, with no repeats and only kit you have', () => {
-    for (const g of [...GYM_PRESETS.map((x) => x.equipment), []]) for (const pl of PLANS) for (const d of pl.list) for (const pc of places) {
-      const p = profile({ gym: { ...DEFAULT_GYM, equipment: g }, hasAnchor: false });
+    for (const g of GYM_PRESETS.map((x) => x.missing)) for (const pl of PLANS) for (const d of pl.list) for (const pc of places) {
+      const p = profile({ gym: { ...DEFAULT_GYM, missing: g }, hasAnchor: false });
       const r = buildDay(d, pc, 2, p, T);
       expect(r.length, `${pl.id} ${d.id} ${pc}`).toBeGreaterThanOrEqual(Math.min(4, d.slots.length));
       expect(new Set(r.map((x) => x.ex)).size).toBe(r.length);
@@ -83,7 +83,7 @@ describe('loads', () => {
   it('only offers weights that exist', () => {
     expect(nextLoad(60, b, DEFAULT_GYM)).toBe(62.5);
     expect(nextLoad(60, b, { ...DEFAULT_GYM, plates: [20, 10, 5] })).toBe(70);
-    expect(nextLoad(40, d, DEFAULT_GYM)).toBe(40);
+    expect(nextLoad(50, d, DEFAULT_GYM)).toBe(50);
     expect(nextLoad(12, d, DEFAULT_GYM)).toBe(14);
     expect(loadAtMost(54, b, DEFAULT_GYM)).toBe(52.5);
     expect(loadAtMost(5, b, DEFAULT_GYM)).toBe(20);

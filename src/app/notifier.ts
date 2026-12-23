@@ -1,8 +1,11 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { dayKey } from '../core/dates';
+import { activeMinutes } from '../core/cardio';
+import { dayKey, weekStart } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { ACTION_NAMES, ACTIONS, hold, planNotifications, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, type ActionId, type Planned } from '../core/notify';
+import { recovery } from '../core/recover';
 import { prs } from '../core/stats';
+import { MUSCLES, muscleName } from '../core/types';
 import { canNotify, isAndroid, local } from './platform';
 import { isSample, onWrite, state } from './store';
 
@@ -52,12 +55,21 @@ function bests(): Record<string, string[]> {
   for (const x of s) if (x.day >= from) { const b = prs(x, s).map((r) => `${exercise(r.exercise).name}: ${r.text}`); if (b.length) (out[x.day] ??= []).push(...b); }
   return out;
 }
+/** When everything your last workout trained will have recovered. */
+function ready(now: number) {
+  const st = state(), last = st.sessions.find((s) => s.status === 'done');
+  if (!last || st.active || now - last.start > 5 * 86_400_000) return null;
+  const r = recovery(st.sessions, st.list('cardio'), st.list('sore'), now);
+  const ms = MUSCLES.map((m) => m.id).filter((m) => last.slots.some((l) => exercise(l.exercise).primary.includes(m)));
+  const at = Math.max(0, ...ms.map((m) => r[m].readyAt ?? 0));
+  return at > now ? { at, names: ms.map((m) => muscleName(m).toLowerCase()) } : null;
+}
 function compute(): Planned[] {
   const st = state(), now = Date.now(), today = dayKey(now);
   if (!st.profile.setupDone) return [];
   const water = st.list('water').filter((w) => w.day === today);
   const p = planNotifications({
-    now, profile: st.profile, settings: st.notify, sessions: st.sessions,
+    now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now),
     fuelDays: new Set([...st.list('fuel').map((f) => f.day), ...st.list('meal').map((m) => m.day)]), bodyDays: new Set(st.list('body').filter((b) => b.kg).map((b) => b.day)),
     mindDays: new Set(st.list('mind').map((m) => m.day)), waterToday: water.reduce((a, w) => a + w.ml, 0),
     studyDays: new Set(st.list('study').map((m) => m.day)), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
@@ -67,7 +79,7 @@ function compute(): Planned[] {
   return [...quiet, ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
 }
 
-const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : t === 'custom' ? 'own' : 'gentle');
+const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : t === 'custom' ? 'own' : 'gentle');
 const native = (n: Omit<Planned, 'type'> & { type: string }) => ({
   id: n.id, title: n.title, body: n.body, channelId: channelOf(n.type), actionTypeId: n.type, extra: { type: n.type, route: n.route },
   smallIcon: 'ic_stat_wellness', iconColor: '#1F55C4', autoCancel: true,

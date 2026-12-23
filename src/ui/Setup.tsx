@@ -6,7 +6,8 @@ import { setNotify, setProfile, startSample, useStore } from '../app/store';
 import { WeekBar } from './art';
 import { DayPicker, toast } from './bits';
 import { Dot, Time } from './Reminders';
-import { BandEditor, EquipmentPicker } from './Settings';
+import { KitPicker } from './Kit';
+import { BandEditor } from './Settings';
 import { PlanList } from './Train';
 
 export function Setup() {
@@ -22,8 +23,8 @@ export function Setup() {
     </div></div>
   );
   const steps = [
+    { t: 'What’s in your gym?', b: <KitPicker /> },
     { t: 'Pick a plan', b: <><PlanList value={profile.plan} onPick={(p) => setProfile({ plan: p.id, trainDays: p.days })} /><p className="font-medium mt-5 mb-2">Which days suit you?</p><DayPicker label="Training days" days={profile.trainDays} onChange={(d) => d.length && setProfile({ trainDays: d })} /></> },
-    { t: 'What’s in your gym?', b: <EquipmentPicker /> },
     { t: 'Your loop bands', b: <BandEditor /> },
     { t: 'Reminders', b: <><div className="rows border-y border-line" role="radiogroup" aria-label="How many reminders">{PRESETS.map((p) => <button key={p.id} role="radio" aria-checked={presetOf(notify) === p.id} className="w-full py-3 text-left flex items-center gap-3" onClick={() => setNotify(applyPreset(p.id, notify))}><Dot on={presetOf(notify) === p.id} /><span><span className="block font-semibold">{p.name}</span><span className="text-soft">{p.about}</span></span></button>)}</div>
       <label className="flex items-center justify-between gap-3 mt-5"><span className="font-medium">When do you usually train?</span><Time label="Training time" value={notify.types.workout.time!} onChange={(time) => setNotify({ ...notify, types: { ...notify.types, workout: { ...notify.types.workout, time } } })} /></label>

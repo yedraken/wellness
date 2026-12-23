@@ -1,3 +1,5 @@
+import type { Exercise } from './types';
+
 export interface PlanSlot { ex: string; sets: number; lo: number; hi: number; rest: number }
 export interface PlanDay { id: string; name: string; slots: PlanSlot[] }
 export interface Plan { id: string; name: string; days: number[]; about: string; best: string; list: PlanDay[] }
@@ -46,8 +48,25 @@ export const PLANS: Plan[] = [
     ],
   },
 ];
-export const plan = (id: string): Plan => PLANS.find((p) => p.id === id) ?? PLANS[0];
-export const planDayName = (planId: string, dayId: string): string => plan(planId).list.find((d) => d.id === dayId)?.name ?? 'Workout';
+let own: Plan[] = [];
+let gone: Plan[] = [];
+/** Plans people have made. Deleted ones are kept only so old workouts keep their names. */
+export function setOwnPlans(live: Plan[], deleted: Plan[] = []): void { own = live; gone = deleted; }
+export const allPlans = (): Plan[] => [...own, ...PLANS];
+export const isOwnPlan = (id: string) => own.some((p) => p.id === id);
+/** Always gives back a plan with at least one day, whatever has been deleted elsewhere. */
+export const plan = (id: string): Plan => { const p = own.find((x) => x.id === id) ?? PLANS.find((x) => x.id === id); return p?.list.length ? p : PLANS[0]; };
+export const planDayName = (planId: string, dayId: string): string => [...own, ...PLANS, ...gone].find((p) => p.id === planId)?.list.find((d) => d.id === dayId)?.name ?? 'Workout';
+/** What to call a workout: its name on the day, or its plan day's name for older ones. */
+export const sessionName = (x: { name?: string; plan: string; planDay: string }): string => x.name || (x.plan ? planDayName(x.plan, x.planDay) : 'Workout');
+
+/** Sensible sets, reps and rest for an exercise you add yourself. */
+export function defaultSlot(e: Exercise): PlanSlot {
+  if (e.kind === 'time') return s(e.id, 3, 20, 60, 45);
+  if (e.kind === 'band' || e.kind === 'bodyweight') return s(e.id, 3, 10, 20, 60);
+  const big = ['squat', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull', 'ipush'].includes(e.pattern);
+  return big ? (e.kind === 'barbell' ? s(e.id, 3, 6, 10, 120) : s(e.id, 3, 8, 12, 90)) : s(e.id, 3, 10, 15, 60);
+}
 /** Rough length, including rest and moving between things. */
 export const estMinutes = (slots: { sets: number; rest: number }[]): number =>
   Math.round(slots.reduce((t, x) => t + x.sets * (45 + x.rest) - x.rest * 0.5 + 60, 0) / 60 / 5) * 5 || 5;

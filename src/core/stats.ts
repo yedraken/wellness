@@ -3,15 +3,20 @@ import { exercise } from './exercises';
 import { bandKey } from './loads';
 import { historyOf, working } from './progress';
 import { plan } from './plans';
-import type { Body, Muscle, Profile, Session } from './types';
+import type { Body, Cardio, Muscle, Profile, Session } from './types';
 
 /** Epley estimate. Only trusted up to 12 reps. */
 export const e1rm = (kg: number, reps: number): number | null => (reps < 1 || reps > 12 || !kg ? null : reps === 1 ? kg : kg * (1 + reps / 30));
 
 export const weeklyTarget = (p: Profile) => Math.max(1, p.trainDays.length);
 
+/** Stands in for a plan when a run or a class counts towards the week. */
+export const CARDIO = 'cardio';
 /** Sessions with at least one finished set. A lazy one counts the same as any other. */
-export const counted = (sessions: Session[]) => sessions.filter((s) => s.status === 'done' && s.slots.some((l) => working(l).length));
+export const counted = (sessions: Session[]) => sessions.filter((s) => s.status === 'done' && (s.plan === CARDIO || s.slots.some((l) => working(l).length)));
+
+/** Cardio of 20 minutes or more counts towards the week, if you've said it should. */
+export const withCardio = (sessions: Session[], cardio: Cardio[], p: Profile): Session[] => (!p.cardioCounts ? sessions : [...sessions, ...cardio.filter((c) => c.mins >= 20).map((c): Session => ({ day: c.day, start: c.start, end: c.start + c.mins * 60_000, status: 'done', plan: CARDIO, planDay: '', place: 'gym', energy: 2, slots: [], lastTouch: 0 }))]);
 
 export function sessionsIn(week: string, sessions: Session[]): Session[] {
   const end = addDays(week, 7);

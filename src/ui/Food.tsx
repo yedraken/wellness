@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { addDays, dayKey, niceDay } from '../core/dates';
 import { put, remove, restore, setProfile, uid, useStore } from '../app/store';
 import { Choice, NumField, Page, toast } from './bits';
+import { NeedsPanel } from './Needs';
 import { addWater } from './Today';
 
-export function Food() {
+export function Food({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey();
   const [day, setDay] = useState(today);
   const meals = st.list('meal').filter((m) => m.day === day), f = st.get('fuel', `fuel:${day}`);
@@ -27,6 +28,7 @@ export function Food() {
           <details className="mt-4"><summary className="min-h-11 flex items-center text-link">{st.profile.kcalTarget || st.profile.proteinTarget ? 'Change' : 'Set'} your daily targets</summary><p className="text-soft mb-3">Use the ones from your food app, or leave them empty.</p><div className="grid grid-cols-2 gap-3 pb-2"><label>Calories<NumField className="field mt-1" value={st.profile.kcalTarget} onChange={(v) => setProfile({ kcalTarget: v })} /></label><label>Protein (g)<NumField className="field mt-1" value={st.profile.proteinTarget} onChange={(v) => setProfile({ proteinTarget: v })} /></label></div></details>
         </section>
         <div className="grid gap-7">
+          <NeedsPanel go={go} />
           <section><h2 className="h-sec mb-2">Water</h2><Meter name="" v={water.reduce((a, w) => a + w.ml, 0)} of={st.profile.waterTarget} unit="ml" />
             {day === today && <div className="grid grid-cols-3 gap-2 mt-3">{[250, 500, 750].map((n) => <button key={n} className="btn btn-sm" onClick={() => addWater(n)}>{n} ml</button>)}</div>}
             {water.length > 0 && <button className="btn btn-quiet btn-sm mt-1 -ml-3" onClick={() => { const w = [...water].sort((a, b) => b.updatedAt - a.updatedAt)[0]; remove(w.id); toast(`Removed ${w.ml} ml`, () => restore(w.id)); }}>Remove the last one</button>}

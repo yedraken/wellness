@@ -1,0 +1,74 @@
+import { Plus, Search, Star } from 'lucide-react';
+import { useState } from 'react';
+import { ALL_EQUIPMENT, kitName } from '../core/equipment';
+import { allExercises, exercise } from '../core/exercises';
+import { moveFor } from '../core/moves';
+import { canDo, hidden } from '../core/swap';
+import { MUSCLES, muscleName, PATTERNS, type Exercise, type LoadKind, type Muscle, type Pattern, type Place } from '../core/types';
+import { put, remove, restore, uid, useStore } from '../app/store';
+import { Sheet, Switch, toast } from './bits';
+import { Stage, Thumb } from './Move';
+
+export const KIND_NAMES: Record<LoadKind, string> = { barbell: 'Bar', dumbbell: 'Dumbbells or kettlebells', machine: 'Machine or cable', band: 'Loop band', bodyweight: 'Bodyweight', time: 'Timed' };
+
+/** Search box, muscle filter and the list, shared by the library and the "add an exercise" sheet. */
+export function ExerciseList({ place, exclude = [], onPick, first }: { place?: Place; exclude?: string[]; onPick: (id: string) => void; first?: Muscle }) {
+  const { profile, sessions } = useStore();
+  const [q, setQ] = useState(''); const [m, setM] = useState<Muscle | ''>(first ?? ''); const [mine, setMine] = useState(true); const [n, setN] = useState(30); const [make, setMake] = useState(false);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const used = new Map<string, number>(); sessions.slice(0, 40).forEach((s) => s.slots.forEach((l) => used.set(l.exercise, (used.get(l.exercise) ?? 0) + 1)));
+  const rank = (e: Exercise) => (profile.prefs[e.id]?.fav ? 1000 : 0) + (e.own ? 200 : 0) + Math.min(100, (used.get(e.id) ?? 0) * 5) + (m && e.primary[0] === m ? 3 : 0);
+  const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'lazy'] as Place[]).some((p) => canDo(e, p, profile)));
+  const list = allExercises().filter((e) => !exclude.includes(e.id) && (!m || e.primary.includes(m)) && (!mine || (fits(e) && !hidden(e.id, profile))) && words.every((w) => `${e.name} ${e.primary.map(muscleName).join(' ')} ${KIND_NAMES[e.kind]}`.toLowerCase().includes(w)))
+    .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+  return (
+    <div>
+      <div className="grid pc:grid-cols-[1fr_12rem] gap-2 mb-2">
+        <label className="relative"><span className="sr-only">Search exercises</span><Search className="absolute left-3 top-3 text-soft" aria-hidden="true" /><input className="field !pl-11" type="search" placeholder="Search exercises" value={q} onChange={(e) => { setQ(e.target.value); setN(30); }} /></label>
+        <select className="field" aria-label="Muscle" value={m} onChange={(e) => { setM(e.target.value as Muscle | ''); setN(30); }}><option value="">Every muscle</option>{MUSCLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 mb-1"><button type="button" className="chip" aria-pressed={mine} onClick={() => setMine(!mine)}>Only what I can do</button><button type="button" className="chip" onClick={() => setMake(true)}><Plus size={17} aria-hidden="true" />Make your own</button><span className="text-soft">{list.length} exercise{list.length === 1 ? '' : 's'}</span></div>
+      <div className="rows">{list.slice(0, n).map((e) => <button key={e.id} type="button" className="w-full min-h-16 py-2 text-left flex items-center gap-3" onClick={() => onPick(e.id)}><Thumb e={e} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}{profile.prefs[e.id]?.fav && <Star size={15} className="inline ml-1.5 -mt-1 fill-current" aria-label="Favourite" />}</span><span className="block text-soft text-[0.9375rem]">{e.primary.map(muscleName).join(', ')}{e.own ? ', yours' : ''}</span></span></button>)}</div>
+      {list.length > n && <button type="button" className="btn w-full mt-3" onClick={() => setN(n + 40)}>Show more</button>}
+      {!list.length && <p className="py-4">Nothing matches. Try another muscle, turn off “Only what I can do”, or make your own.</p>}
+      {make && <ExerciseForm name={q} muscle={m || undefined} onClose={() => setMake(false)} onSaved={(id) => { setMake(false); onPick(id); }} />}
+    </div>
+  );
+}
+export function PickSheet({ title, onClose, ...p }: { title: string; onClose: () => void; place?: Place; exclude?: string[]; onPick: (id: string) => void; first?: Muscle }) {
+  return <Sheet title={title} onClose={onClose}><ExerciseList {...p} /></Sheet>;
+}
+
+/** Make an exercise, or change one you made. */
+export function ExerciseForm({ id, name = '', muscle, onClose, onSaved }: { id?: string; name?: string; muscle?: Muscle; onClose: () => void; onSaved: (id: string) => void }) {
+  const { profile } = useStore();
+  const [d, setD] = useState<Exercise>(() => (id ? { ...exercise(id) } : { id: uid(), name, pattern: 'hpush', primary: muscle ? [muscle] : [], secondary: [], kind: 'machine', needs: [[]], cues: [], own: true }));
+  const set = (x: Partial<Exercise>) => setD({ ...d, ...x });
+  const flip = (k: 'primary' | 'secondary', m: Muscle) => set({ [k]: d[k].includes(m) ? d[k].filter((x) => x !== m) : [...d[k], m] });
+  const need = d.needs[0]?.filter((x) => x !== 'loop') ?? [], kit = [...profile.gym.extra, ...ALL_EQUIPMENT];
+  const save = () => {
+    if (!d.name.trim()) { toast('Give it a name'); return; }
+    if (!d.primary.length) { toast('Pick the main muscle'); return; }
+    const x: Exercise = { ...d, name: d.name.trim(), own: true, secondary: d.secondary.filter((m) => !d.primary.includes(m)), needs: [[...need, ...(d.kind === 'band' ? ['loop'] : [])]], cues: d.cues.map((c) => c.trim()).filter(Boolean), lazy: !need.length && (d.kind === 'bodyweight' || d.kind === 'time' || d.kind === 'band') };
+    put(x.id, 'exercise', x);
+    toast(id ? 'Saved' : `${x.name} added`);
+    onSaved(x.id);
+  };
+  return (
+    <Sheet title={id ? 'Change this exercise' : 'Make your own'} onClose={onClose}>
+      <div className="grid gap-5">
+        <label>Name<input className="field mt-1" value={d.name} maxLength={60} autoFocus={!id} onChange={(e) => set({ name: e.target.value })} /></label>
+        <fieldset><legend className="font-medium mb-2">Main muscle</legend><div className="flex flex-wrap gap-2">{MUSCLES.map((m) => <button key={m.id} type="button" className="chip" aria-pressed={d.primary.includes(m.id)} onClick={() => flip('primary', m.id)}>{m.name}</button>)}</div></fieldset>
+        <div className="grid grid-cols-2 gap-3"><label>Movement<select className="field mt-1" value={d.pattern} onChange={(e) => set({ pattern: e.target.value as Pattern, move: undefined })}>{PATTERNS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>What you lift<select className="field mt-1" value={d.kind} onChange={(e) => set({ kind: e.target.value as LoadKind })}>{(Object.keys(KIND_NAMES) as LoadKind[]).map((k) => <option key={k} value={k}>{KIND_NAMES[k]}</option>)}</select></label></div>
+        <div><p className="text-soft mb-2">The picture it’ll use:</p><div className="max-w-60"><Stage e={{ ...d, primary: d.primary.length ? d.primary : ['chest'] }} label={`Picture for ${d.name || 'your exercise'}: ${moveFor(d)}`} /></div></div>
+        <div><label>Kit it needs, if any<select className="field mt-1" value="" onChange={(e) => e.target.value && set({ needs: [[...need, e.target.value]] })}><option value="">{need.length ? 'Add another' : 'Nothing'}</option>{kit.filter((k) => !need.includes(k.id)).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+          {need.length > 0 && <div className="flex flex-wrap gap-2 mt-2">{need.map((x) => <button key={x} type="button" className="chip" aria-pressed="true" aria-label={`Remove ${kitName(x, profile.gym)}`} onClick={() => set({ needs: [need.filter((y) => y !== x)] })}>{kitName(x, profile.gym)} ×</button>)}</div>}</div>
+        <label className="flex items-center justify-between gap-3">Reps are for each side<Switch label="Reps are for each side" on={!!d.sides} onChange={(v) => set({ sides: v || undefined })} /></label>
+        <details open={d.secondary.length > 0 || d.cues.length > 0}><summary className="min-h-11 flex items-center text-link">Helper muscles and notes</summary><div className="flex flex-wrap gap-2 mb-4">{MUSCLES.filter((m) => !d.primary.includes(m.id)).map((m) => <button key={m.id} type="button" className="chip" aria-pressed={d.secondary.includes(m.id)} onClick={() => flip('secondary', m.id)}>{m.name}</button>)}</div><label>Your own cues, one on each line<textarea className="field mt-1 !min-h-24 py-2" value={d.cues.join('\n')} onChange={(e) => set({ cues: e.target.value.split('\n') })} /></label></details>
+        <div className="grid gap-2"><button type="button" className="btn btn-go" onClick={save}>{id ? 'Save changes' : 'Add exercise'}</button>
+          {id && <button type="button" className="btn btn-bad" onClick={() => { remove(id); onClose(); toast(`${d.name} deleted. Past workouts keep it`, () => restore(id)); }}>Delete exercise</button>}</div>
+      </div>
+    </Sheet>
+  );
+}

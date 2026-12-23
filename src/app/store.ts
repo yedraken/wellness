@@ -1,10 +1,13 @@
 import Dexie, { type Table } from 'dexie';
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_BANDS, DEFAULT_GYM } from '../core/equipment';
+import { DEFAULT_BANDS, DEFAULT_GYM, readGym } from '../core/equipment';
+import { setOwnExercises } from '../core/exercises';
 import { merge, sameRecords } from '../core/merge';
 import { applyPreset, TYPE_INFO, type NotifySettings } from '../core/notify';
+import { setOwnPlans, type Plan } from '../core/plans';
 import { sampleRecords } from '../core/sample';
-import type { Kind, KindMap, Profile, Rec, Session } from '../core/types';
+import { withCardio } from '../core/stats';
+import type { Exercise, ExPref, Kind, KindMap, Profile, Rec, Session } from '../core/types';
 import { isPreview, local } from './platform';
 
 class DB extends Dexie {
@@ -21,7 +24,7 @@ const writes = new Set<(local: boolean) => void>();
 export let storageProblem: string | null = null;
 
 export const DEFAULT_PROFILE: Profile = {
-  name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: false, gym: DEFAULT_GYM, swaps: {}, avoid: {},
+  name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: false, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: {}, swaps: {}, avoid: {},
   fuelMode: 'total', waterTarget: 2000, setupDone: false,
 };
 
@@ -97,6 +100,8 @@ export interface State {
   notify: NotifySettings;
   sessions: (Session & { id: string })[];
   active: (Session & { id: string }) | null;
+  /** Sessions that count towards the week: workouts, plus cardio if you've asked for that. */
+  training: Session[];
   list<K extends Kind>(k: K): (KindMap[K] & { id: string; updatedAt: number })[];
   get<K extends Kind>(k: K, id: string): KindMap[K] | undefined;
 }
@@ -109,8 +114,13 @@ export function state(): State {
   const n = recs.get('notify')?.data as NotifySettings | undefined;
   const base = applyPreset('plenty');
   const sessions = list('session').sort((a, b) => b.start - a.start);
+  const dead = [...recs.values()].filter((r) => r.deleted);
+  const named = <T,>(l: Rec[]) => l.map((r) => ({ ...r.data, id: r.id }) as T);
+  setOwnExercises(named<Exercise>(live.filter((r) => r.kind === 'exercise')), named<Exercise>(dead.filter((r) => r.kind === 'exercise')));
+  setOwnPlans(named<Plan>(live.filter((r) => r.kind === 'plan')), named<Plan>(dead.filter((r) => r.kind === 'plan')));
+  const profile = { ...DEFAULT_PROFILE, ...raw, gym: readGym(raw?.gym), gyms: (raw?.gyms ?? []).map((g) => ({ ...g, gym: readGym(g.gym) })) };
   return (cached = {
-    profile: { ...DEFAULT_PROFILE, ...raw, gym: { ...DEFAULT_GYM, ...raw?.gym } },
+    profile, training: withCardio(sessions, list('cardio'), profile),
     // Fill in any reminder types added since these settings were saved.
     notify: n ? { ...base, ...n, types: Object.fromEntries(TYPE_INFO.map((t) => [t.id, { ...base.types[t.id], ...(n.types[t.id] ?? { on: false }) }])) as NotifySettings['types'] } : base,
     sessions, active: sessions.find((s) => s.status === 'active') ?? null, list,
@@ -123,3 +133,4 @@ export function useStore(): State {
 }
 export const setProfile = (x: Partial<Profile>) => put('profile', 'profile', { ...state().profile, ...x });
 export const setNotify = (x: NotifySettings) => put('notify', 'notify', x);
+export const setPref = (id: string, x: Partial<ExPref>) => { const p = state().profile.prefs; setProfile({ prefs: { ...p, [id]: { ...p[id], ...x } } }); };

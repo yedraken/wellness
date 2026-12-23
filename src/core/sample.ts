@@ -11,7 +11,7 @@ export function sampleRecords(now: number): Rec[] {
   const today = dayKey(now);
   const out: Rec[] = [];
   const add = (id: string, kind: Rec['kind'], day: string, data: unknown) => out.push({ id, kind, updatedAt: at(day, '20:00').getTime(), data } as Rec);
-  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
+  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
   add('profile', 'profile', today, p);
   const start: Record<string, number> = { squat: 60, bench: 45, cablerow: 40, legcurlm: 25, dblateral: 6, rdl: 60, dbohp: 14, pulldown: 40, legpress: 90, dbcurl: 8, pushdown: 15, bss: 10, incdb: 16, dbrow: 18, hipthrust: 60, facepull: 15, calfm: 40 };
   const load: Record<string, { kg: number; r: number }> = {};
@@ -40,9 +40,16 @@ export function sampleRecords(now: number): Rec[] {
     }
     if (p.trainDays.includes(dow)) n++;
     const i = Math.round((fromKey(d).getTime() - fromKey(first).getTime()) / 86_400_000);
+    if (dow === 0 && i > 10) add(`sample-c${i}`, 'cardio', d, { day: d, start: at(d, '10:15').getTime(), what: 'run', mins: 26 + (i % 5), km: Math.round((4.2 + i * 0.02) * 10) / 10, effort: 2 });
     if (i % 3 === 0) add(`body:${d}`, 'body', d, { day: d, kg: Math.round((81.6 - i * 0.035 + Math.sin(i * 1.7) * 0.5) * 10) / 10 });
     if (i % 6) add(`fuel:${d}`, 'fuel', d, { day: d, kcal: 2380 + ((i * 137) % 330), protein: 128 + ((i * 29) % 38) });
     if (i % 2) add(`sample-m${i}`, 'mind', d, { day: d, what: i % 4 === 1 ? 'cooldown' : 'even', secs: 180, before: 3, after: 4 });
+  }
+  // A quick extra yesterday, so the recovery map has something resting on it.
+  const y = addDays(today, -1);
+  if (!p.trainDays.includes(fromKey(y).getDay())) {
+    const t = at(y, '18:10').getTime(), log = (ex: string, kg: number, reps: number, n: number) => ({ slot: ex, exercise: ex, lo: 8, hi: 12, rest: 90, sets: Array.from({ length: n }, (_, i): SetLog => ({ done: true, kg, reps, rir: i === n - 1 ? 0 : 2 })) });
+    add('sample-extra', 'session', y, { day: y, start: t, end: t + 38 * 60_000, status: 'done', plan: '', planDay: '', name: 'Push', place: 'gym', energy: 2, slots: [log('chestpress', 45, 10, 4), log('dbohp', 14, 9, 3), log('pushdown', 20, 12, 3)], moodBefore: 3, moodAfter: 4, lastTouch: t });
   }
   [['Flashcards', 1500, 0, true], ['Read chapter 3', 1500, 0, false], ['Practice questions', 3000, 1, true], ['Plan the week', 300, 2, true], ['Tidy up my notes', 1500, 2, true], ['Tidy up my notes', 1500, 3, false], ['Past paper', 3000, 5, true]].forEach(([task, secs, ago, finished], i) => { const d = addDays(today, -(ago as number)); add(`sample-st${i}`, 'study', d, { day: d, start: at(d, `${10 + i}:00`).getTime(), secs, task, finished }); });
   add('sample-th1', 'thought', today, { day: today, text: 'Text Sam back about Saturday' });

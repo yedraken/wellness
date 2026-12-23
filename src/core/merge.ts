@@ -13,7 +13,6 @@ export function merge(a: Rec[], b: Rec[]): Rec[] {
   for (const r of [...a, ...b]) { const x = m.get(r.id); m.set(r.id, x ? newer(x, r) : r); }
   return [...m.values()].sort((x, y) => (x.id < y.id ? -1 : 1));
 }
-const KINDS = new Set(['profile', 'notify', 'session', 'body', 'fuel', 'meal', 'water', 'mind', 'checkin', 'study', 'thought']);
 /** Checks a file really is one of ours before letting it near your data. */
 export function parseDoc(text: string): SyncDoc {
   let d: unknown;
@@ -21,7 +20,8 @@ export function parseDoc(text: string): SyncDoc {
   const doc = d as SyncDoc;
   if (!doc || doc.app !== 'wellness' || !Array.isArray(doc.records)) throw new Error('That isn’t a Wellness backup.');
   if (doc.version !== 1) throw new Error('That backup is from a newer version of the app. Update this device first.');
-  const records = doc.records.filter((r) => r && typeof r.id === 'string' && KINDS.has(r.kind) && Number.isFinite(r.updatedAt) && r.data && typeof r.data === 'object');
+  // Kinds this version doesn't know are kept, so an older app on another device can't lose what a newer one saved.
+  const records = doc.records.filter((r) => r && typeof r.id === 'string' && typeof r.kind === 'string' && Number.isFinite(r.updatedAt) && r.data && typeof r.data === 'object');
   return { ...doc, records };
 }
 /** Deleted entries are kept long enough for every device to hear about them. */

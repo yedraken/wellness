@@ -1,30 +1,14 @@
 import { Trash2 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { EQUIPMENT, GYM_PRESETS } from '../core/equipment';
-import { exercise } from '../core/exercises';
+import { exercise, midName } from '../core/exercises';
 import { dayKey, niceDay } from '../core/dates';
-import type { Gym } from '../core/types';
 import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, forgetFolder, githubRepo, importBackup, onSync, pickFolder, syncNow, syncOn, syncState } from '../app/sync';
 import { isPreview, local } from '../app/platform';
 import { setSound, soundOn } from '../app/sound';
-import { endSample, eraseAll, isSample, setProfile, startSample, uid, useStore } from '../app/store';
-import { Choice, NumField, Page, Sheet, Switch, toast } from './bits';
+import { endSample, eraseAll, isSample, setPref, setProfile, startSample, uid, useStore } from '../app/store';
+import { Choice, Page, Sheet, Switch, toast } from './bits';
+import { GymSwitch, KitPicker, kitSummary } from './Kit';
 
-export function EquipmentPicker() {
-  const { profile } = useStore(), g = profile.gym;
-  const set = (x: Partial<Gym>) => setProfile({ gym: { ...g, ...x } });
-  const flip = (id: string) => set({ equipment: g.equipment.includes(id) ? g.equipment.filter((e) => e !== id) : [...g.equipment, id] });
-  const has = (id: string) => g.equipment.includes(id);
-  return (
-    <div className="grid gap-5">
-      <div><p className="text-soft mb-2">Start from the closest match, then fix the details.</p><div className="flex flex-wrap gap-2">{GYM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={p.equipment.length === g.equipment.length && p.equipment.every(has)} onClick={() => set({ equipment: p.equipment })}>{p.name}</button>)}</div></div>
-      {EQUIPMENT.map((x) => <fieldset key={x.group}><legend className="font-semibold mb-2">{x.group}</legend><div className="flex flex-wrap gap-2">{x.items.map((i) => <button key={i.id} type="button" className="chip" aria-pressed={has(i.id)} onClick={() => flip(i.id)}>{i.name}</button>)}</div></fieldset>)}
-      {has('dumbbells') && <fieldset><legend className="font-semibold">Dumbbells (kg each)</legend><div className="grid grid-cols-3 gap-2 mt-2"><label className="text-soft">Lightest<NumField className="field mt-1 text-ink" value={g.dbMin} min={0.5} max={50} onChange={(v) => v && set({ dbMin: v })} /></label><label className="text-soft">Heaviest<NumField className="field mt-1 text-ink" value={g.dbMax} min={1} max={120} onChange={(v) => v && set({ dbMax: v })} /></label><label className="text-soft">Go up by<NumField className="field mt-1 text-ink" value={g.dbStep} min={0.5} max={10} onChange={(v) => v && set({ dbStep: v })} /></label></div></fieldset>}
-      {(has('barbell') || has('smith')) && <fieldset><legend className="font-semibold mb-2">Plates your gym has in pairs (kg)</legend><div className="flex flex-wrap gap-2">{[25, 20, 15, 10, 5, 2.5, 1.25, 0.5].map((p) => <button key={p} type="button" className="chip num" aria-pressed={g.plates.includes(p)} onClick={() => set({ plates: g.plates.includes(p) ? g.plates.filter((x) => x !== p) : [...g.plates, p].sort((a, b) => b - a) })}>{p}</button>)}</div></fieldset>}
-      <label className="flex items-center justify-between gap-3"><span>Machines and cables go up by (kg)</span><NumField className="field !w-24" value={g.machineStep} min={0.5} max={20} onChange={(v) => v && set({ machineStep: v })} /></label>
-    </div>
-  );
-}
 export function BandEditor() {
   const { profile } = useStore();
   const bands = [...profile.bands].sort((a, b) => a.tier - b.tier);
@@ -42,17 +26,18 @@ export function Settings({ go }: { go: (r: string) => void }) {
   const [theme, setT] = useState(local.get<'auto' | 'light' | 'dark'>('theme', 'auto')); const [snd, setSnd] = useState(soundOn());
   const file = useRef<HTMLInputElement>(null);
   const avoid = Object.entries(profile.avoid).filter(([, d]) => d > dayKey());
-  const swaps = Object.entries(profile.swaps);
+  const swaps = Object.entries(profile.swaps), hid = Object.keys(profile.prefs).filter((id) => profile.prefs[id].hide);
   return (
     <Page title="Settings">
       <div className="grid pc:grid-cols-2 gap-x-12 gap-y-9 items-start">
         <div className="grid gap-9">
           <section><h2 className="h-sec mb-1">Your kit</h2><div className="rows border-y border-line">
-            <button className="w-full py-3 text-left" onClick={() => setSheet('gym')}><span className="font-semibold block">My gym</span><span className="text-soft">{profile.gym.equipment.length} kinds of equipment</span></button>
+            <button className="w-full py-3 text-left" onClick={() => setSheet('gym')}><span className="font-semibold block">{profile.gymName || 'My gym'}</span><span className="text-soft">{kitSummary(profile.gym.missing.length)}{profile.gyms.length ? `, and ${profile.gyms.length} other gym${profile.gyms.length === 1 ? '' : 's'}` : ''}</span></button>
             <button className="w-full py-3 text-left" onClick={() => setSheet('bands')}><span className="font-semibold block">Loop bands</span><span className="text-soft">{profile.bands.map((b) => b.name).join(', ') || 'None yet'}</span></button>
             <button className="w-full py-3 text-left" onClick={() => go('/reminders')}><span className="font-semibold block">Reminders</span><span className="text-soft">What, when and how many</span></button></div></section>
           {avoid.length > 0 && <section><h2 className="h-sec mb-1">Left out because it hurt</h2><ul className="rows border-y border-line">{avoid.map(([id, d]) => <li key={id} className="flex items-center justify-between gap-3 py-2"><span>{exercise(id).name}<span className="block text-soft">Until {niceDay(d)}</span></span><button className="btn btn-sm" onClick={() => { const { [id]: _x, ...r } = profile.avoid; setProfile({ avoid: r }); }}>Bring back</button></li>)}</ul></section>}
-          {swaps.length > 0 && <section><h2 className="h-sec mb-1">Swaps we’ve remembered</h2><ul className="rows border-y border-line">{swaps.map(([k, to]) => <li key={k} className="flex items-center justify-between gap-3 py-2"><span>{exercise(to).name}<span className="block text-soft">Instead of {exercise(k.split(':')[1]).name.toLowerCase()}</span></span><button className="btn btn-sm" onClick={() => { const { [k]: _x, ...r } = profile.swaps; setProfile({ swaps: r }); }}>Undo swap</button></li>)}</ul></section>}
+          {swaps.length > 0 && <section><h2 className="h-sec mb-1">Swaps we’ve remembered</h2><ul className="rows border-y border-line">{swaps.map(([k, to]) => <li key={k} className="flex items-center justify-between gap-3 py-2"><span>{exercise(to).name}<span className="block text-soft">Instead of {midName(exercise(k.split(':')[1]).name)}</span></span><button className="btn btn-sm" onClick={() => { const { [k]: _x, ...r } = profile.swaps; setProfile({ swaps: r }); }}>Undo swap</button></li>)}</ul></section>}
+          {hid.length > 0 && <section><h2 className="h-sec mb-1">Never suggested</h2><ul className="rows border-y border-line">{hid.map((id) => <li key={id} className="flex items-center justify-between gap-3 py-2"><span>{exercise(id).name}</span><button className="btn btn-sm" onClick={() => setPref(id, { hide: undefined })}>Allow it</button></li>)}</ul></section>}
           <section><h2 className="h-sec mb-2">This device</h2><p className="mb-2">Appearance</p><Choice label="Appearance" value={theme} onChange={(t) => { setT(t); local.set('theme', t); applyTheme(); }} options={[{ id: 'auto', name: 'Automatic' }, { id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }]} /><label className="flex items-center justify-between py-3 mt-2">Sounds<Switch label="Sounds" on={snd} onChange={(v) => { setSnd(v); setSound(v); }} /></label></section>
         </div>
         <div className="grid gap-9">
@@ -63,7 +48,7 @@ export function Settings({ go }: { go: (r: string) => void }) {
           <p className="text-soft text-[0.9375rem]">Version {__APP_VERSION__}. Wellness gives general fitness information, not medical advice. If you have a health condition, an injury or you’re pregnant, check with a professional before starting.</p>
         </div>
       </div>
-      {sheet === 'gym' && <Sheet title="My gym" onClose={() => setSheet(null)}><EquipmentPicker /></Sheet>}
+      {sheet === 'gym' && <Sheet title="What’s in your gym?" onClose={() => setSheet(null)}><div className="grid gap-6"><KitPicker /><GymSwitch /></div></Sheet>}
       {sheet === 'bands' && <Sheet title="Loop bands" onClose={() => setSheet(null)}><BandEditor /></Sheet>}
       {sheet === 'erase' && <Sheet title="Erase this device?" onClose={() => setSheet(null)}><p className="mb-4">This deletes every workout, weigh-in and setting stored here, and it can’t be undone. {syncOn() ? 'Sync will be turned off first, so your synced copy stays as it is.' : 'You have no sync set up, so save a backup first if you might want any of it.'}</p><div className="grid gap-2"><button className="btn" onClick={() => void exportBackup()}>Save a backup first</button><button className="btn btn-bad" onClick={async () => { await disconnectGithub(); if (folderName()) await forgetFolder(); await eraseAll(); setSheet(null); go('/'); }}>Erase everything here</button></div></Sheet>}
     </Page>

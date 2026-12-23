@@ -1,6 +1,6 @@
 import { daysBetween } from './dates';
-import { exercise } from './exercises';
-import { bandKey, bandLabel, bandLadder, loadAtMost, nextLoad, rung } from './loads';
+import { exercise, midName } from './exercises';
+import { bandKey, bandLabel, bandLadder, gymFor, loadAtMost, nextLoad, rung } from './loads';
 import type { BandLoad, Exercise, Profile, Session, SetLog, SlotLog } from './types';
 
 export interface Past { day: string; log: SlotLog }
@@ -35,6 +35,7 @@ const unit = (e: Exercise) => (e.kind === 'time' ? 'seconds' : 'reps');
  */
 export function suggest(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
   const e = exercise(exId);
+  const gym = gymFor(e, p);
   const last = past[0];
   const lighter = !!p.lighterUntil && p.lighterUntil > today;
   if (!last) return first(e, lo, p);
@@ -54,7 +55,7 @@ export function suggest(exId: string, lo: number, hi: number, past: Past[], p: P
 
   if (e.kind === 'bodyweight') {
     const min = Math.min(...sets.map(val));
-    if (min >= hi) return { target: hi, move: 'up', tryInstead: e.harder, why: e.harder ? `Every set hit ${hi}. Time for ${exercise(e.harder).name.toLowerCase()}.` : `Every set hit ${hi}. Lower for three seconds to make it harder.` };
+    if (min >= hi) return { target: hi, move: 'up', tryInstead: e.harder, why: e.harder ? `Every set hit ${hi}. Time for ${midName(exercise(e.harder).name)}.` : `Every set hit ${hi}. Lower for three seconds to make it harder.` };
     if (away >= gap) return { target: Math.max(1, Math.min(lo, min)), move: 'back', why: `${away} days since you last did this, so ease back in.` };
     return { target: Math.min(hi, min + 1), move: 'hold', why: `Lowest set last time was ${min}. Beat it by one.` };
   }
@@ -83,12 +84,12 @@ export function suggest(exId: string, lo: number, hi: number, past: Past[], p: P
   if (!kg) return first(e, lo, p);
   const atTop = sets.filter((s) => s.kg === kg);
   const min = Math.min(...atTop.map(val));
-  if (away >= long) return { kg: loadAtMost(kg * 0.8, e, p.gym), target: lo, move: 'back', why: `${away} days since you last did this. Start about 20% lighter; it comes back fast.` };
-  if (away >= gap) return { kg: loadAtMost(kg * 0.9, e, p.gym), target: lo, move: 'back', why: `${away} days since you last did this. Start about 10% lighter.` };
-  if (lighter) return { kg: loadAtMost(kg * 0.9, e, p.gym), target: lo, move: 'light', why: 'Lighter week: about 10% off and fewer sets.' };
+  if (away >= long) return { kg: loadAtMost(kg * 0.8, e, gym), target: lo, move: 'back', why: `${away} days since you last did this. Start about 20% lighter; it comes back fast.` };
+  if (away >= gap) return { kg: loadAtMost(kg * 0.9, e, gym), target: lo, move: 'back', why: `${away} days since you last did this. Start about 10% lighter.` };
+  if (lighter) return { kg: loadAtMost(kg * 0.9, e, gym), target: lo, move: 'light', why: 'Lighter week: about 10% off and fewer sets.' };
 
-  let up = nextLoad(kg, e, p.gym);
-  if (e.kind === 'barbell' && LOWER.has(e.pattern) && kg >= 60) { const five = nextLoad(kg + 4.999, e, p.gym); if ((five - kg) / kg <= 0.08) up = five; }
+  let up = nextLoad(kg, e, gym);
+  if (e.kind === 'barbell' && LOWER.has(e.pattern) && kg >= 60) { const five = nextLoad(kg + 4.999, e, gym); if ((five - kg) / kg <= 0.08) up = five; }
   const jump = (up - kg) / kg;
   const need = jump > 0.1 ? hi + 2 : hi;
   const spare = atTop.every((s) => s.rir === undefined || s.rir >= 1);
@@ -101,7 +102,7 @@ export function suggest(exId: string, lo: number, hi: number, past: Past[], p: P
   if (min >= hi) return { kg, target: hi, move: 'hold', why: 'You hit the reps with nothing left. Repeat it with one in reserve before going up.' };
   const prev = past[1] ? working(past[1].log) : [];
   const missed = (x: SetLog[]) => x.length > 0 && Math.max(...x.filter((s) => s.kg === kg).map(val), 0) < lo && x.some((s) => s.kg === kg);
-  if (missed(sets) && missed(prev)) return { kg: loadAtMost(kg * 0.9, e, p.gym), target: lo, move: 'down', why: `Under ${lo} reps twice in a row. Drop about 10% and build back up.` };
+  if (missed(sets) && missed(prev)) return { kg: loadAtMost(kg * 0.9, e, gym), target: lo, move: 'down', why: `Under ${lo} reps twice in a row. Drop about 10% and build back up.` };
   return { kg, target: Math.min(hi, Math.max(lo, min + 1)), move: 'hold', why: `Same weight. Your lowest set was ${min} ${unit(e)}, so beat that by one.` };
 }
 
