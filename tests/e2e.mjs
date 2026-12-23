@@ -247,7 +247,7 @@ await step('Technique: the picture moves, pauses, and shows each mistake beside 
   const a = await pic(); await p.waitForTimeout(500); assert.notEqual(await pic(), a, 'it moves');
   await d.getByRole('button', { name: 'Pause' }).click(); await p.waitForTimeout(100); const b = await pic(); await p.waitForTimeout(400); assert.equal(await pic(), b, 'it stops');
   await d.getByRole('button', { name: /Stopping halfway/ }).click(); await d.getByText('Do this', { exact: true }).waitFor(); await d.getByText('Not this', { exact: true }).waitFor();
-  assert.equal(await d.locator('svg[role=img]').count(), 2); await d.getByText('Where you should feel it').waitFor();
+  assert.equal(await d.locator('svg[role=img]').count(), 2); await d.getByText('The front of your thighs, just above your knees. It’s lit up yellow').waitFor();
   await d.getByRole('button', { name: 'Back to the right way' }).click(); assert.equal(await d.locator('svg[role=img]').count(), 1);
   await c.close();
 });

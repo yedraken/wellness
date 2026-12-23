@@ -99,7 +99,7 @@ export function Technique({ e }: { e: Exercise }) {
           {pick !== null && <button type="button" className="btn btn-sm" onClick={() => show(null)}>Back to the right way</button>}
         </div>
       </div>
-      {c.feel && <section className="mt-5"><h3 className="h-sec mb-1">Where you should feel it</h3><p>In {c.feel.where}. It’s lit up yellow in the picture.</p><p className="mt-1.5 text-soft"><b className="text-ink">Can’t feel it there?</b> {c.feel.lost}</p></section>}
+      {c.feel && <section className="mt-5"><h3 className="h-sec mb-1">Where you should feel it</h3><p>{c.feel.where.charAt(0).toUpperCase() + c.feel.where.slice(1)}. It’s lit up yellow in the picture.</p><p className="mt-1.5 text-soft"><b className="text-ink">Can’t feel it there?</b> {c.feel.lost}</p></section>}
       {e.cues.length > 0 && <section className="mt-5"><h3 className="h-sec mb-1">How to do it</h3><ul className="list-disc pl-5 grid gap-1.5">{e.cues.map((x) => <li key={x}>{x}</li>)}</ul></section>}
       <section className="mt-5"><h3 className="h-sec mb-1">Getting the most from it</h3><ul className="list-disc pl-5 grid gap-1.5">{[...(c.tip ? [c.tip] : []), ...c.best].map((x) => <li key={x}>{x}</li>)}</ul></section>
       <section className="mt-5"><h3 className="h-sec mb-1">Common mistakes</h3>

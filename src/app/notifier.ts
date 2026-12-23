@@ -205,7 +205,7 @@ export async function startNotifier(h: Handler): Promise<void> {
       await ln.addListener('localNotificationActionPerformed', (e) => received(e.actionId === 'tap' ? '' : e.actionId, { ...(e.notification.extra as object), title: e.notification.title, body: e.notification.body }));
     } catch (e) { console.warn('notifications unavailable', e); }
   } else {
-    navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => { if (e.data?.from === 'notify') received(e.data.action, e.data.data ?? {}); });
+    if (canNotify) navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => { if (e.data?.from === 'notify') received(e.data.action, e.data.data ?? {}); });
     // Opened from a notification while the app was closed.
     const q = new URLSearchParams(location.search);
     if (q.has('n')) { try { const d = JSON.parse(q.get('n')!); received(q.get('a') ?? '', d); } catch { /* ignore */ } history.replaceState(null, '', location.pathname + location.hash); }

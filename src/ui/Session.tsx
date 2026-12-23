@@ -160,7 +160,7 @@ function Coach({ e }: { e: Exercise }) {
     <div className="mt-5">
       <button className="w-full text-left flex items-center gap-3 rounded-md bg-surface p-2" onClick={() => setOpen(true)}>
         <span className="w-36 shrink-0"><Stage e={e} at={c.watch} on={!open} label={`${e.name}: ${c.see}`} /></span>
-        <span className="min-w-0"><span className="block font-semibold leading-snug">{c.see}</span>{c.feel && <span className="block text-soft text-[0.9375rem] leading-snug mt-1">Feel it in {c.feel.where}</span>}<span className="block text-link font-medium mt-1">Technique and mistakes</span></span>
+        <span className="min-w-0"><span className="block font-semibold leading-snug">{c.see}</span>{c.feel && <span className="block text-soft text-[0.9375rem] leading-snug mt-1">Feel it: {c.feel.where}</span>}<span className="block text-link font-medium mt-1">Technique and mistakes</span></span>
       </button>
       {note && <p className="mt-2 text-soft">Your note: {note}</p>}
       {open && <Sheet title={e.name} onClose={() => setOpen(false)}><Technique e={e} /></Sheet>}
