@@ -36,8 +36,10 @@ export async function openStore(): Promise<void> {
   try {
     db = new DB();
     const all = await db.records.toArray();
-    recs = new Map(all.map((r) => [r.id, r]));
-    clock = all.reduce((a, r) => Math.max(a, r.updatedAt), 0);
+    const left = local.get<Rec[] | null>('pending', null) ?? [], full = left.length ? merge(all, left) : all;
+    recs = new Map(full.map((r) => [r.id, r]));
+    clock = full.reduce((a, r) => Math.max(a, r.updatedAt), 0);
+    if (left.length) { await db.records.bulkPut(left.map((r) => recs.get(r.id)!)); local.set('pending', null); }
     void navigator.storage?.persist?.().catch(() => false);
   } catch {
     db = null;
@@ -45,10 +47,14 @@ export async function openStore(): Promise<void> {
   }
   emit(false);
 }
+// Changes the database hasn't confirmed yet, also noted in instant storage. If the app is killed in the
+// moment between a tap and the write finishing, they're put back the next time it opens.
+const pending = new Map<string, Rec>();
+const note = () => local.set('pending', pending.size ? [...pending.values()] : null);
 const stamp = () => (clock = Math.max(Date.now(), clock + 1));
 async function save(r: Rec[]) {
   if (!db || sample) return;
-  try { await db.records.bulkPut(r); } catch (e) {
+  try { await db.records.bulkPut(r); let n = 0; for (const x of r) if (pending.get(x.id) === x) { pending.delete(x.id); n++; } if (n) note(); } catch (e) {
     storageProblem = 'Your last change couldn’t be saved. The device may be full. Export a backup from Settings now.';
     console.error(e); version++; subs.forEach((f) => f());
   }
@@ -56,6 +62,7 @@ async function save(r: Rec[]) {
 export function put<K extends Kind>(id: string, kind: K, data: KindMap[K]): void {
   const r = { id, kind, updatedAt: stamp(), data } as Rec;
   recs.set(id, r);
+  if (!sample) { pending.set(id, r); note(); }
   void save([r]);
   emit(true);
 }
@@ -64,6 +71,7 @@ export function remove(id: string): void {
   if (!r) return;
   const t = { ...r, updatedAt: stamp(), deleted: true };
   recs.set(id, t);
+  if (!sample) { pending.set(id, t); note(); }
   void save([t]);
   emit(true);
 }
@@ -86,6 +94,7 @@ export async function mergeIn(other: Rec[]): Promise<boolean> {
 }
 export async function eraseAll(): Promise<void> {
   recs = new Map();
+  if (!sample) { pending.clear(); note(); }
   if (db && !sample) await db.records.clear();
   emit(false);
 }

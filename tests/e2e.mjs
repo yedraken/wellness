@@ -271,7 +271,20 @@ await step('Flexible: a blank workout with your own exercise, changed as you go,
   // Kept as a day in a plan of your own, then changed there.
   await p.click('details[open] >> text=Save to a plan'); await p.goto(`${URL}#/train/plan`); await p.click('text=Change plan'); await p.locator('dialog[open]').getByRole('radio', { name: /My plan/ }).click(); await p.waitForTimeout(150);
   await p.click('button:has-text("Edit plan")'); await p.click('text=Add a day'); await p.locator('main button:has-text("Add an exercise")').last().click(); await p.getByPlaceholder('Search exercises').fill('plank'); await p.locator('dialog[open] .rows > button').first().click(); await p.keyboard.press('Escape');
-  await p.reload(); await p.waitForSelector('text=Day 2'); assert.ok((await p.locator('main ul li').allInnerTexts()).some((t) => /plank/i.test(t)));
+  await p.locator('main ul li', { hasText: /plank/i }).waitFor();
+  await p.reload(); await p.waitForSelector('text=Day 2');
+  const kept = await p.locator('main ul li').allInnerTexts(); assert.ok(kept.some((t) => /plank/i.test(t)), `after a restart the plan had: ${kept.join(' | ')}`);
+  await c.close();
+});
+await step('Nothing is lost if the app dies before a change finishes saving', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.goto(`${URL}#/food`); await p.getByRole('textbox', { name: 'Calories' }).first().fill('1111'); await p.waitForTimeout(400);
+  await p.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('killed', 'AbortError'); }; }); // from here on, no write ever finishes
+  await p.getByRole('textbox', { name: 'Calories' }).first().fill('2222'); await p.waitForTimeout(200);
+  await p.reload(); await p.waitForSelector('text=Copy the two numbers');
+  assert.equal(await p.getByRole('textbox', { name: 'Calories' }).first().inputValue(), '2222');
+  await p.waitForTimeout(300); assert.equal(await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k.includes('pending')))), '[]', 'and it’s tidied up once it’s safe');
+  await p.reload(); await p.waitForSelector('text=Copy the two numbers'); assert.equal(await p.getByRole('textbox', { name: 'Calories' }).first().inputValue(), '2222');
   await c.close();
 });
 await step('Not here: swapping something your gym lacks takes it off your kit', async () => {
