@@ -7,7 +7,7 @@ const APP = 'app.yedraken.wellness';
 const [d] = await android.devices();
 const sh = async (c) => (await d.shell(c)).toString().trim();
 const front = async () => ((await sh('dumpsys activity activities')).match(/(?:topResumedActivity|mResumedActivity)[^\n]*? ([\w.]+)\/[\w.$]+/) ?? [])[1] ?? '';
-const until = async (what, f, secs = 15) => { for (let i = 0; i < secs * 2; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 500)); } assert.fail(`${what} (in front: ${await front()})`); };
+const until = async (what, f, secs = 15) => { for (let i = 0; i < secs * 2; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 500)); } console.log(await sh('logcat -d -t 400 | grep -iE "FocusGuard|Background activity|ActivityTaskManager" | tail -40')); assert.fail(`${what} (in front: ${await front()})`); };
 const contacts = () => sh('am start -a android.intent.action.VIEW -d content://contacts/people/');
 
 for (const c of [`appops set ${APP} GET_USAGE_STATS allow`, `appops set ${APP} SYSTEM_ALERT_WINDOW allow`, `cmd notification allow_dnd ${APP}`, `pm grant ${APP} android.permission.POST_NOTIFICATIONS`, `am force-stop ${APP}`, `am start -W -n ${APP}/.MainActivity`]) await sh(c);

@@ -70,7 +70,6 @@ public class FocusGuardService extends Service {
     private String title = "";
     private boolean quiet;
     private String current = "";
-    private long lookedAt;
     /** When the newest app the log has told us about came to the front. */
     private long seenAt;
     private long pulledAt;
@@ -144,8 +143,7 @@ public class FocusGuardService extends Service {
         }
         system = systemApps();
         current = getPackageName();
-        lookedAt = System.currentTimeMillis();
-        seenAt = lookedAt;
+        seenAt = System.currentTimeMillis();
         check();
         return START_STICKY;
     }
@@ -208,7 +206,9 @@ public class FocusGuardService extends Service {
     private void look(long now) {
         if (!FocusGuardPlugin.canSeeUsage(this)) return;
         UsageStatsManager usage = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
-        UsageEvents events = usage.queryEvents(lookedAt - 3000, now);
+        // From the last thing it told us, not from our last look: entries can turn up many seconds after they happened,
+        // and one that arrived behind our back would leave a blocked app open for good.
+        UsageEvents events = usage.queryEvents(Math.max(seenAt, now - 120_000), now);
         UsageEvents.Event e = new UsageEvents.Event();
         while (events != null && events.hasNextEvent()) {
             events.getNextEvent(e);
@@ -221,7 +221,6 @@ public class FocusGuardService extends Service {
         // The log can run seconds behind on a busy phone. If we've been on screen since the last app it knows
         // about, that app has already been left, and pulling again could drag someone out of Settings.
         if (onScreenAt >= seenAt) current = getPackageName();
-        lookedAt = now;
     }
 
     private boolean approved(String id, long now) {
