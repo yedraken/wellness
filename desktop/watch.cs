@@ -159,9 +159,10 @@ static class Program {
   static void Apps() {
     var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     var windows = (Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\").ToLowerInvariant();
+    var me = Path.GetFileName(PathOf(owner) ?? "");
     Action<string, string> add = (path, name) => {
       var exe = Path.GetFileName(path).ToLowerInvariant();
-      if (!exe.EndsWith(".exe") || path.ToLowerInvariant().StartsWith(windows) || Browsers.Contains(exe) || all.ContainsKey(exe)) return;
+      if (!exe.EndsWith(".exe") || path.ToLowerInvariant().StartsWith(windows) || Browsers.Contains(exe) || exe == "private_browsing.exe" || exe.Equals(me, StringComparison.OrdinalIgnoreCase) || all.ContainsKey(exe)) return;
       if (string.IsNullOrWhiteSpace(name)) name = NameOf(path);
       if (System.Text.RegularExpressions.Regex.IsMatch(name + " " + exe, "uninstall|unins\\d|readme|setup|help and support", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return;
       all[exe] = name;
