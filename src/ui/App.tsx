@@ -16,8 +16,11 @@ import { Setup } from './Setup';
 import { Train } from './Train';
 import { Build } from './Build';
 import { EditWorkout } from './Edit';
+import { ExercisePage } from './Exercise';
+import { browse } from './browse';
 import { PlanEditor } from './Plans';
 import { Sounds } from './Sounds';
+import { FlowPage, PosePage } from './Stretch';
 import { StudyExtras } from './PopOut';
 import { Study, useStudy } from './Study';
 import { mixName } from '../core/sounds';
@@ -44,7 +47,15 @@ export function App() {
   const main = useRef<HTMLElement>(null), first = useRef(true);
   useEffect(() => { const f = () => setRoute(read()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [path, q] = route.split('?'), seg = path.split('/').filter(Boolean);
-  useEffect(() => { window.scrollTo(0, 0); if (first.current) first.current = false; else main.current?.focus({ preventScroll: true }); }, [path]);
+  const was = useRef(route);
+  useEffect(() => {
+    // Back to a list from something in it: put the page where it was.
+    const y = /^\/(ex|pose)\//.test(was.current) && browse.from === route ? browse.y : 0;
+    was.current = route; window.scrollTo(0, y);
+    if (first.current) first.current = false; else main.current?.focus({ preventScroll: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+  useEffect(() => { try { history.scrollRestoration = 'manual'; } catch { /* sandboxed */ } }, []);
   useEffect(() => {
     void startNotifier({
       // "Train" reminders land on Today, where the workout starts, or on the workout that's already open.
@@ -56,6 +67,7 @@ export function App() {
         if (a === 'study') return go('/study');
         if (a === 'cardio') return go('/train/cardio');
         if (a === 'build') return go('/build');
+        if (a === 'stretch') return go(n.route.startsWith('/flow') ? n.route : '/train/stretch');
         if (a === 'start' || a === 'lazy') { if (!state().active) startSession(a === 'lazy' ? 'lazy' : state().sessions.find((s) => s.place !== 'lazy')?.place ?? 'gym', 2); return go('/session'); }
         go(state().active ? '/session' : '/');
       },
@@ -72,8 +84,8 @@ export function App() {
   }, []);
   if (!st.profile.setupDone) return <><Setup /><Toaster /></>;
   const top = `/${seg[0] ?? ''}`;
-  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/build' ? <Build key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/edit' ? <EditWorkout key={seg[1]} id={seg[1] ?? 'new'} go={go} /> : top === '/plan' ? <PlanEditor id={seg[1] ?? ''} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food go={go} /> : top === '/progress' ? <Progress go={go} /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
-  const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/train' && ['/plan', '/edit', '/build'].includes(top)) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
+  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/ex' ? <ExercisePage key={seg[1]} id={seg[1]} go={go} /> : top === '/pose' ? <PosePage key={seg[1]} id={seg[1]} go={go} /> : top === '/flow' ? <FlowPage key={path + (q ?? '')} id={seg[1]} query={new URLSearchParams(q)} go={go} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/build' ? <Build key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/edit' ? <EditWorkout key={seg[1]} id={seg[1] ?? 'new'} go={go} /> : top === '/plan' ? <PlanEditor id={seg[1] ?? ''} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} sub={seg[2]} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food go={go} /> : top === '/progress' ? <Progress go={go} /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
+  const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/train' && ['/plan', '/edit', '/build', '/ex', '/pose', '/flow'].includes(top)) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
   return (
     <div className="pc:grid pc:grid-cols-[13.5rem_minmax(0,1fr)] min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>

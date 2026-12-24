@@ -7,11 +7,10 @@ import type { Body } from '../core/types';
 import { put, useStore } from '../app/store';
 import { LineChart, MuscleBars } from './charts';
 import { NumField, Page, toast } from './bits';
-import { ExerciseSheet } from './Train';
+import { openPage } from './browse';
 
 export function Progress({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey();
-  const [show, setShow] = useState<string | null>(null);
   const [wk, setWk] = useState(0);
   const start = addDays(weekStart(today), -7 * wk);
   const trend = weightTrend(st.list('body')), recent = trend.slice(-60);
@@ -32,10 +31,10 @@ export function Progress({ go }: { go: (r: string) => void }) {
         <section><div className="flex items-center justify-between mb-1"><h2 className="h-sec">Sets for each muscle</h2><button className="btn btn-quiet btn-sm -mr-3" onClick={() => go('/train/recovery')}>Recovery map</button></div>
           <div className="flex gap-2 mb-3"><button className="chip" aria-pressed={wk === 0} onClick={() => setWk(0)}>This week</button><button className="chip" aria-pressed={wk === 1} onClick={() => setWk(1)}>Last week</button></div>
           <MuscleBars sets={setsPerMuscle(sessionsIn(start, st.sessions))} /><p className="text-soft text-[0.9375rem] mt-2">The dashed line is 10 sets, a common weekly aim for growth. Helper muscles count as half.</p></section>
-        {lifts.length > 0 && <section><h2 className="h-sec mb-2">Your exercises</h2><div className="flex flex-wrap gap-2">{lifts.map(([id]) => <button key={id} className="chip" onClick={() => setShow(id)}>{exercise(id).name}</button>)}</div></section>}
+        {lifts.length > 0 && <section><h2 className="h-sec mb-2">Your exercises</h2><div className="flex flex-wrap gap-2">{lifts.map(([id]) => <button key={id} className="chip" onClick={() => openPage('ex', id)}>{exercise(id).name}</button>)}</div></section>}
         </div>
         <div className="grid gap-9 min-w-0">
-        <section><h2 className="h-sec mb-2">New bests</h2>{best.length ? <ul className="rows border-y border-line">{best.map((b, i) => <li key={i}><button className="w-full text-left py-2.5 flex justify-between gap-3" onClick={() => setShow(b.exercise)}><span><span className="font-medium">{exercise(b.exercise).name}</span><span className="block text-soft text-[0.9375rem]">{b.text}</span></span><span className="text-soft shrink-0">{niceDay(b.day)}</span></button></li>)}</ul> : <p className="text-soft">Do an exercise twice and your bests start showing up here.</p>}</section>
+        <section><h2 className="h-sec mb-2">New bests</h2>{best.length ? <ul className="rows border-y border-line">{best.map((b, i) => <li key={i}><button className="w-full text-left py-2.5 flex justify-between gap-3" onClick={() => openPage('ex', b.exercise)}><span><span className="font-medium">{exercise(b.exercise).name}</span><span className="block text-soft text-[0.9375rem]">{b.text}</span></span><span className="text-soft shrink-0">{niceDay(b.day)}</span></button></li>)}</ul> : <p className="text-soft">Do an exercise twice and your bests start showing up here.</p>}</section>
         <section><h2 className="h-sec mb-2">Body weight</h2>
           {recent.length > 1 ? <LineChart pts={recent.map((p) => ({ day: p.day, y: p.trend, dot: p.kg }))} unit="kg" label="Trend" dots="Grey dots are single weigh-ins. The line smooths out water and meals." /> : <p className="text-soft mb-2">Two weigh-ins start the trend line.</p>}
           <BodyForm /></section>
@@ -43,7 +42,6 @@ export function Progress({ go }: { go: (r: string) => void }) {
         {moods.length >= 3 && <section><h2 className="h-sec mb-1">Does it make you feel better?</h2><p>You felt better afterwards in <b>{up} of {moods.length}</b> workouts. Worth remembering on a day you can’t face it.</p></section>}
         </div>
       </div>
-      {show && <ExerciseSheet id={show} onClose={() => setShow(null)} />}
     </Page>
   );
 }

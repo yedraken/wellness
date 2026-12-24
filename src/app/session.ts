@@ -106,7 +106,8 @@ export function swapSlot(i: number, to: string, why: Why): string | undefined {
   if (!a) return;
   const l = a.slots[i], from = exercise(l.exercise), e = exercise(to);
   let { lo, hi, rest } = l;
-  if (e.kind === 'time' && from.kind !== 'time') { lo = 20; hi = 60; } else if (from.kind === 'time' && e.kind !== 'time') { lo = 10; hi = 15; }
+  if (e.range) [lo, hi] = e.range;
+  else if (e.kind === 'time' && from.kind !== 'time') { lo = 20; hi = 60; } else if (from.kind === 'time' && e.kind !== 'time') { lo = 10; hi = 15; }
   else if ((e.kind === 'band' || e.kind === 'bodyweight') && lo < 10) { lo = 10; hi = 20; rest = Math.min(rest, 75); }
   const done = l.sets.filter((s) => s.done);
   const left = Math.max(1, l.sets.length - done.length);

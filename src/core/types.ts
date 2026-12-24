@@ -38,10 +38,11 @@ export const PATTERNS: { id: Pattern; name: string }[] = [
 /** How the load works, which decides how it progresses. */
 export type LoadKind = 'barbell' | 'dumbbell' | 'machine' | 'band' | 'bodyweight' | 'time';
 
-export type Place = 'gym' | 'bands' | 'lazy';
+export type Place = 'gym' | 'bands' | 'none' | 'lazy';
 export const PLACES: { id: Place; name: string; hint: string }[] = [
   { id: 'gym', name: 'My gym', hint: 'Uses the kit your gym has' },
-  { id: 'bands', name: 'Loop bands', hint: 'Home, hotel or park' },
+  { id: 'bands', name: 'Bands', hint: 'Your loop bands, anywhere' },
+  { id: 'none', name: 'No kit', hint: 'Bodyweight only, full length' },
   { id: 'lazy', name: 'Lazy', hint: 'About 15 minutes, nothing to set up' },
 ];
 
@@ -61,6 +62,8 @@ export interface Exercise {
   lazy?: boolean;
   /** Reps or seconds are for each side. */
   sides?: boolean;
+  /** Reps (or seconds) that suit it, when the usual range doesn't. */
+  range?: [number, number];
   /** A harder bodyweight version to move to. */
   harder?: string;
   /** Straight talk about what this can't do. */
@@ -162,6 +165,10 @@ export interface Profile {
   goal?: Goal;
   needsOff?: boolean;
   cardioCounts?: boolean;
+  /** Places you've said are tight, most annoying first. */
+  tight?: import('./stretch').Area[];
+  /** Reads out each stretch as you go. On unless it's switched off. */
+  noVoice?: boolean;
   /** Slot swaps the person made: key `${place}:${exercise it replaced}` → exercise. */
   swaps: Record<string, string>;
   /** Exercises that hurt: id → day it can come back. */
@@ -205,6 +212,9 @@ export interface KindMap {
   sore: Sore;
   exercise: Exercise;
   plan: import('./plans').Plan;
+  stretch: import('./stretch').StretchLog;
+  flex: import('./stretch').FlexLog;
+  routine: import('./stretch').Routine;
 }
 export type Kind = keyof KindMap;
 

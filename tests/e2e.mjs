@@ -25,7 +25,8 @@ const setup = async (p, remind = true) => {
   await p.click(remind ? 'button:has-text("Turn on reminders")' : 'button:has-text("Not now"), button:has-text("Finish")');
   await p.waitForSelector('text=Coming up');
 };
-const step = async (name, f) => { await f(); console.log('ok  ', name); };
+// ONLY=stretch npm run e2e runs just the steps whose names match.
+const step = async (name, f) => { if (process.env.ONLY && !new RegExp(process.env.ONLY, 'i').test(name)) return; await f(); console.log('ok  ', name); };
 
 // ── Android: the real app code, with recording stand-ins for the phone's plugins.
 const fakePhone = (exact) => {
@@ -42,7 +43,9 @@ const fakePhone = (exact) => {
   const ForegroundService = { startForegroundService: async (o) => { svc.on = true; svc.calls.push(o); }, updateForegroundService: async (o) => { svc.calls.push(o); }, stopForegroundService: async () => { svc.on = false; }, addListener: async (n, f) => { svc.press = f; return 'y'; } };
   const guard = (window.__guard = { usage: false, overlay: false, opened: [], started: null, passes: [], strayed: null });
   const FocusGuard = { status: async () => ({ usage: guard.usage, overlay: guard.overlay, dnd: true }), open: async (o) => { guard.opened.push(o.which); }, apps: async () => ({ apps: [{ id: 'com.social', label: 'Social' }, { id: 'com.anki', label: 'Anki' }] }), start: async (o) => { guard.started = o; }, stop: async () => { guard.started = null; }, allow: async (o) => { guard.passes.push(o); }, addListener: async (n, f) => { if (n === 'strayed') guard.strayed = f; return 'z'; } };
-  const impl = { LocalNotifications, ForegroundService, FocusGuard, App: { addListener: async () => 'x', minimizeApp: async () => {} } };
+  const voice = (window.__voice = { said: [], hushed: 0 });
+  const Voice = { speak: async (o) => { voice.said.push(o); return { ok: true }; }, hush: async () => { voice.hushed++; } };
+  const impl = { LocalNotifications, ForegroundService, FocusGuard, Voice, App: { addListener: async () => 'x', minimizeApp: async () => {} } };
   window.androidBridge = {};
   window.Capacitor = {
     PluginHeaders: Object.entries(impl).map(([name, m]) => ({ name, methods: [...Object.keys(m).map((k) => ({ name: k, rtype: k === 'addListener' ? 'callback' : 'promise' })), { name: 'removeListener', rtype: 'promise' }] })),
@@ -121,8 +124,8 @@ const loud = (p) => p.evaluate(() => window.__loud());
 await step('Sounds: every one plays, mixes, follows the volume and stops', async () => {
   const { c, p } = await open({}, ears); await setup(p, false); await p.goto(`${URL}#/sounds`);
   const names = await p.locator('main [role=switch]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
-  assert.equal(names.length, 23);
-  await p.getByRole('switch', { name: 'Ambient', exact: true }).click(); // start from silence
+  assert.equal(names.length, 24);
+  await p.getByRole('switch', { name: 'Lo-fi', exact: true }).click(); // start from silence
   for (const n of names) {
     await p.getByRole('switch', { name: n, exact: true }).click(); await p.click('button:has-text("Play")');
     let l = 0; for (let i = 0; i < 60 && l < 0.0015; i++) { await p.waitForTimeout(200); l = Math.max(l, await loud(p)); }
@@ -130,7 +133,7 @@ await step('Sounds: every one plays, mixes, follows the volume and stops', async
     await p.getByRole('switch', { name: n, exact: true }).click(); await p.waitForSelector('text=Ready to play');
   }
   await p.waitForTimeout(1700); assert.ok((await loud(p)) < 0.0005, 'still making sound after stopping');
-  for (const v of ['Techno', 'Upbeat', 'Mellow guitar']) { await p.getByRole('button', { name: v, exact: true }).click(); await p.waitForSelector(`h2:has-text("${v}")`); assert.equal(await p.locator('main [role=switch][aria-checked=true]').count(), 1, 'two pieces of music at once'); }
+  for (const v of ['Techno', 'Disco funk', 'Acoustic guitar']) { await p.getByRole('button', { name: v, exact: true }).click(); await p.waitForSelector(`h2:has-text("${v}")`); assert.equal(await p.locator('main [role=switch][aria-checked=true]').count(), 1, 'two pieces of music at once'); }
   await p.click('button:has-text("Pink noise")'); await p.waitForTimeout(2500); const full = await loud(p);
   await p.getByRole('slider', { name: 'Volume' }).fill('0.2'); await p.waitForTimeout(500); assert.ok((await loud(p)) < full * 0.35, 'volume does nothing');
   await p.goto(`${URL}#/food`); await p.waitForSelector('text=Pink noise playing'); await p.click('button:has-text("Stop")'); await p.waitForTimeout(1600); assert.ok((await loud(p)) < 0.0005);
@@ -144,7 +147,8 @@ await step('Music: the focus pulse is really there, 16 times a second, and turns
     let sum = {}; for (let k = 0; k < 6; k++) { await new Promise((r) => setTimeout(r, 750)); const b = new Float32Array(32768); a.getFloatTimeDomainData(b); const w = (i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / b.length); let tot = 0; for (let i = 0; i < b.length; i++) tot += b[i] ** 2 * w(i); for (const f of [16, 11.3, 21.7]) { let s = 0, q = 0; for (let i = 0; i < b.length; i++) { const v = b[i] ** 2 * w(i), t = (2 * Math.PI * f * i) / x.sampleRate; s += v * Math.sin(t); q += v * Math.cos(t); } sum[f] = (sum[f] ?? 0) + Math.hypot(s, q) / tot / 6; } }
     lp.disconnect(); return sum;
   });
-  await p.click('button:has-text("Ambient")'); await p.waitForSelector('text=Playing'); await p.waitForTimeout(3500);
+  // The most sustained piece, so its own drums and plucks don't blur the reading.
+  await p.click('button:has-text("Ambient")'); await p.waitForSelector('text=Playing'); await p.waitForTimeout(6000);
   await p.getByRole('radio', { name: 'High' }).click(); await p.waitForTimeout(900); const high = await beat();
   await p.getByRole('radio', { name: 'Low' }).click(); await p.waitForTimeout(900); const low = await beat();
   await p.getByRole('radio', { name: 'Off' }).click(); await p.waitForTimeout(900); const off = await beat();
@@ -181,7 +185,7 @@ await step('Android: study holds reminders, rings for every round, and keeps the
   await p.goto(`${URL}#/study`); await p.click('button:has-text("50 min")'); await p.click('button:has-text("Start studying")'); await p.clock.runFor(1500); await p.waitForTimeout(300);
   assert.equal((await soon()).length, 0, 'a reminder would interrupt');
   assert.equal((await rings()).length, 1); assert.ok(Math.abs((await rings())[0].at - new Date('2026-12-23T13:20:01Z').getTime()) < 5000);
-  const s = await p.evaluate(() => ({ on: window.__svc.on, o: window.__svc.calls.at(-1) })); assert.ok(s.on); assert.equal(s.o.serviceType, 2); assert.equal(s.o.title, 'Studying with ambient');
+  const s = await p.evaluate(() => ({ on: window.__svc.on, o: window.__svc.calls.at(-1) })); assert.ok(s.on); assert.equal(s.o.serviceType, 2); assert.equal(s.o.title, 'Studying with lo-fi');
   await p.clock.runFor(1000); await p.evaluate(() => window.__svc.press({ buttonId: 1 })); await p.clock.runFor(2500); await p.waitForTimeout(200);
   assert.equal(await p.evaluate(() => window.__svc.on), true, 'stopping the sound stopped the timer’s hold on the app'); assert.equal(await p.evaluate(() => window.__svc.calls.at(-1).title), 'Studying');
   await p.click('button:has-text("I’m done")'); await p.clock.runFor(2500); await p.waitForTimeout(300);
@@ -246,9 +250,75 @@ await step('Technique: the picture moves, pauses, and shows each mistake beside 
   const d = p.locator('dialog[open]'), pic = () => d.locator('svg[role=img]').first().innerHTML();
   const a = await pic(); await p.waitForTimeout(500); assert.notEqual(await pic(), a, 'it moves');
   await d.getByRole('button', { name: 'Pause' }).click(); await p.waitForTimeout(100); const b = await pic(); await p.waitForTimeout(400); assert.equal(await pic(), b, 'it stops');
+  // Drag to the bottom of the rep: it stays there and says so.
+  await d.getByLabel('Move through one rep').fill('990'); assert.notEqual(await pic(), b, 'dragging moves it');
+  assert.equal(await d.locator('svg[role=img]').count(), 1);
   await d.getByRole('button', { name: /Stopping halfway/ }).click(); await d.getByText('Do this', { exact: true }).waitFor(); await d.getByText('Not this', { exact: true }).waitFor();
-  assert.equal(await d.locator('svg[role=img]').count(), 2); await d.getByText('The front of your thighs, just above your knees. It’s lit up yellow').waitFor();
-  await d.getByRole('button', { name: 'Back to the right way' }).click(); assert.equal(await d.locator('svg[role=img]').count(), 1);
+  assert.equal(await d.locator('svg[role=img]').count(), 3); await d.getByText('The front of your thighs, just above your knees.').waitFor(); await d.getByText('Drive.').waitFor();
+  await d.getByRole('button', { name: /Stopping halfway/ }).click(); assert.equal(await d.locator('svg[role=img]').count(), 1);
+  await c.close();
+});
+await step('Every exercise has its own page: next, back to your place, a plan, and straight into a workout', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.goto(`${URL}#/train/exercises`); await p.getByLabel('Muscle', { exact: true }).selectOption('chest');
+  const rows = p.locator('main .rows > button'); const [a, b] = [await rows.nth(12).locator('.font-semibold').innerText(), await rows.nth(13).locator('.font-semibold').innerText()];
+  await rows.nth(12).scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY); await rows.nth(12).click();
+  await p.waitForSelector(`h1:has-text("${a}")`); await p.waitForSelector('text=13 of '); assert.equal(await p.evaluate(() => scrollY), 0);
+  await p.getByRole('button', { name: `Next: ${b}` }).click(); await p.waitForSelector(`h1:has-text("${b}")`); await p.keyboard.press('ArrowLeft'); await p.waitForSelector(`h1:has-text("${a}")`);
+  for (const t of ['How to do it', 'Common mistakes', 'Where you should feel it', 'Do this instead', 'Your settings']) await p.waitForSelector(`h2:has-text("${t}")`);
+  // One press goes back to the list, where it was, however many you looked at.
+  await p.click('text=All exercises'); await p.waitForSelector('input[type=search]'); assert.equal(await p.getByLabel('Muscle', { exact: true }).inputValue(), 'chest'); await p.waitForTimeout(100); assert.ok(Math.abs(await p.evaluate(() => scrollY) - y) < 90, 'back to the same place');
+  await p.goto(`${URL}#/ex/kneepushup`); const ladder = p.locator('section', { hasText: 'Easier and harder' }).last().locator('li'); assert.deepEqual((await ladder.allInnerTexts()).map((x) => x.split('\n')[0]), ['Wall push-up', 'Incline push-up', 'Knee push-up', 'Push-up', 'Feet-raised push-up', 'Archer push-up']);
+  await p.getByRole('button', { name: 'Add to plan' }).click(); await p.locator('dialog[open] .rows button').first().click(); await p.waitForSelector('text=Added to Full body A');
+  await p.goto(`${URL}#/train/plan`); await p.waitForSelector('text=My full body'); await p.getByRole('button', { name: /Knee push-up/ }).click(); await p.waitForSelector('h1:has-text("Knee push-up")'); await p.waitForSelector('text=7 of 7');
+  await p.getByRole('button', { name: 'Do it now' }).click(); await p.waitForSelector('text=0 of 3 sets done'); await p.waitForSelector('h1:has-text("Knee push-up")');
+  await p.goto(`${URL}#/ex/plank`); await p.getByRole('button', { name: 'Add to workout' }).click(); await p.getByRole('button', { name: 'Back to your workout' }).click(); await p.waitForSelector('text=0 of 6 sets done');
+  await p.goto(`${URL}#/ex/nothing`); await p.waitForSelector('text=That exercise isn’t here any more');
+  await c.close();
+});
+await step('No kit: a full workout from any plan, with nothing to pick up', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.getByRole('radio', { name: 'No kit' }).click(); const names = (await p.locator('ol > li').allInnerTexts()).join(' '); assert.ok(!/Band|Barbell|Dumbbell|Machine|Cable/.test(names), names);
+  await p.click('button:has-text("Start Full body")'); await p.waitForSelector('text=No kit, 0 min in'); assert.ok(await p.locator('ol > li').count() >= 5);
+  await c.close();
+});
+await step('Stretching: built for where you’re tight, followed along, saved, and counted', async () => {
+  const { c, p } = await open(); await p.clock.install({ time: new Date('2026-12-23T19:00:00Z') });
+  await p.addInitScript(() => { window.__said = []; Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, speak: (u) => window.__said.push(u.text) } }); });
+  await setup(p, false); await p.goto(`${URL}#/train/stretch`); await p.getByRole('button', { name: 'Hamstrings' }).first().click(); await p.getByRole('button', { name: 'Calves and ankles' }).last().click(); await p.click('text=Build my routine');
+  await p.getByRole('radio', { name: '5 min', exact: true }).click(); await p.click('text=Stretch now'); await p.waitForSelector('h1:has-text("Your tight spots")');
+  const list = await p.locator('ol > li').allInnerTexts(); assert.ok(list.length >= 3 && list.some((x) => /Hamstring/.test(x)) && list.some((x) => /Calves/.test(x)), list.join('|'));
+  await p.click('button:has-text("Start, ")'); await p.waitForSelector('text=Get into it'); await p.waitForSelector('text=Left side');
+  await p.clock.runFor(9_000); await p.waitForSelector('text=Breathe in'); await p.clock.runFor(5_000); await p.waitForSelector('text=Breathe out');
+  // Pausing holds the clock; carrying on picks it up where it was.
+  await p.getByRole('button', { name: 'Pause' }).click(); const at = await p.locator('[role=timer]').innerText(); await p.clock.runFor(60_000); assert.equal(await p.locator('[role=timer]').innerText(), at); await p.getByRole('button', { name: 'Carry on' }).click();
+  await p.clock.runFor(Number(at) * 1000 + 300); await p.waitForSelector('text=Swap sides'); await p.waitForSelector('text=Right side');
+  await p.clock.runFor(8 * 60_000); await p.waitForSelector('text=What got it'); await p.getByRole('radio', { name: 'Looser' }).click();
+  const said = await p.evaluate(() => window.__said); assert.match(said[0], /^First, .*left side first/); assert.ok(said.includes('Other side.')); assert.equal(said.filter((x) => x === 'Other side.').length, list.filter((x) => /each side/.test(x)).length);
+  await p.click('text=More stretching'); await p.waitForSelector('text=felt looser'); assert.ok(Number(await p.getByRole('progressbar', { name: /Hamstrings/ }).getAttribute('aria-valuenow')) >= 1);
+  await p.reload(); await p.waitForSelector('text=felt looser');
+  // Skipping everything saves nothing.
+  await p.goto(`${URL}#/flow/desk`); await p.click('button:has-text("Start, ")'); await p.click('button:has-text("Finish now")'); await p.waitForSelector('button:has-text("Start, ")');
+  await c.close();
+});
+await step('Stretching: your own routine, one stretch’s page, the checks, and one after a workout', async () => {
+  const { c, p } = await open();
+  await setup(p, false); await p.goto(`${URL}#/train/stretch/routines`); await p.click('text=Hips and hamstrings'); await p.click('text=Edit your own copy'); await p.waitForSelector('h1:has-text("Your routine")');
+  const n = await p.locator('main ul > li').count(); await p.getByRole('button', { name: 'Take out Lizard' }).click(); assert.equal(await p.locator('main ul > li').count(), n - 1);
+  await p.getByRole('button', { name: 'Longer: Pigeon' }).click(); await p.waitForSelector('text=65 s'); await p.click('text=Add a stretch'); await p.getByPlaceholder('Search stretches').fill('neck'); await p.locator('dialog[open] .rows button').first().click(); await p.getByLabel('Name').fill('Sunday night');
+  await p.click('button:has-text("Done")'); await p.waitForSelector('h1:has-text("Sunday night")'); await p.goto(`${URL}#/train/stretch/routines`); await p.waitForSelector('text=Sunday night');
+  await p.goto(`${URL}#/train/stretch/all`); await p.getByLabel('Where').selectOption('glutes'); await p.locator('main .rows > button').first().click(); await p.waitForSelector('text=1 of '); for (const t of ['How to do it', 'Common mistakes', 'Too much, or not enough?']) await p.waitForSelector(`h2:has-text("${t}")`);
+  await p.click('text=Add to routine'); await p.locator('dialog[open] button:has-text("Sunday night")').click(); await p.waitForSelector('text=Added to Sunday night'); await p.click('text=All stretches'); assert.equal(await p.getByLabel('Where').inputValue(), 'glutes');
+  await p.goto(`${URL}#/train/stretch/checks`); await p.click('text=Measure it'); await p.getByLabel(/Gap to the floor/).fill('12'); await p.locator('dialog[open] button:has-text("Save")').click(); await p.waitForSelector('text=12 cm');
+  await p.goto(`${URL}#/`); await p.click('button:has-text("Start Full body")'); await p.getByRole('button', { name: 'Set 1 done' }).first().click().catch(() => {}); if (await p.locator('text=Add the weight first').count()) { await p.locator('input[aria-label="Weight for set 1"]').first().fill('40'); await p.getByRole('button', { name: 'Set 1 done' }).first().click(); }
+  await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); await p.getByRole('button', { name: /Stretch what you trained/ }).click(); await p.waitForSelector('h1:has-text("After your workout")'); await p.waitForSelector('text=It won’t stop you being sore');
+  await c.close();
+});
+await step('Android: reads aloud with the phone’s own voice, since its web view has none', async () => {
+  const { c, p } = await open({}, fakePhone, true);
+  await setup(p); await p.goto(`${URL}#/flow/desk`); await p.click('button:has-text("Start, ")'); await p.waitForFunction(() => window.__voice.said.length > 0); assert.match(await p.evaluate(() => window.__voice.said[0].text), /^First, Chin tuck/);
+  await p.click('button:has-text("Finish now")'); await p.waitForFunction(() => window.__voice.hushed > 0);
+  await p.waitForTimeout(1600); assert.ok((await list(p)).some((n) => n.type === 'stretch' && n.channel === 'training'));
   await c.close();
 });
 await step('Flexible: a blank workout with your own exercise, changed as you go, then fixed afterwards', async () => {
@@ -321,11 +391,12 @@ await step('Every screen fits a small phone and a large one, light and dark', as
   for (const [width, colorScheme] of [[320, 'light'], [412, 'dark'], [768, 'light'], [1280, 'dark']]) {
     const { c, p } = await open({ viewport: { width, height: 800 }, colorScheme });
     await p.goto(URL); await p.click('text=Look round with sample data');
-    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/reminders', '/settings']) {
+    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/train/stretch', '/train/stretch/routines', '/train/stretch/all', '/train/stretch/checks', '/ex/bss', '/ex/plank', '/pose/pigeon', '/flow/mine', '/flow/after', '/flow/sun', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/reminders', '/settings']) {
       await p.goto(`${URL}#${r}`); await p.waitForTimeout(60);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 0, `${r} is ${over}px too wide at ${width}`);
     }
+    await p.goto(`${URL}#/flow/hips`); await p.click('button:has-text("Start, ")'); await p.waitForTimeout(100); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `stretching too wide at ${width}`);
     await p.goto(`${URL}#/`); await p.click('button:has-text("Start Full body")'); await p.waitForTimeout(100);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `workout too wide at ${width}`);
     await c.close();

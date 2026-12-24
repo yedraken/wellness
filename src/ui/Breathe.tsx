@@ -3,6 +3,7 @@ import { BREATHS, MEDITATIONS, phaseAt, type Breath, type Meditation } from '../
 import { clock, dayKey } from '../core/dates';
 import { bell, buzz, keepAwake, setSound, soundOn, tick, wakeSound } from '../app/sound';
 import { put, uid, useStore } from '../app/store';
+import { hush, speak } from '../app/voice';
 import { local } from '../app/platform';
 import { BreathLoop } from './art';
 import { Page, Switch } from './bits';
@@ -29,7 +30,6 @@ export function Breathe({ id, go }: { id?: string; go: (r: string) => void }) {
   );
 }
 const ambientHere = () => { const a = ambient(); return a.on && a.slot === 'calm'; };
-function speak(t: string) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 0.85; speechSynthesis.speak(u); } catch { /* no voice */ } }
 
 function Player({ b, m, go }: { b?: Breath; m?: Meditation; go: (r: string) => void }) {
   const lens = b ? [1, 2, 3, 5, 10].concat(b.mins).filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => x - y) : m!.mins;
@@ -50,7 +50,7 @@ function Player({ b, m, go }: { b?: Breath; m?: Meditation; go: (r: string) => v
     let f = 0; let alive = true;
     const step = () => { if (!alive) return; setT(base.current.from + (performance.now() - base.current.at) / 1000); f = requestAnimationFrame(step); };
     step(); keepAwake(true);
-    return () => { alive = false; cancelAnimationFrame(f); base.current.from += (performance.now() - base.current.at) / 1000; keepAwake(false); try { speechSynthesis.cancel(); } catch { /* none */ } };
+    return () => { alive = false; cancelAnimationFrame(f); base.current.from += (performance.now() - base.current.at) / 1000; keepAwake(false); hush(); };
   }, [run]);
   const ph = b ? phaseAt(b, t) : null;
   const line = m ? Math.min(m.lines.length - 1, Math.floor((t / total) * m.lines.length)) : 0;
@@ -60,7 +60,7 @@ function Player({ b, m, go }: { b?: Breath; m?: Meditation; go: (r: string) => v
     if (run !== 'on') return;
     if (t >= end) { finish(end); return; }
     const k = b ? `${ph!.cycle}:${ph!.i}` : `${line}`;
-    if (k !== said.current) { said.current = k; if (b) { tick(); buzz(ph!.i === 0 ? 40 : 18); if (voice) speak(b.phases[ph!.i].say); } else if (voice) speak(m!.lines[line]); else if (line) tick(); }
+    if (k !== said.current) { said.current = k; if (b) { tick(); buzz(ph!.i === 0 ? 40 : 18); if (voice) speak(b.phases[ph!.i].say, 0.85); } else if (voice) speak(m!.lines[line], 0.85); else if (line) tick(); }
   });
   function finish(secs: number) { bell(); if (ambientHere()) stop(6); buzz([80, 80, 80]); setRun('done'); if (secs >= 20) { rec.current = uid(); put(rec.current, 'mind', { day: dayKey(), what: x.id, secs: Math.round(secs), before, after }); } }
   const mood = (v: number) => { setAfter(v); if (rec.current) put(rec.current, 'mind', { day: dayKey(), what: x.id, secs: Math.round(Math.min(t, end)), before, after: v }); };

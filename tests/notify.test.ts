@@ -23,6 +23,12 @@ describe('reminders', () => { // T is a Wednesday, a training day
     expect(on(l, 'workout')).toHaveLength(0);
     expect(on(l, 'nudge')).toHaveLength(0);
   });
+  it('names your most neglected tight spots, and leaves you alone once you’ve stretched', () => {
+    const n = on(planNotifications(ctx({ tight: ['your calves', 'the front of your hips', 'your chest'] })), 'stretch')[0];
+    expect(n.body).toBe('Least time this week: your calves and the front of your hips.'); expect(n.route).toBe('/flow/mine');
+    expect(on(planNotifications(ctx()), 'stretch')[0].route).toBe('/flow/bed');
+    expect(on(planNotifications(ctx({ stretchDays: new Set([T]) })), 'stretch')).toHaveLength(0);
+  });
   it('stops water at the target and just after a drink', () => {
     expect(on(planNotifications(ctx({ waterToday: 2000 })), 'water')).toHaveLength(0);
     const a = on(planNotifications(ctx()), 'water').length;

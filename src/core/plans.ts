@@ -47,6 +47,14 @@ export const PLANS: Plan[] = [
       { id: 'c', name: 'Bands C', slots: [s('bandlunge', 3, 10, 15, 75), s('bandincpress', 3, 10, 15, 75), s('bandbentrow', 3, 12, 20, 75), s('bandpullapart', 3, 12, 20, 45), s('bandcalf', 2, 15, 20, 45)] },
     ],
   },
+  {
+    id: 'body3', name: 'No kit', days: [1, 3, 5], best: '3 days a week', about: 'Bodyweight only, anywhere with a floor. Each move has a harder version waiting, so it keeps up as you get stronger.',
+    list: [
+      { id: 'a', name: 'No kit A', slots: [s('pushup', 3, 8, 15, 90), s('bwsquat', 3, 12, 25, 75), s('doorrow', 3, 10, 20, 75), s('glutebridge', 3, 12, 25, 60), s('plank', 3, 20, 60, 45)] },
+      { id: 'b', name: 'No kit B', slots: [s('pikepushup', 3, 5, 12, 90), s('bwrevlunge', 3, 8, 15, 75), s('pronepull', 3, 10, 15, 60), s('bwrdl', 3, 8, 15, 60), s('shouldertap', 3, 8, 15, 45)] },
+      { id: 'c', name: 'No kit C', slots: [s('closepushup', 3, 6, 15, 90), s('bwsplit', 3, 8, 15, 75), s('towelrow', 3, 8, 15, 75), s('donkey', 2, 12, 20, 45), s('sideplank', 2, 20, 45, 45)] },
+    ],
+  },
 ];
 let own: Plan[] = [];
 let gone: Plan[] = [];
@@ -62,6 +70,7 @@ export const sessionName = (x: { name?: string; plan: string; planDay: string })
 
 /** Sensible sets, reps and rest for an exercise you add yourself. */
 export function defaultSlot(e: Exercise): PlanSlot {
+  if (e.range) return s(e.id, 3, e.range[0], e.range[1], e.kind === 'time' ? 45 : e.range[1] <= 10 ? 90 : 60);
   if (e.kind === 'time') return s(e.id, 3, 20, 60, 45);
   if (e.kind === 'band' || e.kind === 'bodyweight') return s(e.id, 3, 10, 20, 60);
   const big = ['squat', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull', 'ipush'].includes(e.pattern);

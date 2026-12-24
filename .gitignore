@@ -5,3 +5,4 @@ dist-single
 /android
 .env
 *.log
+__pycache__/

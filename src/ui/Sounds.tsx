@@ -2,7 +2,8 @@ import { Play, Square, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { track } from '../core/music';
 import { CALM_MIXES, FOCUS_NOISE, isTrack, mixName, sameMix, SOUNDS, VIBES, withSound, type Mix, type SoundId } from '../core/sounds';
-import { play, setMix, setPulse, setVolume, sleepIn, stop, useAmbient, type Slot } from '../app/ambient';
+import { play, setLively, setMix, setPulse, setVolume, sleepIn, stop, useAmbient, type Slot } from '../app/ambient';
+import { isAndroid } from '../app/platform';
 import { arrows, Choice, Page, Switch } from './bits';
 import { useNow } from './Session';
 
@@ -25,6 +26,12 @@ export function PulsePicker({ mix }: { mix: Mix }) {
   if (!pulses(mix)) return null;
   return <div className="mt-4"><h3 className="font-semibold mb-2">Focus pulse</h3><Choice label="Focus pulse" value={pulse} onChange={setPulse} options={[{ id: 0, name: 'Off' }, { id: 1, name: 'Low' }, { id: 2, name: 'Medium' }, { id: 3, name: 'High' }]} /><p className="text-soft text-[0.9375rem] mt-1.5">A fast, even flutter inside the music, about 16 times a second and in time with the beat. Turn it down if it bothers you.</p></div>;
 }
+/** How much is going on. Shown for anything with an arrangement. */
+export function EnergyPicker({ mix }: { mix: Mix }) {
+  const { lively } = useAmbient();
+  if (!(Object.keys(mix) as SoundId[]).some(isTrack)) return null;
+  return <div className="mt-4"><h3 className="font-semibold mb-2">Energy</h3><Choice label="Energy" value={lively} onChange={setLively} options={[{ id: 0, name: 'Calm' }, { id: 1, name: 'Steady' }, { id: 2, name: 'Full' }]} /><p className="text-soft text-[0.9375rem] mt-1.5">Calm keeps to a few parts. Full brings in the whole band.</p></div>;
+}
 type Preset = { name: string; mix: Mix };
 const Chips = ({ list, mix, onPick, label }: { list: Preset[]; mix: Mix; onPick: (m: Mix) => void; label: string }) => <div className="flex flex-wrap gap-2" role="group" aria-label={label}>{list.map((p) => <button type="button" key={p.name} className="chip" aria-pressed={sameMix(p.mix, mix)} onClick={() => onPick(p.mix)}>{p.name}</button>)}</div>;
 /** Ready-made mixes, with your own underneath. Used before studying and meditating. */
@@ -37,7 +44,7 @@ export function SoundPicker({ slot, title }: { slot: 'study' | 'calm'; title: st
       <div className="flex items-center justify-between gap-3 mb-2"><h2 className="h-sec">{title}</h2>{any && <button type="button" className="btn btn-sm" onClick={() => (on ? stop() : play(slot))}>{on ? <><Square size={16} aria-hidden="true" />Stop</> : <><Play size={16} aria-hidden="true" />Listen</>}</button>}</div>
       <div className="grid gap-3">{groups.map(([name, list]) => <div key={name}>{name && <p className="text-soft mb-1.5">{name}</p>}<Chips label={name || title} list={list} mix={mix} onPick={(m) => setMix(slot, m)} /></div>)}
         <div className="flex gap-2"><button type="button" className="chip" aria-pressed={!any} onClick={() => setMix(slot, {})}>No sound</button>{own && <span className="chip" aria-pressed="true">Your mix</span>}</div></div>
-      <PulsePicker mix={mix} />
+      <EnergyPicker mix={mix} /><PulsePicker mix={mix} />
       <details className="mt-1"><summary className="min-h-11 flex items-center text-link">Mix your own</summary><Mixer slot={slot} /></details>
     </section>
   );
@@ -61,19 +68,21 @@ export function Sounds({ go }: { go: (r: string) => void }) {
           <section className="floor rounded-md p-5">
             <p className="text-soft">{on ? (st.loading ? 'Getting it ready' : 'Playing') : 'Ready to play'}</p><h2 className="wide text-[1.5rem] mt-0.5 mb-3" aria-live="polite">{mixName(st.mixes[slot])}</h2>
             <button className={`btn w-full ${on ? '' : 'btn-go'}`} disabled={!any} onClick={() => (on ? stop() : play('free'))}>{on ? <><Square size={18} aria-hidden="true" />Stop</> : <><Play size={18} aria-hidden="true" />Play</>}</button>
+            {st.failed && <p className="mt-2" role="alert">That one couldn’t load. Check your connection and try again.</p>}
             <div className="mt-3"><Volume /></div>
             <p className="font-medium mt-3 mb-2">Fade out after</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Fade out after">{[null, 15, 30, 60].map((m) => <button key={String(m)} className="chip" disabled={!on} aria-pressed={on && (st.until ? mins === m : m === null)} onClick={() => { setMins(m); sleepIn(m); }}>{m ? `${m} min` : 'Never'}</button>)}</div>
-            <PulsePicker mix={st.mixes[slot]} />
+            <EnergyPicker mix={st.mixes[slot]} /><PulsePicker mix={st.mixes[slot]} />
             {st.until && <p className="text-soft mt-2">Stops in {left(st.until - now)}.</p>}
           </section>
-          <p className="text-soft">Keep it low enough that you’d still hear someone talking to you, especially in headphones. Everything here works offline.</p>
+          <p className="text-soft">Keep it low enough that you’d still hear someone talking to you, especially in headphones. {isAndroid ? 'Everything here works offline.' : 'Music works offline once you’ve played it.'}</p>
         </div>
         <div className="grid gap-7">
-          <section><h2 className="h-sec">Focus music</h2><p className="text-soft mb-3">Layers that drift past each other, so it never settles into a loop you can hear.</p><div className="grid gap-4">{VIBES.map((v) => <div key={v.name}><h3 className="font-semibold mb-1.5">{v.name}</h3><Chips label={v.name} list={v.list} mix={st.mixes[slot]} onPick={pick} /></div>)}</div></section>
+          <section><h2 className="h-sec">Focus music</h2><p className="text-soft mb-3">Real instruments, arranged as it plays, so it moves without ever jumping out at you.</p><div className="grid gap-4">{VIBES.map((v) => <div key={v.name}><h3 className="font-semibold mb-1.5">{v.name}</h3><Chips label={v.name} list={v.list} mix={st.mixes[slot]} onPick={pick} /></div>)}</div></section>
           <section><h2 className="h-sec mb-2">Steady noise</h2><Chips label="Steady noise" list={FOCUS_NOISE} mix={st.mixes[slot]} onPick={pick} /></section>
           <section><h2 className="h-sec mb-2">To calm down</h2><Chips label="To calm down" list={CALM_MIXES} mix={st.mixes[slot]} onPick={pick} /></section>
           <section><h2 className="h-sec mb-3">Mix your own</h2><Mixer slot={slot} /></section>
+          <details><summary className="min-h-11 inline-flex items-center text-link">Who recorded the instruments</summary><p className="max-w-[65ch]">The music was made for this app from recordings, cut, layered and mixed. Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>. Electric piano: based on <a href="https://github.com/sfzinstruments/jlearman.jRhodes3d" target="_blank" rel="noreferrer">jRhodes3d</a> by Jeff Learman, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Drums, strings, bass, guitars and percussion are free for anyone to use, from Virtuosity Drums, Versilian Studios, Karoryfer Lecolds and FreePats. Thank you to all of them.</p></details>
         </div>
       </div>
     </Page>

@@ -1,6 +1,6 @@
 # Wellness: specification v3
 
-Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.0 does.
+Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.3 does.
 
 **In one line:** train with the kit you have, on the energy you have, and keep all of it on your own devices.
 
@@ -18,11 +18,12 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 
 ### Training
 - Your gym starts with all 74 kinds of kit. Take off what it lacks, start from nothing, add kit of your own, or keep several gyms. Every plan, swap and suggestion follows it.
-- 257 exercises, plus any you make. Each can be a favourite, hidden, given a note or its own weight step.
+- 289 exercises, plus any you make. 58 of them need nothing at all. Each can be a favourite, hidden, given a note or its own weight step.
 - Workouts can be changed as you go: add, move, swap or take out exercises, and change reps and rest. Finished ones can be edited, repeated, saved to a plan or added afterwards.
 - A workout can come from a plan, be blank, or be built for you from the muscles you pick, the time you have and your kit.
-- Plans of your own, from scratch or by copying a built-in one. Five are built in: full body, upper/lower, push/pull/legs, busy weeks, bands anywhere.
-- Three places: **My gym** (only your equipment), **Loop bands**, and **Lazy** (five exercises, two sets, about 15 minutes, no anchor). All three count the same towards your week.
+- Plans of your own, from scratch or by copying a built-in one. Six are built in: full body, upper/lower, push/pull/legs, busy weeks, bands anywhere, no kit.
+- Four places: **My gym** (only your equipment), **Bands**, **No kit** (bodyweight, full length), and **Lazy** (five exercises, two sets, about 15 minutes, no anchor). All count the same towards your week.
+- Bodyweight ladders from the easiest version to the hardest, such as wall push-up to archer push-up, or sit to stand to pistol squat.
 - Swaps with a reason: busy (today only), not here (remembered), hurts (gentler options, two weeks off), fancy a change.
 - Every set logged with weight or band, reps and reps left. Rest timer. Plates drawn for the bar. Warm-up sets.
 
@@ -41,12 +42,33 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 | Six full weeks in a row | Offers a lighter week |
 
 ### Technique
-Every exercise has a moving figure, drawn by the app from poses, so it works offline and costs almost nothing in size. The working muscle is lit and a ring marks the joint to watch. Each has where to feel it, what to try if you can't, how to get the most from it, and at least two common mistakes. Any mistake that can be shown plays beside the right way.
+Every exercise has its own page, opened from any list, with previous and next (buttons, arrow keys or a swipe) through the list it came from.
+
+- **The picture** is a moving figure drawn by the app from poses, so it works offline and costs almost nothing in size. It moves at the speed the exercise should be done, names each half of the rep, says what to do and when to breathe. It can be paused, slowed, or dragged through. The working muscle is lit and a ring marks the joint to watch.
+- **The words:** three set-up steps and two for the movement, sets, reps, rest and speed, where to feel it on a map of the body, and what to try if you can't.
+- **Mistakes:** at least two each. Any that can be drawn plays beside the right way.
+- **What next:** easier and harder versions, stand-ins for your gym, bands or no kit, your history and chart, your own notes, and buttons to do it now or add it to a plan.
+
+The same coaching opens mid-workout without leaving your sets.
 
 What the advice leans on, and how far it goes:
 - Full range, with weight on the stretched part, and reps lasting roughly 2 to 8 seconds: a [2024 review of technique for muscle growth](https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/). A [2021 meta-analysis](https://pubmed.ncbi.nlm.nih.gov/34170576/) also favours full range for strength and leg growth.
 - Thinking about the muscle: [one eight-week study](https://pubmed.ncbi.nlm.nih.gov/29533715/) found it helped biceps but not quads. Treated as a tip, not a rule.
 - The figures show the shape of a movement from one side. They aren't a substitute for someone watching you lift.
+
+### Stretching and yoga
+- 57 stretches, yoga poses, moving drills and foam roller drills, each with its own page: how to do it, where to feel it, mistakes, and an easier and a deeper version.
+- **For you:** tap the places that feel tight. The app builds a 5 to 20 minute routine for them, starting with whichever has had the least time in the last seven days, and counts the minutes each one gets.
+- **Thirteen routines:** waking up, desk break, before you lift, hips and hamstrings, neck and shoulders, whole body, towards the splits, sun salutation, gentle yoga, standing yoga, stiff lower back, before bed, foam roller. Copy and change any, or make your own.
+- **After a workout,** one built from what you trained is offered on the finish screen and on Today.
+- **Follow along:** time to get into place, a countdown, both sides, slow breathing, what's next, a chime and a spoken voice, so the phone can stay on the floor.
+- **Four checks** you can repeat with a tape measure: toe touch, knee to wall, hands behind your back, butterfly.
+
+What the advice leans on, and what it doesn't claim:
+- Ten minutes a week for each muscle is the target because a [2025 review of static stretching](https://pubmed.ncbi.nlm.nih.gov/39614059/) found gains level off about there. An [earlier one](https://pubmed.ncbi.nlm.nih.gov/29506306/) found at least five minutes a week mattered more than how long any one session was.
+- Stretching after training is offered for flexibility and winding down. It [doesn't meaningfully reduce soreness](https://pubmed.ncbi.nlm.nih.gov/21735398/) or [speed up recovery](https://pmc.ncbi.nlm.nih.gov/articles/PMC8133317/), and the app says so.
+- The routine for before lifting moves and doesn't hold. Full-range lifting also builds flexibility, so training counts too.
+- The lower back routine is for stiffness, and says when to see a GP or physio.
 
 ### Recovery
 Each hard set adds to a muscle's load; helper muscles count for less, and failure for more. Hours to recover = 24 + 6.5 × load, up to 96. That gives about two days after three hard sets and three after seven, in line with [one set of studies](https://pubmed.ncbi.nlm.nih.gov/12741861/) that tested recovery each day, and with [others](https://pubmed.ncbi.nlm.nih.gov/28965198/) finding that failure adds a day or two. Runs, rides and sports count too. It's loose on purpose: tapping "still sore" or "feels fine" overrules it until you next train that muscle.
@@ -60,11 +82,11 @@ Eighteen kinds or your own, with time, distance, effort, calories and heart rate
 - New bests, and how often you felt better afterwards.
 
 ### Reminders
-Twenty kinds, plus your own.
+Twenty-one kinds, plus your own.
 
 | Group | Kinds |
 | --- | --- |
-| Training | Training time, pack your kit, still time today, rest timer, workout left open, week nearly over, new bests, rest days, muscles ready again, cardio, welcome back |
+| Training | Training time, pack your kit, still time today, rest timer, workout left open, week nearly over, new bests, rest days, muscles ready again, cardio, stretch, welcome back |
 | Food and body | Water, log food, weigh-in, stand and move |
 | Mind | Study time, breathing break, wind down |
 | Looking after things | Weekly recap, backup |
@@ -82,8 +104,8 @@ Reminders are planned seven days ahead ("welcome back" up to 20), so they stop i
 - **Breathe:** five breathing patterns with a loop to follow, and four meditations with on-screen lines that can be read aloud. Either can have a background sound, which fades out at the end.
 - **Study:** name one thing, then pick one block (5, 15, 25 or 50 minutes, or "until I stop") or a **Pomodoro** set (three presets, or your own numbers) that moves on by itself. A weight plate gets used up as time passes. Park stray thoughts for later. Breaks suggest something physical. Time is logged by day.
 - **Shutting out distractions:** nothing, reminders only, or **deep focus** (below).
-- **Focus music:** ten original pieces, grouped by vibe: mellow (ambient, piano, guitar, lo-fi), upbeat (upbeat, marimba, arcade) and high energy (electronic, techno, drum and bass). A calm one, Floating, is for winding down. They're made of layers with different lengths, so none comes back to the same place for at least 25 minutes. The ten carry an adjustable **focus pulse**: about 16 times a second, on the beat, only between 200 Hz and 1 kHz.
-- **Sounds:** twelve more, from brown noise to singing bowls. Mix any of them, with a fade-out timer. All generated on the device. On Android they keep playing with the screen off.
+- **Focus music:** eleven original pieces played by recorded instruments, grouped by vibe: mellow (lo-fi, piano, acoustic guitar, ambient), upbeat (disco funk, marimba, synthwave, film strings) and high energy (house, techno, drum and bass). A calm one, Floating, is for winding down. Each has two chapters of music in two layers, arranged live: sections build, thin out and change every few bars, and the chapter changes about every three minutes. **Energy** (calm, steady, full) sets how much happens. All but Floating carry an adjustable **focus pulse**: about 16 times a second, on the beat, only between 200 Hz and 1 kHz.
+- **Sounds:** twelve more, from brown noise to singing bowls, generated on the device. Mix any of them, with a fade-out timer. On Android they keep playing with the screen off.
 
 #### Deep focus
 
@@ -96,6 +118,8 @@ Reminders are planned seven days ahead ("welcome back" up to 20), so they stop i
 | Can't do | Tell which website a browser is on | Hold back Windows programs |
 
 Both let you in for two minutes if you ask, open up for breaks, and can be ended at any time. A page that was already open is covered, not closed.
+
+What shaped the music: a [2025 controlled study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11819607/) found music with a strong rhythm, simple harmony, energy up to about 6 kHz and moderate movement improved mood and speed on an attention task, where minimal "deep focus" music, pop and office noise didn't. A company behind the tracks part-funded it. No words, and nothing sudden.
 
 What the app may claim about focus sounds: a [2024 review of 13 studies](https://pubmed.ncbi.nlm.nih.gov/38428577/) found a small benefit from white and pink noise for people with ADHD, slightly worse results for people without it, and no studies of brown noise. The pulse follows [another 2024 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11499863/), where 16 times a second at medium strength did best for people with more ADHD-like traits. It was small, and its lead author works for Brain.fm, whose music it used. These tracks haven't been tested. Nothing here is described as treatment.
 
@@ -114,6 +138,8 @@ Camera form checks, AR anchor overlay, smart scales and voice-only logging. Each
 ## Done means
 - Every muscle has a gym, band and no-anchor option, checked by a test.
 - Every exercise has a picture, something to watch and at least two mistakes, one of them drawn. No pose asks for more than the limbs can reach.
+- Every stretch has a picture, three steps, a feel, an easier version and at least one mistake. A built routine fits the time asked for and covers the first places chosen.
+- Every plan can be filled with no kit at all.
 - What you burn lands within 150 kcal of the truth on made-up people whose answer is known.
 - A version 1.1 phone upgrades with its data and kit intact.
 - Every plan can be filled for every equipment preset, and with no gym equipment at all.

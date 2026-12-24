@@ -1,9 +1,10 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { activeMinutes } from '../core/cardio';
-import { dayKey, weekStart } from '../core/dates';
+import { addDays, dayKey, weekStart } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { ACTION_NAMES, ACTIONS, hold, planNotifications, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, type ActionId, type Planned } from '../core/notify';
 import { recovery } from '../core/recover';
+import { neediest, weekly, yours } from '../core/stretch';
 import { prs } from '../core/stats';
 import { MUSCLES, muscleName } from '../core/types';
 import { canNotify, isAndroid, local } from './platform';
@@ -72,14 +73,14 @@ function compute(): Planned[] {
     now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now),
     fuelDays: new Set([...st.list('fuel').map((f) => f.day), ...st.list('meal').map((m) => m.day)]), bodyDays: new Set(st.list('body').filter((b) => b.kg).map((b) => b.day)),
     mindDays: new Set(st.list('mind').map((m) => m.day)), waterToday: water.reduce((a, w) => a + w.ml, 0),
-    studyDays: new Set(st.list('study').map((m) => m.day)), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
+    studyDays: new Set(st.list('study').map((m) => m.day)), stretchDays: new Set(st.list('stretch').map((m) => m.day)), tight: neediest(st.profile.tight ?? [], weekly(st.list('stretch'), addDays(today, -6))).map((a) => yours([a])), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
   });
   const s = local.get<{ phase: string; hold: boolean; ends: number | null } | null>('study', null);
   const quiet = s?.hold && s.phase === 'focus' ? hold(p, s.ends ?? now + 3 * 3_600_000) : p;
   return [...quiet, ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
 }
 
-const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : t === 'custom' ? 'own' : 'gentle');
+const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio', 'stretch'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : t === 'custom' ? 'own' : 'gentle');
 const native = (n: Omit<Planned, 'type'> & { type: string }) => ({
   id: n.id, title: n.title, body: n.body, channelId: channelOf(n.type), actionTypeId: n.type, extra: { type: n.type, route: n.route },
   smallIcon: 'ic_stat_wellness', iconColor: '#1F55C4', autoCancel: true,

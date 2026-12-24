@@ -7,11 +7,13 @@ import { sessionName } from '../core/plans';
 import { working } from '../core/progress';
 import { prs, sessionsIn, streak, weeklyTarget } from '../core/stats';
 import { alternatives } from '../core/swap';
+import { minutesOf } from '../core/stretch';
 import { coaching } from '../core/technique';
 import { dayKey, weekStart } from '../core/dates';
 import { PLACES, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
 import { addExercise, addRest, addSet, adviceFor, changeSet, dropSlot, finishSession, getRest, moveSlot, nameSession, onRest, removeSet, setMood, setRange, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
 import { keepAwake, tick, wakeSound } from '../app/sound';
+import { routineFor } from '../app/stretch';
 import { remove, restore, useStore } from '../app/store';
 import { Loops, PlateStack, WeekBar } from './art';
 import { Choice, Sheet, Stepper, toast } from './bits';
@@ -259,6 +261,7 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
   if (!s) return <div className="p-6"><p className="mb-4">That workout isn’t here any more.</p><button className="btn" onClick={() => go('/')}>Back to today</button></div>;
   const best = prs(s, st.sessions.filter((x) => x.status === 'done'));
   const wk = sessionsIn(weekStart(s.day), st.training).length, target = weeklyTarget(st.profile), k = streak(st.training, target, dayKey());
+  const after = routineFor('after', new URLSearchParams({ s: id }));
   const up = s.moodBefore && s.moodAfter ? s.moodAfter - s.moodBefore : null;
   return (
     <div className="floor min-h-full"><div className="max-w-2xl mx-auto px-4 py-6 grid gap-6">
@@ -268,7 +271,7 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
       {best.length > 0 && <section><h2 className="h-sec mb-2">New bests</h2><ul className="rows border-y border-line">{best.map((b) => <li key={b.exercise} className="py-3"><b>{exercise(b.exercise).name}</b><span className="block text-soft">{b.text}</span></li>)}</ul></section>}
       <section><h2 className="h-sec mb-2">How do you feel now?</h2><Mood value={s.moodAfter} onChange={(v) => setMood('moodAfter', v, id)} />
         {up !== null && <p className="mt-2">{up > 0 ? `Better than when you started. Remember that next time you can’t be bothered.` : up === 0 ? 'About the same as when you started.' : 'Some days take more than they give. Eat, sleep and go easy tomorrow.'}</p>}</section>
-      <div className="grid gap-2"><button className="btn btn-go" onClick={() => go('/breathe/cooldown')}>Cool down for 3 minutes</button><button className="btn" onClick={() => go('/')}>Done</button></div>
+      <div className="grid gap-2">{after && <button className="btn btn-go" onClick={() => go(`/flow/after?s=${id}`)}>Stretch what you trained, {minutesOf(after.items)} min</button>}<button className={`btn ${after ? '' : 'btn-go'}`} onClick={() => go('/breathe/cooldown')}>Breathe for 3 minutes</button><button className="btn" onClick={() => go('/')}>Done</button></div>
     </div></div>
   );
 }

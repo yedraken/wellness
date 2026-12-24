@@ -34,8 +34,10 @@ edit(join(main, 'AndroidManifest.xml'), (s) => {
   if (!s.includes('android.intent.category.HOME')) s = s.replace('</manifest>', `    <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>\n</manifest>`);
   must(s.includes('.FocusGuardService') && s.includes('category.HOME'), 'deep focus not added');
+  must(s.includes('TTS_SERVICE'), 'voice not added');
   must(s.includes('USE_EXACT_ALARM') && s.includes('VIBRATE'), 'permissions not added');
   return s;
 });

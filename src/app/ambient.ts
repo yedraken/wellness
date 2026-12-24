@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { make, type Key } from '../core/make';
-import { barSecs, partSecs, pulseHz, track, type PartKey } from '../core/music';
+import { barSecs, plan, pulseHz, sectionBars, stemRate, stemUrl, track, WRAP, type Lively, type Track } from '../core/music';
 import { PLAYING_ID } from '../core/notify';
 import { isTrack, mixName, RATE, SOUNDS, type LoopId, type Mix, type SoundId, type Stereo, type TrackId } from '../core/sounds';
 import Render from './render.worker?worker&inline';
@@ -12,11 +12,11 @@ export type Slot = 'study' | 'calm' | 'free';
 /** How strong the focus pulse is. */
 export type Pulse = 0 | 1 | 2 | 3;
 const DEPTH: Record<Pulse, number> = { 0: 0, 1: 0.25, 2: 0.5, 3: 0.8 };
-export interface Ambient { on: boolean; slot: Slot; loading: boolean; volume: number; pulse: Pulse; until: number | null; mixes: Record<Slot, Mix> }
+export interface Ambient { on: boolean; slot: Slot; loading: boolean; failed: boolean; volume: number; pulse: Pulse; lively: Lively; until: number | null; mixes: Record<Slot, Mix> }
 const ids = new Set(SOUNDS.map((s) => s.id));
 const clean = (m: Mix): Mix => Object.fromEntries(Object.entries(m).filter(([k, v]) => ids.has(k as SoundId) && typeof v === 'number' && v > 0)) as Mix;
 const saved = local.get<Partial<Record<Slot, Mix>>>('mixes', {});
-let st: Ambient = { on: false, slot: 'free', loading: false, volume: local.get('volume', 0.6), pulse: local.get<Pulse>('pulse', 2), until: null, mixes: { study: clean(saved.study ?? { tide: 0.75 }), calm: clean(saved.calm ?? {}), free: clean(saved.free ?? { tide: 0.75 }) } };
+let st: Ambient = { on: false, slot: 'free', loading: false, failed: false, volume: local.get('volume', 0.6), pulse: local.get<Pulse>('pulse', 2), lively: local.get<Lively>('lively', 1), until: null, mixes: { study: clean(saved.study ?? { keys: 0.75 }), calm: clean(saved.calm ?? {}), free: clean(saved.free ?? { keys: 0.75 }) } };
 const subs = new Set<() => void>();
 const set = (x: Partial<Ambient>) => { st = { ...st, ...x }; subs.forEach((f) => f()); };
 export const useAmbient = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
@@ -58,7 +58,7 @@ function buffer(id: Key): Promise<AudioBuffer> {
 
 // ── Playing them. Everything loops and drifts inside the audio system itself, so it carries on smoothly
 // when the page is slowed down in the background.
-interface Voice { gain: GainNode; keys: Key[]; sources: AudioScheduledSourceNode[]; setPulse?: (d: number, secs: number) => void; dead?: boolean }
+interface Voice { gain: GainNode; keys: Key[]; sources: AudioScheduledSourceNode[]; setPulse?: (d: number, secs: number) => void; relively?: () => void; end?: () => void; dead?: boolean }
 const live = new Map<SoundId, Voice>();
 let master: GainNode | null = null;
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,7 +75,7 @@ function out(c: AudioContext): GainNode {
 }
 function drop(id: SoundId, fade: number) {
   const v = live.get(id); if (!v) return;
-  live.delete(id); v.dead = true; ramp(v.gain.gain, 0, fade);
+  live.delete(id); v.dead = true; v.end?.(); ramp(v.gain.gain, 0, fade);
   const t = audio()!.currentTime + fade + 0.05; v.sources.forEach((s) => s.stop(t)); setTimeout(() => v.gain.disconnect(), (fade + 0.3) * 1000);
 }
 async function loopVoice(c: AudioContext, id: LoopId, v: Voice) {
@@ -85,35 +85,86 @@ async function loopVoice(c: AudioContext, id: LoopId, v: Voice) {
   src.start(0, id === 'bowls' || id === 'chimes' ? 0 : Math.random() * b.duration); // notes start at the top, weather anywhere
   v.sources.push(src);
 }
+// Stems are files that come with the app. Unpacked they're large, so only the chapter that's playing is kept.
+async function stem(t: Track, ch: 0 | 1, name: string): Promise<AudioBuffer> {
+  const r = await fetch(new URL(stemUrl(t.id, ch, name), document.baseURI));
+  if (!r.ok) throw new Error(`music ${r.status}`);
+  return new OfflineAudioContext(2, 1, stemRate(t.stems[ch][name])).decodeAudioData(await r.arrayBuffer());
+}
 /**
- * A track: each part loops at its own length, locked to one shared clock, with a slow drift in level.
+ * A piece of music. Every stem of a chapter loops on one shared clock, and the arranger opens and closes them at
+ * section boundaries. Twenty minutes of moves are handed to the audio system at a time, so it carries on properly
+ * even when the page is asleep. Every few minutes the other chapter is loaded and takes over on a bar line.
+ *
  * The focus pulse only touches 200 Hz to 1 kHz, the middle of the music. Pulsing the bass is tiring and
  * pulsing the top end sounds like a fault.
  */
 async function trackVoice(c: AudioContext, id: TrackId, v: Voice) {
-  const t = track(id), bus = c.createGain(), t0 = c.currentTime + 0.1;
-  const from = Math.floor(Math.random() * 400) * barSecs(t); // a different place in the piece each time, always on a bar line
-  if (!t.pulse) bus.connect(v.gain);
+  const t = track(id), bus = c.createGain(), glue = c.createDynamicsCompressor(), bar = barSecs(t), sec = sectionBars(t) * bar, t0 = c.currentTime + 0.15;
+  // A light squeeze over everything, so the parts sit together like one record.
+  glue.threshold.value = -20; glue.knee.value = 14; glue.ratio.value = 2; glue.attack.value = 0.03; glue.release.value = 0.25; bus.connect(glue);
+  if (!t.pulse) glue.connect(v.gain);
   else {
     // A three-way split like the one in a good loudspeaker: the bands add back up to the original, and only the middle one pulses.
     const cut = (type: BiquadFilterType, hz: number, from: AudioNode) => { let n = from; for (let i = 0; i < 2; i++) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = -3.01; n.connect(f); n = f; } return n; }; // Q here is in dB
-    const upper = cut('highpass', 200, bus), am = c.createGain(), osc = c.createOscillator(), depth = c.createGain(), d = DEPTH[st.pulse];
-    cut('lowpass', 200, bus).connect(v.gain); cut('highpass', 1000, upper).connect(v.gain); cut('lowpass', 1000, upper).connect(am).connect(v.gain);
+    const upper = cut('highpass', 200, glue), am = c.createGain(), osc = c.createOscillator(), depth = c.createGain(), d = DEPTH[st.pulse];
+    cut('lowpass', 200, glue).connect(v.gain); cut('highpass', 1000, upper).connect(v.gain); cut('lowpass', 1000, upper).connect(am).connect(v.gain);
     am.gain.value = 1 - d / 2; depth.gain.value = d / 2; osc.frequency.value = pulseHz(t); osc.connect(depth).connect(am.gain); // swings between full and (1 − d)
-    osc.start(t0 - 1 / (4 * pulseHz(t))); // peaks land on the beat
+    osc.start(t0 - 1 / (4 * pulseHz(t)) > 0 ? t0 - 1 / (4 * pulseHz(t)) : 0); // peaks land on the beat
     v.sources.push(osc); v.setPulse = (x, s) => { ramp(am.gain, 1 - x / 2, s); ramp(depth.gain, x / 2, s); };
   }
-  for (const p of t.parts) { // the first part plays as soon as it's made and the rest join in
-    const b = await buffer(`${id}/${p.id}` as PartKey);
+  interface Chapter { ch: 0 | 1; gate: GainNode; g: Map<string, GainNode>; src: AudioBufferSourceNode[] }
+  let cur: Chapter, first = 0, scenes: number[] = []; // scenes[i] plays from t0 + (first + i) sections
+  const at = (i: number) => t0 + i * sec, section = () => Math.max(0, Math.floor((c.currentTime - t0) / sec));
+  /** Opens and closes stems for sections from `from` on. Drums and bass come in on the beat; the rest eases across. */
+  const write = (k: Chapter, from: number) => {
+    for (const [name, g] of k.g) {
+      const kind = t.stems[k.ch][name], hard = kind === 'd' || kind === 'b', on = (i: number) => (i < first ? 0 : t.scenes[scenes[i - first] ?? scenes[scenes.length - 1]].on.includes(name) ? 1 : 0);
+      const now = Math.max(c.currentTime, at(from)); g.gain.cancelScheduledValues(now); let was = from > first ? on(from - 1) : 0; g.gain.setValueAtTime(was, now);
+      for (let i = from; i < first + scenes.length; i++) {
+        const x = on(i), when = Math.max(now + 0.01, at(i)); if (x === was) continue;
+        if (x) { const lead = hard ? 0.03 : Math.min(bar, 2); g.gain.setValueAtTime(0, Math.max(now, when - lead * 0.5)); g.gain.linearRampToValueAtTime(1, when + lead * 0.5); }
+        else { g.gain.setValueAtTime(1, when - 0.02); g.gain.linearRampToValueAtTime(0, when + (hard ? 0.25 : bar * 1.5)); } // tails ring out
+        was = x;
+      }
+    }
+  };
+  const open = (ch: 0 | 1): Chapter => { const gate = c.createGain(); gate.connect(bus); return { ch, gate, g: new Map(), src: [] }; };
+  const add = async (k: Chapter, name: string) => {
+    const b = await stem(t, k.ch, name); if (v.dead) return;
+    const s = c.createBufferSource(), g = c.createGain(), when = c.currentTime + 0.08; g.gain.value = 0;
+    s.buffer = b; s.loop = true; s.loopStart = WRAP; s.loopEnd = WRAP + t.secs; s.connect(g).connect(k.gate);
+    s.start(when, WRAP + ((((when - t0) % t.secs) + t.secs) % t.secs)); k.g.set(name, g); k.src.push(s); v.sources.push(s);
+  };
+  const names = (ch: 0 | 1) => Object.keys(t.stems[ch]);
+  const AHEAD = Math.ceil(1200 / sec); let past: number[] = [];
+  const more = () => { scenes = plan(t, past, AHEAD, st.lively, Math.random); };
+  more(); cur = open(Math.random() < 0.5 ? 0 : 1);
+  // What the first scene needs comes first, so there's something to hear straight away.
+  const need = t.scenes[scenes[0]].on, order = [...need, ...names(cur.ch).filter((n) => !need.includes(n))];
+  for (const n of order) { await add(cur, n); if (v.dead) return; if (cur.g.size >= Math.min(3, need.length)) { write(cur, section()); if (cur.g.size === need.length) set({ loading: false }); } }
+  write(cur, section());
+  // Looks in now and then: tops up the plan, and swaps chapters. If the page is asleep, the music just stays where it is.
+  let swapping = false, nextSwap = Math.round(180 / sec) + 1;
+  const look = async () => {
     if (v.dead) return;
-    const src = c.createBufferSource(), g = c.createGain(), into = c.createGain(), when = c.currentTime + 0.06, len = partSecs(t, p);
-    src.buffer = b; src.loop = true; g.gain.value = p.level;
-    if (p.drift) { const o = c.createOscillator(), k = c.createGain(), d = p.drift.depth; o.frequency.value = 1 / (p.drift.every * (p.drift.every > 20 ? 0.9 + Math.random() * 0.2 : 1)); g.gain.value = p.level * (1 - d / 2); k.gain.value = (p.level * d) / 2; o.connect(k).connect(g.gain); o.start(); v.sources.push(o); }
-    into.gain.setValueAtTime(0, when); into.gain.linearRampToValueAtTime(1, when + 3);
-    src.connect(g).connect(into).connect(bus);
-    src.start(when, (((from + when - t0) % len) + len) % len);
-    v.sources.push(src);
-  }
+    const i = section(), used = i - first;
+    if (used > AHEAD * 0.5) { past = [...past, ...scenes.slice(0, used + 1)].slice(-12); const keep = scenes[used]; first = i; scenes = [keep, ...plan(t, past, AHEAD, st.lively, Math.random)]; write(cur, i + 1); }
+    if (i >= nextSwap && !swapping) {
+      swapping = true;
+      try {
+        const next = open(cur.ch ? 0 : 1); next.gate.gain.value = 0;
+        for (const n of names(next.ch)) { await add(next, n); if (v.dead) return; }
+        const k = section() + 1, T = at(k), old = cur; cur = next; write(next, section());
+        next.gate.gain.setValueAtTime(0, T - 0.05); next.gate.gain.linearRampToValueAtTime(1, T + 0.05); old.gate.gain.setValueAtTime(1, T - 0.05); old.gate.gain.linearRampToValueAtTime(0, T + 1.2);
+        old.src.forEach((s) => { s.stop(T + 1.5); s.onended = () => { s.disconnect(); s.buffer = null; v.sources = v.sources.filter((x) => x !== s); }; });
+        nextSwap = k + Math.round(180 / sec);
+      } catch { nextSwap = section() + 4; }
+      swapping = false;
+    }
+  };
+  const timer = setInterval(() => void look(), 5000); v.end = () => clearInterval(timer);
+  v.relively = () => { const i = section(), used = Math.min(scenes.length - 1, i - first); past = [...past, ...scenes.slice(0, used + 1)].slice(-12); const keep = scenes[used]; first = i; scenes = [keep, ...plan(t, past, AHEAD, st.lively, Math.random)]; write(cur, i + 1); };
 }
 let turn = 0;
 async function apply(fade: number) {
@@ -126,11 +177,11 @@ async function apply(fade: number) {
     const have = live.get(id);
     if (have) { ramp(have.gain.gain, curve(mix[id]!), 0.15); continue; }
     const gain = c.createGain(); gain.gain.value = 0; gain.connect(m);
-    const v: Voice = { gain, sources: [], keys: isTrack(id) ? track(id).parts.map((p) => `${id}/${p.id}` as PartKey) : [id] };
+    const v: Voice = { gain, sources: [], keys: isTrack(id) ? [] : [id] };
     live.set(id, v); ramp(gain.gain, curve(mix[id]!), fade);
-    jobs.push(isTrack(id) ? trackVoice(c, id, v) : loopVoice(c, id, v));
+    jobs.push(isTrack(id) ? trackVoice(c, id, v).catch((e) => { console.warn('music unavailable', e); if (live.get(id) === v) { drop(id, 0.1); set({ failed: true }); } }) : loopVoice(c, id, v));
   }
-  if (jobs.length) { set({ loading: true }); await Promise.all(jobs); }
+  if (jobs.length) { set({ loading: true, failed: false }); await Promise.all(jobs); }
   if (mine === turn) set({ loading: false });
 }
 export function play(slot: Slot, fade = 1.5): void {
@@ -158,6 +209,7 @@ export function setMix(slot: Slot, mix: Mix): void {
 }
 export function setVolume(v: number): void { local.set('volume', v); set({ volume: v }); if (master && st.on) ramp(master.gain, curve(v), 0.1); }
 export function setPulse(p: Pulse): void { local.set('pulse', p); set({ pulse: p }); live.forEach((v) => v.setPulse?.(DEPTH[p], 0.6)); }
+export function setLively(x: Lively): void { local.set('lively', x); set({ lively: x }); live.forEach((v) => v.relively?.()); }
 /** Fades over the last 20 seconds. The fade is handed to the audio system, so it's smooth with the screen off. */
 export function sleepIn(mins: number | null): void {
   clearTimeout(sleepTimer);

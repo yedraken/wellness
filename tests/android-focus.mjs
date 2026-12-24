@@ -31,4 +31,12 @@ console.log('ok   Settings opens and is left alone');
 await sh(`am start -n ${APP}/.MainActivity`); await p.click('button:has-text("I\u2019m done")');
 await until('Do Not Disturb was left on', async () => (await sh('settings get global zen_mode')) === '0');
 await contacts(); await new Promise((r) => setTimeout(r, 5000)); assert.notEqual(await front(), APP, 'Still holding after the block ended'); console.log('ok   Everything opens again afterwards');
+// The recorded music has to come out of the APK and decode in the phone's own web view.
+await sh(`am start -n ${APP}/.MainActivity`); await p.evaluate(() => { location.hash = '/sounds'; });
+await p.click('button:has-text("Lo-fi")'); await p.locator('p', { hasText: /^Playing$/ }).waitFor({ timeout: 60_000 }); assert.equal(await p.getByText('couldn\u2019t load').count(), 0);
+await p.click('button:has-text("Stop")'); console.log('ok   Music plays from the phone, offline');
+// A phone without a voice installed is fine; crashing is not.
+const v = await p.evaluate(() => window.Capacitor.nativePromise('Voice', 'speak', { text: 'Other side.', rate: 0.95 })); assert.equal(typeof v.ok, 'boolean');
+await p.evaluate(() => { location.hash = '/flow/desk'; }); await p.click('button:has-text("Start, ")'); await p.waitForSelector('text=Get into it'); await p.waitForSelector('text=/Breathe|Keep moving/', { timeout: 20_000 });
+await p.click('button:has-text("Finish now")'); assert.ok(await sh(`pidof ${APP}`), 'The app closed itself'); console.log('ok   Follows a stretching routine, with the phone\u2019s voice');
 await d.close(); process.exit(0);

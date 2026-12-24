@@ -14,6 +14,8 @@ import { canNotify } from '../app/platform';
 import { WeekBar } from './art';
 import { Choice, Sheet, toast } from './bits';
 import { Thumb } from './Move';
+import { openPage } from './browse';
+import { StretchCard } from './Stretch';
 import { ReadyLine } from './Recovery';
 
 export function addWater(ml: number) {
@@ -63,11 +65,11 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
             <p className="text-soft text-[0.9375rem]">{place === 'lazy' ? 'Two easy sets of five things, with one band and no anchor. It counts the same towards your week.' : energy === 1 ? 'One fewer set of each. Turning up is the win.' : energy === 3 ? 'Same plan. Add a set wherever you feel strong.' : PLACES.find((p) => p.id === place)!.hint + '.'}</p>
             <ol className="rows my-3 border-y border-line">
               {slots.map((s) => { const e = exercise(s.ex), a = adviceFor(s.ex, s.lo, s.hi); return (
-                <li key={s.ex} className="py-2 flex items-center gap-3">
+                <li key={s.ex}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => openPage('ex', s.ex, slots.map((x) => x.ex), day.name)}>
                   <Thumb e={e} size={52} /><span className="min-w-0 flex-1"><span className="font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ' seconds' : ''}{e.sides ? ' each side' : ''}</span></span>
                   <span className="text-right shrink-0 max-w-[45%]">{a.kg !== undefined ? <span className="num">{a.kg} kg</span> : a.band ? <span className="font-medium">{bandLabel(a.band, st.profile.bands)}</span> : e.kind === 'time' ? <span className="num">{a.target} s</span> : e.kind === 'bodyweight' ? <span className="num">{a.target} reps</span> : <span className="text-soft">Find your weight</span>}
                     {a.move === 'up' && <span className="block text-good text-[0.9375rem] font-semibold">Going up</span>}{a.move === 'back' && <span className="block text-soft text-[0.9375rem]">Easing back</span>}</span>
-                </li>); })}
+                </button></li>); })}
             </ol>
             {!slots.length && <p className="my-3">{day.slots.length ? 'Nothing here matches your kit. Tick some equipment in Settings, or pick Lazy.' : 'This day’s empty. Add some exercises to it under Train.'}</p>}
             <button className="btn btn-go w-full" disabled={!slots.length} onClick={() => { startSession(place, energy, dayId ?? day.id); go('/session'); }}>Start {day.name}</button>
@@ -83,6 +85,7 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
             <div className="h-3 rounded-full bg-sunk mt-2 mb-3 overflow-hidden" role="progressbar" aria-label="Water today" aria-valuenow={water} aria-valuemin={0} aria-valuemax={st.profile.waterTarget}><div className="h-full rounded-full bg-link transition-[width]" style={{ width: `${Math.min(100, (water / st.profile.waterTarget) * 100)}%` }} /></div>
             <div className="grid grid-cols-3 gap-2">{[250, 500, 750].map((ml) => <button key={ml} className="btn btn-sm !px-1" onClick={() => addWater(ml)}><Droplet size={16} aria-hidden="true" />{ml} ml</button>)}</div>
           </section>
+          <StretchCard go={go} />
           <ReadyLine go={go} />
           <section><h2 className="h-sec mb-2">For your head</h2><div className="grid grid-cols-3 gap-2"><button className="btn btn-sm !px-1" onClick={() => go('/breathe')}><Wind size={18} aria-hidden="true" />Breathe</button><button className="btn btn-sm !px-1" onClick={() => go('/study')}><BookOpen size={18} aria-hidden="true" />Study</button><button className="btn btn-sm !px-1" onClick={() => go('/sounds')}><Headphones size={18} aria-hidden="true" />Sounds</button></div></section>
           <section>

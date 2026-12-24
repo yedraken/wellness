@@ -23,6 +23,7 @@ export const hidden = (id: string, p: Profile) => !!p.prefs[id]?.hide;
 
 export function canDo(e: Exercise, place: Place, p: Profile): boolean {
   if (place === 'lazy') return !!e.lazy;
+  if (place === 'none') return e.kind !== 'band' && e.needs.some((n) => !n.length);
   const have = place === 'gym' ? (x: string) => x === 'loop' || inGym(x, p.gym) : (x: string) => x === 'loop' || (x === 'anchor' && p.hasAnchor);
   return e.needs.some((n) => n.every(have));
 }
@@ -33,7 +34,8 @@ function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): numb
   let s = (e.pattern === orig.pattern ? 10 : NEAR[orig.pattern]?.[e.pattern] ?? 0) + shared * 3 + (e.primary[0] === orig.primary[0] ? 3 : 0);
   if (e.kind === orig.kind) s += 2;
   if (e.sides === orig.sides) s += 0.5;
-  if (place === 'gym') { if (e.kind === 'band') s -= 7; if (e.kind === 'bodyweight' && orig.kind !== 'bodyweight') s -= 6; }
+  if (place === 'none') { if (e.lazy && !e.sides) s += 1; }
+  else if (place === 'gym') { if (e.kind === 'band') s -= 7; if (e.kind === 'bodyweight' && orig.kind !== 'bodyweight') s -= 6; }
   else if (e.kind === 'band') s += 4;
   // After pain, move away from the bar and from the exact same movement.
   if (gentle) { if (e.kind === 'barbell') s -= 8; if (e.pattern === orig.pattern) s -= 3; if (e.kind === 'machine') s += 2; }
@@ -78,7 +80,8 @@ export function buildDay(day: PlanDay, place: Place, energy: 1 | 2 | 3, p: Profi
     used.push(e.id);
     const o = exercise(s.ex);
     let { sets, lo, hi, rest } = s;
-    if (e.kind === 'time' && o.kind !== 'time') { lo = 20; hi = 60; rest = 45; }
+    if (e.range && e.id !== o.id) { [lo, hi] = e.range; rest = Math.min(rest, 90); }
+    else if (e.kind === 'time' && o.kind !== 'time') { lo = 20; hi = 60; rest = 45; }
     else if (e.kind !== 'time' && o.kind === 'time') { lo = 10; hi = 15; rest = 45; }
     else if ((e.kind === 'band' || e.kind === 'bodyweight') && o.kind !== e.kind && lo < 10) { lo = 10; hi = 20; rest = Math.min(rest, 75); }
     if (place === 'lazy') { sets = 2; rest = 45; }

@@ -11,14 +11,19 @@ import { Stage, Thumb } from './Move';
 
 export const KIND_NAMES: Record<LoadKind, string> = { barbell: 'Bar', dumbbell: 'Dumbbells or kettlebells', machine: 'Machine or cable', band: 'Loop band', bodyweight: 'Bodyweight', time: 'Timed' };
 
+/** What the library was showing, so coming back from an exercise's page puts you where you were. */
+const kept = { q: '', m: '' as Muscle | '', mine: true, n: 30 };
+
 /** Search box, muscle filter and the list, shared by the library and the "add an exercise" sheet. */
-export function ExerciseList({ place, exclude = [], onPick, first }: { place?: Place; exclude?: string[]; onPick: (id: string) => void; first?: Muscle }) {
+export function ExerciseList({ place, exclude = [], onPick, first, keep }: { place?: Place; exclude?: string[]; onPick: (id: string, all: string[]) => void; first?: Muscle; keep?: boolean }) {
   const { profile, sessions } = useStore();
-  const [q, setQ] = useState(''); const [m, setM] = useState<Muscle | ''>(first ?? ''); const [mine, setMine] = useState(true); const [n, setN] = useState(30); const [make, setMake] = useState(false);
+  const [q, setQ] = useState(keep ? kept.q : ''); const [m, setM] = useState<Muscle | ''>(first ?? (keep ? kept.m : '')); const [mine, setMine] = useState(keep ? kept.mine : true); const [n, setN] = useState(keep ? kept.n : 30);
+  if (keep) Object.assign(kept, { q, m, mine, n });
+  const [make, setMake] = useState(false);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const used = new Map<string, number>(); sessions.slice(0, 40).forEach((s) => s.slots.forEach((l) => used.set(l.exercise, (used.get(l.exercise) ?? 0) + 1)));
   const rank = (e: Exercise) => (profile.prefs[e.id]?.fav ? 1000 : 0) + (e.own ? 200 : 0) + Math.min(100, (used.get(e.id) ?? 0) * 5) + (m && e.primary[0] === m ? 3 : 0);
-  const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'lazy'] as Place[]).some((p) => canDo(e, p, profile)));
+  const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'none', 'lazy'] as Place[]).some((p) => canDo(e, p, profile)));
   const list = allExercises().filter((e) => !exclude.includes(e.id) && (!m || e.primary.includes(m)) && (!mine || (fits(e) && !hidden(e.id, profile))) && words.every((w) => `${e.name} ${e.primary.map(muscleName).join(' ')} ${KIND_NAMES[e.kind]}`.toLowerCase().includes(w)))
     .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
   return (
@@ -28,10 +33,10 @@ export function ExerciseList({ place, exclude = [], onPick, first }: { place?: P
         <select className="field" aria-label="Muscle" value={m} onChange={(e) => { setM(e.target.value as Muscle | ''); setN(30); }}><option value="">Every muscle</option>{MUSCLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       </div>
       <div className="flex flex-wrap items-center gap-2 mb-1"><button type="button" className="chip" aria-pressed={mine} onClick={() => setMine(!mine)}>Only what I can do</button><button type="button" className="chip" onClick={() => setMake(true)}><Plus size={17} aria-hidden="true" />Make your own</button><span className="text-soft">{list.length} exercise{list.length === 1 ? '' : 's'}</span></div>
-      <div className="rows">{list.slice(0, n).map((e) => <button key={e.id} type="button" className="w-full min-h-16 py-2 text-left flex items-center gap-3" onClick={() => onPick(e.id)}><Thumb e={e} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}{profile.prefs[e.id]?.fav && <Star size={15} className="inline ml-1.5 -mt-1 fill-current" aria-label="Favourite" />}</span><span className="block text-soft text-[0.9375rem]">{e.primary.map(muscleName).join(', ')}{e.own ? ', yours' : ''}</span></span></button>)}</div>
+      <div className="rows">{list.slice(0, n).map((e) => <button key={e.id} type="button" className="w-full min-h-16 py-2 text-left flex items-center gap-3" onClick={() => onPick(e.id, list.map((x) => x.id))}><Thumb e={e} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}{profile.prefs[e.id]?.fav && <Star size={15} className="inline ml-1.5 -mt-1 fill-current" aria-label="Favourite" />}</span><span className="block text-soft text-[0.9375rem]">{e.primary.map(muscleName).join(', ')}{e.own ? ', yours' : ''}</span></span></button>)}</div>
       {list.length > n && <button type="button" className="btn w-full mt-3" onClick={() => setN(n + 40)}>Show more</button>}
       {!list.length && <p className="py-4">Nothing matches. Try another muscle, turn off “Only what I can do”, or make your own.</p>}
-      {make && <ExerciseForm name={q} muscle={m || undefined} onClose={() => setMake(false)} onSaved={(id) => { setMake(false); onPick(id); }} />}
+      {make && <ExerciseForm name={q} muscle={m || undefined} onClose={() => setMake(false)} onSaved={(id) => { setMake(false); onPick(id, [id]); }} />}
     </div>
   );
 }

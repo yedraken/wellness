@@ -4,22 +4,23 @@
  */
 export const RATE = 32000;
 export type LoopId = 'brown' | 'pink' | 'white' | 'fan' | 'rain' | 'ocean' | 'stream' | 'wind' | 'fire' | 'bowls' | 'drone' | 'chimes';
-export type TrackId = 'tide' | 'piano' | 'guitar' | 'keys' | 'wood' | 'sunny' | 'arcade' | 'drive' | 'techno' | 'rush' | 'float';
+export type TrackId = 'tide' | 'piano' | 'guitar' | 'keys' | 'wood' | 'sunny' | 'arcade' | 'drive' | 'techno' | 'rush' | 'float' | 'strings';
 export type SoundId = LoopId | TrackId;
 export type Mix = Partial<Record<SoundId, number>>;
 export interface SoundInfo { id: SoundId; name: string; about: string; group: 'Music' | 'Steady noise' | 'Outdoors' | 'Tones' }
 export const SOUNDS: SoundInfo[] = [
-  { id: 'tide', name: 'Ambient', about: 'Deep, wide and almost still', group: 'Music' },
-  { id: 'piano', name: 'Piano', about: 'Felt piano with lots of space', group: 'Music' },
-  { id: 'guitar', name: 'Mellow guitar', about: 'Fingerpicked and warm', group: 'Music' },
-  { id: 'keys', name: 'Lo-fi', about: 'Soft electric piano over a slow beat', group: 'Music' },
-  { id: 'wood', name: 'Marimba', about: 'Light, busy and wooden', group: 'Music' },
-  { id: 'sunny', name: 'Upbeat', about: 'Bright, bouncy and major', group: 'Music' },
-  { id: 'arcade', name: 'Arcade', about: 'Soft retro game music', group: 'Music' },
-  { id: 'drive', name: 'Electronic', about: 'Smooth synths and a steady beat', group: 'Music' },
-  { id: 'techno', name: 'Techno', about: 'Dark, driving and hypnotic', group: 'Music' },
-  { id: 'rush', name: 'Drum and bass', about: 'Fast drums under slow, warm chords', group: 'Music' },
-  { id: 'float', name: 'Floating', about: 'Swells about six times a minute. For winding down, not working', group: 'Music' },
+  { id: 'keys', name: 'Lo-fi', about: 'Rhodes, upright bass and dusty drums', group: 'Music' },
+  { id: 'piano', name: 'Piano', about: 'Felt piano over a heartbeat, with cello', group: 'Music' },
+  { id: 'guitar', name: 'Acoustic guitar', about: 'Fingerpicked, with brushes and hand percussion', group: 'Music' },
+  { id: 'tide', name: 'Ambient', about: 'Slow synths, strings and a soft pulse', group: 'Music' },
+  { id: 'sunny', name: 'Disco funk', about: 'Guitar chops, round bass and a live kit', group: 'Music' },
+  { id: 'wood', name: 'Marimba', about: 'Interlocking marimbas and congas', group: 'Music' },
+  { id: 'arcade', name: 'Synthwave', about: 'Pulsing bass and wide eighties pads', group: 'Music' },
+  { id: 'strings', name: 'Film strings', about: 'A driving string section, like a film score', group: 'Music' },
+  { id: 'drive', name: 'House', about: 'Plucks and piano over a steady four', group: 'Music' },
+  { id: 'techno', name: 'Techno', about: 'Deep and hypnotic, chords lost in echo', group: 'Music' },
+  { id: 'rush', name: 'Drum and bass', about: 'Fast live drums under warm chords', group: 'Music' },
+  { id: 'float', name: 'Floating', about: 'Slow strings and piano, no beat. For winding down, not working', group: 'Music' },
   { id: 'brown', name: 'Brown noise', about: 'Deep and soft, like a far-off waterfall', group: 'Steady noise' },
   { id: 'pink', name: 'Pink noise', about: 'Balanced, like steady rain', group: 'Steady noise' },
   { id: 'white', name: 'White noise', about: 'Bright hiss that hides voices', group: 'Steady noise' },
@@ -34,7 +35,7 @@ export const SOUNDS: SoundInfo[] = [
   { id: 'chimes', name: 'Soft chimes', about: 'A few notes, lots of space', group: 'Tones' },
 ];
 export const soundName = (id: SoundId) => SOUNDS.find((s) => s.id === id)!.name;
-export const TRACKS: TrackId[] = ['tide', 'piano', 'guitar', 'keys', 'wood', 'sunny', 'arcade', 'drive', 'techno', 'rush', 'float'];
+export const TRACKS: TrackId[] = ['keys', 'piano', 'guitar', 'tide', 'sunny', 'wood', 'arcade', 'strings', 'drive', 'techno', 'rush', 'float'];
 export const isTrack = (id: string): id is TrackId => (TRACKS as string[]).includes(id);
 /** One piece of music at a time; anything else can sit on top of it. */
 export function withSound(mix: Mix, id: SoundId, level: number): Mix {
@@ -44,9 +45,9 @@ export function withSound(mix: Mix, id: SoundId, level: number): Mix {
 type Preset = { name: string; mix: Mix };
 /** Focus music by vibe, calmest first. */
 export const VIBES: { name: string; list: Preset[] }[] = [
-  { name: 'Mellow', list: [{ name: 'Ambient', mix: { tide: 0.75 } }, { name: 'Piano', mix: { piano: 0.75 } }, { name: 'Mellow guitar', mix: { guitar: 0.75 } }, { name: 'Lo-fi', mix: { keys: 0.75 } }, { name: 'Lo-fi and rain', mix: { keys: 0.65, rain: 0.35 } }] },
-  { name: 'Upbeat', list: [{ name: 'Upbeat', mix: { sunny: 0.7 } }, { name: 'Marimba', mix: { wood: 0.7 } }, { name: 'Arcade', mix: { arcade: 0.65 } }] },
-  { name: 'High energy', list: [{ name: 'Electronic', mix: { drive: 0.7 } }, { name: 'Techno', mix: { techno: 0.7 } }, { name: 'Drum and bass', mix: { rush: 0.7 } }] },
+  { name: 'Mellow', list: [{ name: 'Lo-fi', mix: { keys: 0.75 } }, { name: 'Lo-fi and rain', mix: { keys: 0.65, rain: 0.35 } }, { name: 'Piano', mix: { piano: 0.75 } }, { name: 'Acoustic guitar', mix: { guitar: 0.75 } }, { name: 'Ambient', mix: { tide: 0.75 } }] },
+  { name: 'Upbeat', list: [{ name: 'Disco funk', mix: { sunny: 0.7 } }, { name: 'Marimba', mix: { wood: 0.7 } }, { name: 'Synthwave', mix: { arcade: 0.7 } }] },
+  { name: 'High energy', list: [{ name: 'Film strings', mix: { strings: 0.7 } }, { name: 'House', mix: { drive: 0.7 } }, { name: 'Techno', mix: { techno: 0.7 } }, { name: 'Drum and bass', mix: { rush: 0.7 } }] },
 ];
 export const FOCUS_MUSIC: Preset[] = VIBES.flatMap((v) => v.list);
 export const FOCUS_NOISE: { name: string; mix: Mix }[] = [{ name: 'Brown noise', mix: { brown: 0.8 } }, { name: 'Pink noise', mix: { pink: 0.7 } }, { name: 'White noise', mix: { white: 0.6 } }, { name: 'Rainy desk', mix: { rain: 0.6, brown: 0.4 } }, { name: 'Fan', mix: { fan: 0.7 } }];

@@ -14,9 +14,14 @@ No account, no server and no adverts. Your data stays on your devices.
 
 - **Kit:** the app assumes your gym has everything. Under **Train > Change kit**, take off what it doesn't, or start from nothing and tick what it does. Add your own kit, or a second gym.
 - **Exercises and plans:** make your own exercises, copy and change any plan, or build one from scratch. Add, move or swap exercises mid-workout, and fix past ones under **Train > History**.
-- **Technique:** tap any exercise to see it move, where you should feel it, and the usual mistakes side by side with the right way.
+- **Every exercise has its own page:** it moves at the speed you should, says what to do at each point and when to breathe, and shows the usual mistakes beside the right way. There are easier and harder versions, stand-ins, and your own history.
+- **No kit:** choose **No kit** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
 
-The exercise list is `src/core/exercises.ts`, the figures are poses in `src/core/moves.ts`, and the coaching is `src/core/technique.ts`.
+## Stretching and yoga
+
+**Train > Stretch.** Tap where you're tight and it builds a routine, starting with whatever's had the least time that week. There are ready-made ones too (after a workout, desk, hips and hamstrings, yoga flows, before bed), your own to build, and four measurements to see whether it's working. Follow along with the phone on the floor: it reads each stretch out and tells you when to swap sides.
+
+The exercise list is `src/core/exercises.ts`, the figures are poses in `src/core/moves.ts`, and the coaching is `src/core/steps.ts` and `src/core/technique.ts`. Stretches and routines are `src/core/stretch.ts`, drawn from `src/core/poses.ts`.
 
 ## Reminders
 
@@ -29,7 +34,7 @@ On a PC they only arrive while Wellness is open or minimised. **Get the calendar
 
 ## Study and sounds
 
-Under **Mind** there's a study timer (single blocks or Pomodoro), focus music that keeps changing, and twelve other sounds. All of it is generated on the device by `src/core/music.ts` and `src/core/sounds.ts`: no recordings, no downloads and nothing to license.
+Under **Mind** there's a study timer (single blocks or Pomodoro), focus music that keeps changing, and twelve other sounds. The music is played by real instruments, was written for this app ([how](scripts/music/README.md), [credits](docs/CREDITS.md)) and is arranged live by `src/core/music.ts`. It's inside the Android app, so it works offline; on a PC each piece downloads the first time you play it. The other sounds are generated on the device.
 
 On Android they keep playing with the screen off, with a Stop button in the notification. If they cut out, set battery use to **Unrestricted** as above.
 
@@ -63,12 +68,13 @@ npm run build && npm run e2e   # a real browser, with stand-ins for Android and 
 npm run e2e:extension          # the extension, against pretend websites
 ```
 
-`src/core` holds the rules and has no interface code. `src/app` is storage, reminders and sync. `src/ui` is the screens. `extension` is the PC helper, and `native/android/java` is deep focus on the phone. To release, raise the version in `package.json` and push to `main`.
+`src/core` holds the rules and has no interface code. `src/app` is storage, reminders and sync. `src/ui` is the screens. `extension` is the PC helper, and `native/android/java` is deep focus and the spoken voice on the phone. To release, raise the version in `package.json` and push to `main`.
 
 `native/android/wellness.keystore` is in this repository on purpose so every build can update the last. It isn't a secret, so only install APKs from your own releases page. Replace it before publishing on Google Play, and see the note about exact alarms in `scripts/patch-android.mjs`.
 
 - [Audit of the original specification](docs/AUDIT.md)
 - [Specification](docs/SPECIFICATION-v3.md)
+- [Credits](docs/CREDITS.md)
 
 ## Please note
 
