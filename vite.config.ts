@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [
       react(), tailwindcss(),
-      single ? [viteSingleFile(), { name: 'preview-head', transformIndexHtml: (h: string) => h.replace(/<link rel="icon"[^>]*>/, '').replace('</title>', '</title>\n    <meta name="claude:search" content="Clickable preview of Wellness, a gym and wellness tracker with made-up data. Start a workout, log sets, swap exercises, use the rest timer, follow a breathing guide, study with a timer and focus sounds, log water and food, and set up reminders. The week is drawn as a barbell loaded with coloured plates, on dark rubber gym flooring." />') }] : VitePWA({
+      single ? [viteSingleFile(), { name: 'preview-head', transformIndexHtml: (h: string) => h.replace(/<link rel="icon"[^>]*>/, '').replace('</title>', '</title>\n    <meta name="claude:search" content="Clickable preview of Wellness, a gym and wellness tracker with made-up data. Start a workout, log sets, open any exercise to see it move, follow a stretching or yoga routine, play focus music, study with a timer, breathe, and log water and food. No reminders in the preview. The week is drawn as a barbell loaded with coloured plates, on dark rubber gym flooring." />') }] : VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,
         includeAssets: ['icon.svg'],
