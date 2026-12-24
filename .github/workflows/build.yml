@@ -22,7 +22,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      # The Chrome people really use. Playwright's own (153) crashes when a page keeps hold of a folder.
+      - run: google-chrome --version && CHROME=1 npm run e2e
       - run: npm run e2e:extension
       - run: cd extension && zip -r ../wellness-focus-extension.zip .
       - uses: actions/upload-artifact@v4
