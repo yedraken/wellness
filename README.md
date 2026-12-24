@@ -8,7 +8,7 @@ No account, no server and no adverts. Your data stays on your devices.
 
 **Android:** once the build has run, download `wellness.apk` from the [latest release](https://github.com/yedraken/wellness/releases/latest), open it on your phone and allow installs from that source. New versions install over the old one and keep your data.
 
-**PC:** turn on Pages (Settings > Pages > Source: GitHub Actions), then run **Actions > Publish the PC version**. Open the address it gives you in Chrome or Edge and choose Install.
+**PC:** open [yedraken.github.io/wellness](https://yedraken.github.io/wellness/) in Chrome or Edge and choose Install. To put a new version online, run **Actions > Publish the PC version**.
 
 ## Your gym, your way
 
