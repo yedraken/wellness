@@ -1,9 +1,12 @@
 import { Capacitor } from '@capacitor/core';
+import { desk } from './desk';
 export const isAndroid = Capacitor.isNativePlatform();
 /** The one-page preview: sample data only, no reminders, files or sync. */
 export const isPreview = import.meta.env.MODE === 'single';
+/** The Windows app. The same pages in a browser are neither this nor Android. */
+export const isDesktop = !!desk;
 /** Browsers can only show reminders while the app is open. */
-export const canNotify = !isPreview && (isAndroid || (typeof Notification !== 'undefined' && window.isSecureContext && window.top === window.self));
+export const canNotify = !isPreview && (isAndroid || isDesktop || (typeof Notification !== 'undefined' && window.isSecureContext && window.top === window.self));
 
 /** localStorage can be blocked (private windows, embedded previews), so nothing may depend on it. */
 export const local = {

@@ -2,7 +2,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import './index.css';
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isAndroid } from './app/platform';
+import { isAndroid, isDesktop } from './app/platform';
 import { openStore } from './app/store';
 import { startStudyClock } from './app/study';
 import { exportBackup, startSync } from './app/sync';
@@ -24,4 +24,4 @@ void openStore().then(() => {
   startStudyClock(go);
   startSync();
 });
-if (!isAndroid && import.meta.env.MODE !== 'single' && import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
+if (!isAndroid && !isDesktop && import.meta.env.MODE !== 'single' && import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});

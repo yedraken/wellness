@@ -7,6 +7,7 @@ import { recovery } from '../core/recover';
 import { neediest, weekly, yours } from '../core/stretch';
 import { prs } from '../core/stats';
 import { MUSCLES, muscleName } from '../core/types';
+import { desk, looking, onLook } from './desk';
 import { canNotify, isAndroid, local } from './platform';
 import { isSample, onWrite, state } from './store';
 
@@ -30,11 +31,12 @@ const enabledHere = () => local.get('notify.on', false);
 export async function permission(): Promise<Permission> {
   if (!canNotify) return 'unsupported';
   if (isAndroid) { const { display } = await ln.checkPermissions(); return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'ask'; }
+  if (desk) return 'granted'; // Windows has its own switch for this, under Settings > System > Notifications
   return Notification.permission === 'default' ? 'ask' : Notification.permission;
 }
 export async function turnOn(): Promise<Permission> {
   if (!canNotify) return 'unsupported';
-  const p = isAndroid ? (await ln.requestPermissions()).display === 'granted' : (await Notification.requestPermission()) === 'granted';
+  const p = isAndroid ? (await ln.requestPermissions()).display === 'granted' : !!desk || (await Notification.requestPermission()) === 'granted';
   local.set('notify.on', p);
   await replan();
   return p ? 'granted' : 'denied';
@@ -110,11 +112,13 @@ export function replan(): Promise<void> {
   return busy;
 }
 
-// ── Browser: wait for the next one, show it through the service worker so its buttons work.
+// ── PC: wait for the next one, then show it. The Windows app does it itself, even with its window closed. A browser
+// does it through the service worker, so its buttons work.
+const allowed = () => !!desk || Notification.permission === 'granted';
 let webTimer: ReturnType<typeof setTimeout> | undefined;
 function armWeb() {
   clearTimeout(webTimer);
-  if (!canNotify || !enabledHere() || isSample() || Notification.permission !== 'granted') return;
+  if (!canNotify || !enabledHere() || isSample() || !allowed()) return;
   const now = Date.now();
   const shown = new Set(local.get<string[]>('shown', []));
   const next = plan.find((n) => !shown.has(`${n.key}@${n.at}`));
@@ -129,9 +133,11 @@ function armWeb() {
   }, Math.min(Math.max(0, next.at - now), 60_000));
 }
 async function show(n: { title: string; body: string; type: string; route: string; key?: string }): Promise<boolean> {
+  const actions = (ACTIONS[n.type as keyof typeof ACTIONS] ?? []).slice(0, 2).map((a) => ({ id: a as string, title: ACTION_NAMES[a] }));
   try {
+    if (desk) return await desk.notify({ title: n.title, body: n.body, type: n.type, route: n.route, key: n.key ?? n.type, actions });
     const reg = await navigator.serviceWorker?.getRegistration();
-    const opts = { body: n.body, tag: n.key ?? n.type, icon: 'icon-192.png', badge: 'badge.png', vibrate: [120, 60, 120], data: { type: n.type, route: n.route, title: n.title, body: n.body }, actions: (ACTIONS[n.type as keyof typeof ACTIONS] ?? []).slice(0, 2).map((a) => ({ action: a, title: ACTION_NAMES[a] })) };
+    const opts = { body: n.body, tag: n.key ?? n.type, icon: 'icon-192.png', badge: 'badge.png', vibrate: [120, 60, 120], data: { type: n.type, route: n.route, title: n.title, body: n.body }, actions: actions.map((a) => ({ action: a.id, title: a.title })) };
     if (reg) await reg.showNotification(n.title, opts as NotificationOptions);
     else { const x = new Notification(n.title, { body: n.body, icon: 'icon-192.png' }); x.onclick = () => { window.focus(); handler?.go(n.route); }; }
     return true;
@@ -153,7 +159,7 @@ export async function restStart(endsAt: number, next: string) {
 }
 export async function restStop() { if (isAndroid) try { await ln.cancel({ notifications: [{ id: REST_ID }] }); } catch { /* nothing to cancel */ } }
 export function restOver(next: string) {
-  if (!isAndroid && document.visibilityState !== 'visible' && enabledHere() && state().notify.types.rest.on && canNotify && Notification.permission === 'granted') void show({ title: 'Rest’s over', body: next, type: 'rest', route: '/train', key: 'rest' });
+  if (!isAndroid && !looking() && enabledHere() && state().notify.types.rest.on && canNotify && allowed()) void show({ title: 'Rest’s over', body: next, type: 'rest', route: '/train', key: 'rest' });
 }
 
 /** The end of each study block and break still to come. Like the rest timer: a second late, and dropped if you're looking at the app. */
@@ -171,7 +177,7 @@ export function studyAlarms(list: { at: number; title: string; body: string }[])
   return studyQueue;
 }
 export function studyOver(title: string, body: string) {
-  if (!isAndroid && document.visibilityState !== 'visible' && enabledHere() && canNotify && Notification.permission === 'granted') void show({ title, body, type: 'studyend', route: '/study', key: 'studyend' });
+  if (!isAndroid && !looking() && enabledHere() && canNotify && allowed()) void show({ title, body, type: 'studyend', route: '/study', key: 'studyend' });
 }
 
 export function snooze(n: { type: string; title: string; body: string; route: string }, minutes = 30) {
@@ -191,7 +197,7 @@ function received(action: string, data: { type?: string; route?: string; title?:
 export async function startNotifier(h: Handler): Promise<void> {
   handler = h;
   onWrite(() => { clearTimeout(timer); timer = setTimeout(() => void replan(), 1200); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refresh(); });
+  onLook(() => { if (looking()) void refresh(); });
   if (isAndroid) {
     try {
         await Promise.all([
@@ -205,7 +211,8 @@ export async function startNotifier(h: Handler): Promise<void> {
       await ln.registerActionTypes({ types: Object.entries(ACTIONS).filter(([, a]) => a.length).map(([id, a]) => ({ id, actions: a.map((x) => ({ id: x, title: ACTION_NAMES[x] })) })) });
       await ln.addListener('localNotificationActionPerformed', (e) => received(e.actionId === 'tap' ? '' : e.actionId, { ...(e.notification.extra as object), title: e.notification.title, body: e.notification.body }));
     } catch (e) { console.warn('notifications unavailable', e); }
-  } else {
+  } else if (desk) { desk.onNotify((e) => received(e.action, e.data)); desk.onWake(() => void replan()); }
+  else {
     if (canNotify) navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => { if (e.data?.from === 'notify') received(e.data.action, e.data.data ?? {}); });
     // Opened from a notification while the app was closed.
     const q = new URLSearchParams(location.search);

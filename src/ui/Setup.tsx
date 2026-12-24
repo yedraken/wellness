@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { applyPreset, PRESETS, presetOf } from '../core/notify';
 import { turnOn } from '../app/notifier';
-import { canNotify, isAndroid, isPreview } from '../app/platform';
+import { canNotify, isAndroid, isDesktop, isPreview } from '../app/platform';
 import { setNotify, setProfile, startSample, useStore } from '../app/store';
 import { WeekBar } from './art';
 import { DayPicker, Sheet, toast } from './bits';
@@ -29,7 +29,7 @@ export function Setup() {
     { t: 'Your loop bands', b: <BandEditor /> },
     { t: 'Reminders', b: <><div className="rows border-y border-line" role="radiogroup" aria-label="How many reminders">{PRESETS.map((p) => <button key={p.id} role="radio" aria-checked={presetOf(notify) === p.id} className="w-full py-3 text-left flex items-center gap-3" onClick={() => setNotify(applyPreset(p.id, notify))}><Dot on={presetOf(notify) === p.id} /><span><span className="block font-semibold">{p.name}</span><span className="text-soft">{p.about}</span></span></button>)}</div>
       <label className="flex items-center justify-between gap-3 mt-5"><span className="font-medium">When do you usually train?</span><Time label="Training time" value={notify.types.workout.time!} onChange={(time) => setNotify({ ...notify, types: { ...notify.types, workout: { ...notify.types.workout, time } } })} /></label>
-      <p className="text-soft mt-4">{!canNotify ? 'This preview can’t send reminders. The installed app can.' : isAndroid ? 'Your phone will ask for permission next.' : 'In a browser they arrive while Wellness is open. The Android app sends them any time.'} You can change every one later.</p></> },
+      <p className="text-soft mt-4">{!canNotify ? 'This preview can’t send reminders. The installed app can.' : isAndroid ? 'Your phone will ask for permission next.' : isDesktop ? 'They arrive while Wellness is running, even with its window closed.' : 'In a browser they arrive while Wellness is open. The Windows and Android apps send them any time.'} You can change every one later.</p></> },
   ];
   const s = steps[step - 1], last = step === steps.length;
   return (

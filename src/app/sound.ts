@@ -1,3 +1,4 @@
+import { onLook, onScreen } from './desk';
 import { local } from './platform';
 let ctx: AudioContext | null = null;
 export const audio = () => ctx;
@@ -19,7 +20,7 @@ export function buzz(p: number | number[]) { try { navigator.vibrate?.(p); } cat
 
 let lock: WakeLockSentinel | null = null;
 let want = false;
-async function grab() { try { if (want && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch { lock = null; } }
+async function grab() { try { if (want && onScreen()) lock = await navigator.wakeLock?.request('screen'); } catch { lock = null; } }
 /** Keeps the screen on while you train or breathe. The system drops it when you switch away, so take it back on return. */
 export function keepAwake(on: boolean) { want = on; if (on) void grab(); else { void lock?.release().catch(() => {}); lock = null; } }
-document.addEventListener('visibilitychange', () => { if (want) void grab(); });
+onLook(() => { if (!want) return; if (onScreen()) { if (!lock || lock.released) void grab(); } else { void lock?.release().catch(() => {}); lock = null; } });

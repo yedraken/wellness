@@ -1,3 +1,4 @@
+import { looking } from './desk';
 import { addDays, dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { ALL_EQUIPMENT } from '../core/equipment';
@@ -158,7 +159,7 @@ function arm() {
     if (!r) return;
     if (Date.now() < r.ends - 50) return arm();
     // Looking at the app: beep and drop the notification that's a second behind. Otherwise let it ring.
-    if (document.visibilityState === 'visible') { void restStop(); restDone(); } else restOver(r.next);
+    if (looking()) { void restStop(); restDone(); } else restOver(r.next);
     setRest(null);
   }, Math.max(0, rest.ends - Date.now()));
 }

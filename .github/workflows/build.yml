@@ -1,5 +1,5 @@
 # Runs on every push to main, or by hand (Actions > Build > Run workflow).
-# Tests everything, builds the Android app, and publishes wellness.apk and the browser extension under Releases when the
+# Tests everything, builds the Android and Windows apps, and publishes them and the browser extension under Releases when the
 # version in package.json is new.
 name: Build
 on:
@@ -7,10 +7,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only: { description: 'Leave empty for everything, or type windows', required: false, default: '' }
 permissions:
   contents: read
 jobs:
   web:
+    if: inputs.only != 'windows'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -66,8 +69,27 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash tests/android-smoke.sh wellness.apk && node tests/android-focus.mjs && node tests/android-sync.mjs }
+  windows:
+    name: The Windows app, installed and used on Windows
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci && npm run dist
+        working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - run: node tests/desktop-windows.mjs desktop/dist/Wellness-Setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-pictures, path: shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: wellness-windows, path: desktop/dist/Wellness-Setup.exe }
   release:
-    needs: [android, phone] # nothing goes out until it has worked on a phone
+    needs: [android, phone, windows] # nothing goes out until it has worked on a phone and on Windows
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -77,9 +99,11 @@ jobs:
         with: { name: wellness-apk }
       - uses: actions/download-artifact@v4
         with: { name: wellness-extension }
+      - uses: actions/download-artifact@v4
+        with: { name: wellness-windows }
       - name: Publish when the version is new
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V="v$(node -p "require('./package.json').version")"
           gh release view "$V" >/dev/null 2>&1 && { echo "$V is already published"; exit 0; }
-          gh release create "$V" wellness.apk wellness-focus-extension.zip --title "Wellness $V" --notes "Phone: download wellness.apk, open it and allow installs from this source. PC: wellness-focus-extension.zip is the optional deep focus helper for Chrome and Edge." --target "$GITHUB_SHA"
+          gh release create "$V" Wellness-Setup.exe wellness.apk wellness-focus-extension.zip --title "Wellness $V" --notes "**PC:** download and open Wellness-Setup.exe. It isn't signed, so Windows may say it protected your PC: choose More info, then Run anyway. **Phone:** download wellness.apk, open it and allow installs from this source. New versions install over the old one and keep your data. wellness-focus-extension.zip is only for people who use Wellness inside a browser." --target "$GITHUB_SHA"

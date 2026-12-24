@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { track } from '../core/music';
 import { CALM_MIXES, FOCUS_NOISE, isTrack, mixName, sameMix, SOUNDS, VIBES, withSound, type Mix, type SoundId } from '../core/sounds';
 import { play, setLively, setMix, setPulse, setVolume, sleepIn, stop, useAmbient, type Slot } from '../app/ambient';
-import { isAndroid } from '../app/platform';
+import { isAndroid, isDesktop } from '../app/platform';
 import { arrows, Choice, Page, Switch } from './bits';
 import { useNow } from './Session';
 
@@ -75,7 +75,7 @@ export function Sounds({ go }: { go: (r: string) => void }) {
             <EnergyPicker mix={st.mixes[slot]} /><PulsePicker mix={st.mixes[slot]} />
             {st.until && <p className="text-soft mt-2">Stops in {left(st.until - now)}.</p>}
           </section>
-          <p className="text-soft">Keep it low enough that you’d still hear someone talking to you, especially in headphones. {isAndroid ? 'Everything here works offline.' : 'Music works offline once you’ve played it.'}</p>
+          <p className="text-soft">Keep it low enough that you’d still hear someone talking to you, especially in headphones. {isAndroid || isDesktop ? 'Everything here works offline.' : 'Music works offline once you’ve played it.'}</p>
         </div>
         <div className="grid gap-7">
           <section><h2 className="h-sec">Focus music</h2><p className="text-soft mb-3">Real instruments, arranged as it plays, so it moves without ever jumping out at you.</p><div className="grid gap-4">{VIBES.map((v) => <div key={v.name}><h3 className="font-semibold mb-1.5">{v.name}</h3><Chips label={v.name} list={v.list} mix={st.mixes[slot]} onPick={pick} /></div>)}</div></section>

@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { clock } from '../core/dates';
 import { elapsed, pause, remaining, resume } from '../app/study';
-import { isAndroid, isPreview } from '../app/platform';
+import { isAndroid, isDesktop, isPreview } from '../app/platform';
 import { PlateTimer } from './art';
 import { colourOf, useStudy } from './Study';
 import { useNow } from './Session';
@@ -13,11 +13,12 @@ const pip = () => (window as unknown as { documentPictureInPicture?: Pip }).docu
 let win: Window | null = null;
 const subs = new Set<() => void>();
 const set = (w: Window | null) => { win = w; subs.forEach((f) => f()); };
-export const usePopped = () => ({ on: !!useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => win), can: !isAndroid && !isPreview && !!pip() });
+export const usePopped = () => ({ on: !!useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => win), can: !isAndroid && !isPreview && (isDesktop || !!pip()) });
 export async function popOut(): Promise<void> {
   if (win) { win.close(); return; }
   try {
-    const w = await pip()!.requestWindow({ width: 300, height: 380 });
+    // The Windows app keeps this one on top of everything (desktop/main.mjs). Browsers have their own way.
+    const w = isDesktop ? window.open('about:blank', 'study-timer')! : await pip()!.requestWindow({ width: 300, height: 380 });
     for (const s of document.styleSheets) try { const e = w.document.createElement('style'); e.textContent = [...s.cssRules].map((r) => r.cssText).join('\n'); w.document.head.append(e); } catch { /* not ours to read */ }
     w.document.documentElement.dataset.theme = 'dark'; w.document.title = 'Study timer'; w.document.body.className = 'floor';
     w.addEventListener('pagehide', () => set(null)); set(w);
