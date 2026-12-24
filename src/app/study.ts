@@ -27,6 +27,7 @@ export interface StudyRun {
   hold: boolean;
   away: boolean; // studying on paper or a computer, so this phone needs nothing
   strays: number;
+  strayed?: number; // how many of those were in earlier blocks
   done: number; // focus seconds finished in this sitting
   rec?: string;
 }
@@ -87,8 +88,8 @@ function log(r: StudyRun, secs: number): StudyRun {
   const s = Math.round(secs);
   if (s < 60) return { ...r, rec: undefined };
   const rec = uid();
-  put(rec, 'study', { day: dayKey(r.started), start: r.started, secs: s, ...(r.task ? { task: r.task } : {}) });
-  return { ...r, rec, done: r.done + s };
+  put(rec, 'study', { day: dayKey(r.started), start: r.started, secs: s, ...(r.task ? { task: r.task } : {}), ...(r.total ? { mins: Math.round(r.total / 60), ...(r.total - s > 30 ? { early: true } : {}) } : {}), ...(r.level === 'deep' ? { deep: true, strays: r.strays - (r.strayed ?? 0) } : {}) });
+  return { ...r, rec, done: r.done + s, strayed: r.strays };
 }
 /** A phase has run its full length. `at` is when it was due, so late timers don't push everything back. */
 function turnOver(at: number, closed = false) {

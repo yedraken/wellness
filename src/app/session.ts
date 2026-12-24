@@ -34,7 +34,7 @@ function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: s
   wakeSound();
   const now = Date.now();
   put('checkin:' + today(), 'checkin', { day: today(), place, energy });
-  put(uid(), 'session', { day: today(), start: now, status: 'active', ...about, place, energy, slots, lastTouch: now });
+  put(uid(), 'session', { day: today(), start: now, status: 'active', light: !!state().profile.lighterUntil && state().profile.lighterUntil! > today(), ...about, place, energy, slots, lastTouch: now });
 }
 /** A workout that isn't from a plan: empty, built for you, or one you've done before. */
 export function startFree(place: Place, name: string, slots: PlanSlot[]): void {

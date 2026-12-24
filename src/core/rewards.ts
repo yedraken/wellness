@@ -1,5 +1,7 @@
 import { addDays, dayKey, daysBetween } from './dates';
 import { ITEMS, item, TIERS, tierOf, type Tier } from './plates';
+import { volume } from './overload';
+import { working } from './progress';
 import { counted } from './stats';
 import type { Cardio, Mind, Session, Sore, Study, Water } from './types';
 import type { StretchLog } from './stretch';
@@ -18,24 +20,24 @@ export interface Bag { /** The day it was opened. */ day: string; at: number; /*
 export interface Log { visits: Visit[]; bags: (Bag & { id: string })[]; sessions: Session[]; cardio: Cardio[]; stretch: StretchLog[]; mind: Mind[]; study: Study[]; water: Water[]; sore: Sore[]; waterTarget: number }
 
 // ── One day, added up
-export interface Day { trained: boolean; workoutMins: number; cardio: number; stretch: number; breathe: number; study: number; water: number; ticked: boolean; felt: boolean; bags: number }
-const none = (): Day => ({ trained: false, workoutMins: 0, cardio: 0, stretch: 0, breathe: 0, study: 0, water: 0, ticked: false, felt: false, bags: 0 });
+export interface Day { trained: boolean; workoutMins: number; cardio: number; stretch: number; breathe: number; study: number; water: number; ticked: boolean; felt: boolean; bags: number; /** Deep focus blocks of 15 minutes or more, seen through. */ locked: number; /** Weight times reps. */ lifted: number }
+const none = (): Day => ({ trained: false, workoutMins: 0, cardio: 0, stretch: 0, breathe: 0, study: 0, water: 0, ticked: false, felt: false, bags: 0, locked: 0, lifted: 0 });
 export function days(l: Log): Map<string, Day> {
   const m = new Map<string, Day>();
   const on = (d: string) => { let x = m.get(d); if (!x) m.set(d, (x = none())); return x; };
   l.visits.forEach((v) => on(v.day));
-  counted(l.sessions).forEach((s) => { const d = on(s.day); d.trained = true; d.workoutMins += Math.min(180, Math.max(1, ((s.end ?? s.start) - s.start) / 60_000)); });
+  counted(l.sessions).forEach((s) => { const d = on(s.day); d.trained = true; d.workoutMins += Math.min(180, Math.max(1, ((s.end ?? s.start) - s.start) / 60_000)); d.lifted += s.slots.reduce((a, x) => a + volume(working(x)), 0); });
   l.cardio.forEach((c) => { on(c.day).cardio += c.mins; });
   l.stretch.forEach((s) => { on(s.day).stretch += s.secs / 60; });
   l.mind.forEach((s) => { on(s.day).breathe += s.secs / 60; });
-  l.study.forEach((s) => { const d = on(s.day); d.study += s.secs / 60; if (s.finished) d.ticked = true; });
+  l.study.forEach((s) => { const d = on(s.day); d.study += s.secs / 60; if (s.finished) d.ticked = true; if (s.deep && !s.early && s.secs >= 890) d.locked++; });
   l.water.forEach((w) => { on(w.day).water += w.ml; });
   l.sore.forEach((s) => { on(dayKey(s.at)).felt = true; });
   l.bags.forEach((b) => { on(b.day).bags++; });
   return m;
 }
 /** Chalk for what you did in a day. Each thing has a ceiling, so one good session beats grinding. */
-export const earned = (d: Day, waterTarget: number): number => (d.trained ? 60 : 0) + Math.min(40, Math.floor(d.cardio)) + Math.min(30, Math.floor(d.stretch) * 2) + Math.min(20, Math.floor(d.breathe) * 5) + Math.min(120, Math.floor(d.study)) + Math.floor(Math.min(d.water, waterTarget) / 250) * 2;
+export const earned = (d: Day, waterTarget: number): number => (d.trained ? 60 : 0) + Math.min(40, Math.floor(d.cardio)) + Math.min(30, Math.floor(d.stretch) * 2) + Math.min(20, Math.floor(d.breathe) * 5) + Math.min(120, Math.floor(d.study)) + Math.min(30, d.locked * 15) + Math.floor(Math.min(d.water, waterTarget) / 250) * 2;
 
 // ── Turning up
 export interface Run { days: number; best: number; spares: number; /** Yesterday (or before) was covered by a spare. */ covered: boolean; /** Days missed before today's return. */ away: number; today: boolean }
@@ -139,6 +141,8 @@ function trophies(l: Log, m: Map<string, Day>, r: Run, owned: Set<string>, swept
     t('d3', 'Three in a row', 'Open the app three days running', r.best, 3), t('d7', 'A full week', 'Seven days running', r.best, 7), t('d30', 'A full month', '30 days running', r.best, 30), t('d100', 'Part of the furniture', '100 days running', r.best, 100),
     t('st1', 'An hour looser', 'Stretch for an hour in all', sum((d) => d.stretch), 60), t('st10', 'Touching toes', 'Stretch for 10 hours in all', sum((d) => d.stretch), 600),
     t('s5', 'Head down', 'Study for 5 hours in all', sum((d) => d.study), 300), t('s50', 'Library regular', 'Study for 50 hours in all', sum((d) => d.study), 3000),
+    t('l10', 'Locked in', 'See through 10 deep focus blocks', sum((d) => d.locked), 10), t('l50', 'Do not disturb', 'See through 50 deep focus blocks', sum((d) => d.locked), 50),
+    t('t10', 'Double decker', 'Lift 12 tonnes in all, about one bus', Math.floor(sum((d) => d.lifted) / 1000), 12), t('t100', 'Blue whale', 'Lift 150 tonnes in all', Math.floor(sum((d) => d.lifted) / 1000), 150),
     t('b30', 'Deep breath', 'Breathe for 30 minutes in all', sum((d) => d.breathe), 30), t('h7', 'Well watered', 'Reach your water target on 7 days', wet, 7),
     t('c1', 'Clean sweep', 'Finish all three challenges in a day', swept, 1), t('c15', 'Clean sweeper', 'Do that on 15 days', swept, 15),
     t('p10', 'Starter set', 'Find 10 plates or bars', owned.size, 10), t('p25', 'Proper collection', 'Find 25', owned.size, 25), t('pall', 'Full rack', 'Find every one', owned.size, ITEMS.length),

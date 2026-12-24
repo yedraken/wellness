@@ -80,7 +80,8 @@ function compute(): Planned[] {
     studyDays: new Set(st.list('study').map((m) => m.day)), stretchDays: new Set(st.list('stretch').map((m) => m.day)), tight: neediest(st.profile.tight ?? [], weekly(st.list('stretch'), addDays(today, -6))).map((a) => yours([a])), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
   });
   const s = local.get<{ phase: string; hold: boolean; ends: number | null } | null>('study', null);
-  const quiet = s?.hold && s.phase === 'focus' ? hold(p, s.ends ?? now + 3 * 3_600_000) : p;
+  // While you're locked in, nothing tempting rings, whatever you've chosen to let through.
+  const until = s?.ends ?? now + 3 * 3_600_000, quiet = s?.phase !== 'focus' ? p : s.hold ? hold(p, until) : p.filter((n) => n.at >= until || !['bag', 'streak', 'challenge'].includes(n.type));
   return [...quiet, ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
 }
 

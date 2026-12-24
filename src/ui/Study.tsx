@@ -1,6 +1,7 @@
 import { PictureInPicture2, Trash2 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { addDays, clock, DAY_NAMES, dayKey, fromKey, niceDay } from '../core/dates';
+import { nextStep } from '../core/focus';
 import { POMODOROS, totalMins, type Rounds } from '../core/pomodoro';
 import { useAmbient, play, stop } from '../app/ambient';
 import { guardReady, letIn, useGuard } from '../app/guard';
@@ -22,14 +23,15 @@ export const colourOf = (r: StudyRun) => (r.phase === 'break' ? '#1E8A4C' : COLO
 const MOVES = ['Fifteen band pull-aparts, then fill your bottle.', 'Ten slow squats and look out of a window.', 'Walk to the furthest room and back.', 'Calf raises while the kettle boils.', 'Lie on the floor with your arms out for a minute.', 'Shake your arms and legs out, then stretch your chest in a doorway.'];
 const hm = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
 
-export function Study({ go }: { go: (r: string) => void }) { const r = useStudy(); return r ? <Running go={go} /> : <Ready go={go} />; }
+export function Study({ go, length }: { go: (r: string) => void; length?: number }) { const r = useStudy(); return r ? <Running go={go} /> : <Ready go={go} length={length} />; }
 
-function Ready({ go }: { go: (r: string) => void }) {
+function Ready({ go, length }: { go: (r: string) => void; length?: number }) {
   const st = useStore(), g = useGuard(), today = dayKey();
-  const [task, setTask] = useState(''); const [mins, setMins] = useState<number>(local.get('study.mins', 25)); const [level, setLevel] = useState<Level>(local.get<Level>('study.level', 'quiet')); const [away, setAway] = useState(local.get('study.away', false));
-  const [way, setWay] = useState<'one' | 'rounds'>(local.get<'one' | 'rounds'>('study.way', 'one')); const [rounds, setRounds] = useState<Rounds>(local.get<Rounds>('study.rounds', { ...POMODOROS[0].r, auto: true }));
+  const [task, setTask] = useState(''); const [mins, setMins] = useState<number>(length && (LENGTHS as readonly number[]).includes(length) ? length : local.get('study.mins', 25)); const [level, setLevel] = useState<Level>(local.get<Level>('study.level', 'quiet')); const [away, setAway] = useState(local.get('study.away', false));
+  const [way, setWay] = useState<'one' | 'rounds'>(length ? 'one' : local.get<'one' | 'rounds'>('study.way', 'one')); const [rounds, setRounds] = useState<Rounds>(local.get<Rounds>('study.rounds', { ...POMODOROS[0].r, auto: true }));
   const all = st.list('study'), mine = all.filter((s) => s.day === today), total = mine.reduce((a, s) => a + s.secs, 0);
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({ d, s: all.filter((x) => x.day === d).reduce((a, x) => a + x.secs, 0) })), max = Math.max(3600, ...week.map((w) => w.s));
+  const step = nextStep(all, mins, today);
   const deepOk = guardReady(g), used: Level = level === 'deep' && !deepOk ? 'quiet' : level;
   const begin = () => {
     local.set('study.mins', mins); local.set('study.level', level); local.set('study.away', away); local.set('study.way', way); local.set('study.rounds', rounds);
@@ -44,7 +46,8 @@ function Ready({ go }: { go: (r: string) => void }) {
           <div><h2 className="h-sec mb-2">How long?</h2>
             <Choice label="How to split the time" value={way} onChange={setWay} options={[{ id: 'one', name: 'One block' }, { id: 'rounds', name: 'Pomodoro' }]} />
             {way === 'one' ? <><div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Length">{LENGTHS.map((n) => <button type="button" key={n} className="chip" aria-pressed={n === mins} onClick={() => setMins(n)}>{n === 0 ? 'Until I stop' : n === 5 ? 'Just 5 min' : `${n} min`}</button>)}</div><p className="text-soft mt-2">{mins === 5 ? 'Starting is the hard part. After five you can stop, or carry on.' : mins === 0 ? 'Counts up. Good for when you’re already in the zone.' : `Then a ${breakFor(mins)}-minute break.`}</p></>
-              : <Pomodoro r={rounds} onChange={setRounds} />}</div>
+              : <Pomodoro r={rounds} onChange={setRounds} />}
+            {way === 'one' && step && <p className="mt-3">{step.why} <button type="button" className="underline text-link min-h-11" onClick={() => setMins(step.to)}>Try {step.to} minutes</button></p>}</div>
           <button className="btn btn-go">{used === 'deep' ? 'Start deep focus' : 'Start studying'}</button>
           <section><h2 className="h-sec mb-2">Shut out distractions</h2>
             <Choice label="How much to shut out" value={level} onChange={setLevel} options={[{ id: 'off', name: 'Nothing' }, { id: 'quiet', name: 'Reminders' }, { id: 'deep', name: 'Deep focus' }]} />
@@ -56,7 +59,7 @@ function Ready({ go }: { go: (r: string) => void }) {
         <div className="grid gap-9">
           <section><h2 className="h-sec">Today</h2><p className="mt-1">{total ? <><span className="num">{hm(total)}</span> over {mine.length} block{mine.length === 1 ? '' : 's'}.</> : 'Nothing yet. Five minutes counts.'}</p>
             <div className="grid grid-cols-7 gap-2 mt-4" role="img" aria-label={week.map((w) => `${niceDay(w.d)}: ${hm(w.s)}`).join('. ')}>{week.map((w) => <div key={w.d} title={`${niceDay(w.d)}: ${hm(w.s)}`} className="grid gap-1 text-center"><span className="h-20 flex items-end"><span className="w-full rounded-t-[4px]" style={{ height: w.s ? `${Math.max(5, (w.s / max) * 100)}%` : 2, background: w.s ? 'var(--mark)' : 'var(--line)' }} /></span><span className={`text-sm ${w.d === today ? 'font-bold' : 'text-soft'}`}>{DAY_NAMES[fromKey(w.d).getDay()].slice(0, 2)}</span></div>)}</div>
-            {mine.some((m) => m.task) && <ul className="rows mt-4">{mine.filter((m) => m.task).sort((a, b) => b.start - a.start).slice(0, 6).map((m) => <li key={m.id} className="py-2 flex justify-between gap-3"><span className={m.finished ? 'line-through text-soft' : ''}>{m.task}</span><span className="text-soft shrink-0">{hm(m.secs)}</span></li>)}</ul>}</section>
+            {mine.some((m) => m.task) && <ul className="rows mt-4">{mine.filter((m) => m.task).sort((a, b) => b.start - a.start).slice(0, 6).map((m) => <li key={m.id} className="py-2 flex justify-between gap-3"><span className={m.finished ? 'line-through text-soft' : ''}>{m.task}</span><span className="text-soft shrink-0">{hm(m.secs)}</span></li>)}</ul>}{all.length > 0 && <button type="button" className="btn btn-quiet btn-sm -ml-3 mt-1" onClick={() => go('/progress/studying')}>See how it’s going</button>}</section>
           <Thoughts />
         </div>
       </div>

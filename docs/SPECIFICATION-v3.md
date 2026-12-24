@@ -127,15 +127,18 @@ What the app may claim about focus sounds: a [2024 review of 13 studies](https:/
 The aim is to make opening the app feel good, many times a day, without pushing anyone to overtrain, undereat or stay up.
 
 - **Turning up:** each day you open the app counts, for 5 chalk rising to 30 by day six. Seven days in a row earns a spare (two at most), which covers a missed day by itself. After three or more days away there's a welcome-back bag.
-- **Chalk per day:** workout 60 (once), cardio 1 a minute to 40, stretching 2 a minute to 30, breathing 5 a minute to 20, studying 1 a minute to 120, water 2 per 250 ml up to your target. Challenges are 15 each. Levels cost 60 chalk, then 30 more each time up to 600.
+- **Chalk per day:** workout 60 (once), cardio 1 a minute to 40, stretching 2 a minute to 30, breathing 5 a minute to 20, studying 1 a minute to 120, a deep focus block seen through 15 (twice), water 2 per 250 ml up to your target. Challenges are 15 each. Levels cost 60 chalk, then 30 more each time up to 600.
 - **Bags:** four timed ones a day, none from 10pm to 5am. Earned ones wait two weeks. Odds: common 60%, rare 27%, epic 10%, legendary 3%. A new item 45% of the time, and always by the third bag until everything's found. Nothing is for sale.
 - **Never rewarded:** eating less, weighing in, weight lost, more water than your target, or a second workout in a day.
-- **Well-dones** wait until you've finished a set of anything: none appear during a workout, stretch, breathing exercise or focus block.
+- **Well-dones** wait until you've finished a set of anything: none appear during a workout, stretch, breathing exercise or focus block. Reward reminders don't ring during a block either, whatever level it's on.
 - Everything except the days opened and the bags is worked out from the log, so it syncs, can't drift, and follows an undo.
 
 ### Food and progress
 - Calories, protein and water against your own targets.
 - **What you burn in a day:** average intake, minus what your weight trend says you stored, at 7,700 kcal a kilo over up to six weeks. It needs 14 days, 4 weigh-ins and 10 days of food before it says anything, always gives a range, and says so when the numbers can't be right. [Research on this method](https://pmc.ncbi.nlm.nih.gov/articles/PMC3127505/) needed over 28 days of daily weigh-ins to get within 300 kcal, so earlier results are marked rough. Goals are gentle (15% under or 10% over, with limits), it won't suggest a deficit below 1,500, and it can be hidden.
+- **Lifting:** looks at 12 weeks. Each session's best set is scored as weight × (1 + reps / 30), only ever against the same lift. *Going up*: more weight or a better score in one of the last two sessions. *Stalled*: three or more sessions and 14 days without. *Slipping*: two in a row over 5% down at no more weight. Lighter weeks don't count, and a break of three weeks (or two with no training) is "building back".
+- **Backing off** is suggested after six full weeks, or when 30% of regular lifts slip (two at least) or half stall (three at least); never within two weeks of the last one. The evidence is mixed: [a 9-week trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/) with a week off halfway found the same growth and slightly less strength. [Adding reps or adding weight](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528903/) did about as well as each other.
+- **Studying:** four blocks of one length seen through with two drifts at most suggests the next length up; three of four cut short suggests the next one down.
 - Weight trend, tape measurements, sets for each muscle and a chart for each exercise.
 
 ## Next

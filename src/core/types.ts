@@ -127,6 +127,8 @@ export interface Session {
   moodBefore?: number;
   moodAfter?: number;
   note?: string;
+  /** Done during a lighter week, so its weights are meant to be low. */
+  light?: boolean;
   lastTouch: number;
 }
 
@@ -174,6 +176,8 @@ export interface Profile {
   /** Exercises that hurt: id → day it can come back. */
   avoid: Record<string, string>;
   lighterUntil?: string;
+  /** Keep every weight where it is instead of building up. */
+  holding?: boolean;
   fuelMode: 'total' | 'meals';
   kcalTarget?: number;
   proteinTarget?: number;
@@ -193,7 +197,7 @@ export interface Fuel { day: string; kcal?: number; protein?: number }
 export interface Meal { day: string; name: string; kcal: number; protein?: number }
 export interface Water { day: string; ml: number }
 export interface Mind { day: string; what: string; secs: number; before?: number; after?: number }
-export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean }
+export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean; /** The length you set, if you set one. */ mins?: number; early?: boolean; /** Deep focus was on, and how often you drifted. */ deep?: boolean; strays?: number }
 /** Something that popped up while studying, parked for later. */
 export interface Thought { day: string; text: string }
 export interface Cardio { day: string; start: number; what: string; mins: number; km?: number; effort?: 1 | 2 | 3; kcal?: number; bpm?: number; note?: string }

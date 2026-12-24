@@ -2,6 +2,7 @@
 // Run with `npm run build && npm run e2e`. Android's plugins and GitHub's server are stand-ins here.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const URL = 'http://localhost:4188/';
@@ -380,6 +381,20 @@ await step('Rewards: a finished workout earns a bag, and nothing pops up in the 
   await p.click('text=Finish'); await p.locator('dialog button:has-text("Finish"), dialog button:has-text("Save")').first().click({ timeout: 4000 }).catch(() => {}); await p.waitForSelector('text=How do you feel now?');
   await p.waitForSelector('text=/Open (\\d+ gym bags|your)/'); await p.waitForSelector('.cheer'); await c.close();
 });
+await step('Progress: says what’s going up and what’s stuck, and what you choose changes your next workout', async () => {
+  const { c, p } = await open(); await p.goto(URL); await p.click('text=Look round with sample data'); await p.goto(`${URL}#/progress`); await p.click('nav >> text=Lifting');
+  await p.waitForSelector('text=/regular lifts/'); await p.locator('li:has-text("Stalled") > button').first().click(); await p.waitForSelector('text=Next time:'); assert.ok(await p.locator('li:has-text("Stalled") ul li').count());
+  await p.waitForSelector('text=Going up'); await p.click('role=radio[name="Sets"]'); await p.waitForSelector('text=/\\d+ sets?/');
+  const [f] = await Promise.all([p.waitForEvent('download'), p.click('text=Save as a spreadsheet file')]); const csv = readFileSync(await f.path(), 'utf8'); assert.match(csv, /^\ufeffDate,Workout,Exercise/); assert.ok(csv.split('\n').length > 200);
+  await p.click('role=radio[name="Lighter week"]'); await p.waitForSelector('text=This is a lighter week'); await p.goto(`${URL}#/`); await p.waitForSelector('text=/Lighter week until/'); await p.click('text=End it now'); await p.waitForTimeout(200); assert.equal(await p.locator('text=Time for a lighter week?').count(), 0);
+  await p.goto(`${URL}#/progress/studying`); await p.waitForSelector('text=/blocks through to the end/'); await p.waitForSelector('text=/deep focus, and you drifted/'); await c.close();
+});
+await step('Studying: finished blocks lead to longer ones, and nothing tempts you out of one', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.waitForSelector('[aria-label=Rewards] >> text=/\\d/');
+  await p.evaluate(async () => { const r = indexedDB.open('wellness'); await new Promise((f) => (r.onsuccess = f)); const t = r.result.transaction('records', 'readwrite'); for (let i = 1; i < 5; i++) { const d = new Date(Date.now() - i * 864e5); t.objectStore('records').put({ id: `x${i}`, kind: 'study', updatedAt: 1, data: { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, start: +d, secs: 1500, mins: 25 } }); } await new Promise((f) => (t.oncomplete = f)); });
+  await p.goto(`${URL}#/progress/studying`); await p.reload(); await p.waitForSelector('text=Try 50 minutes'); await p.click('text=Set up 50 minutes'); await p.waitForSelector('button[aria-pressed=true]:has-text("50 min")');
+  await p.click('button:has-text("Start studying")'); await p.waitForSelector('text=One thing at a time'); assert.equal(await p.locator('[aria-label=Rewards] >> text=/\\d/').count(), 0); assert.equal(await p.locator('.cheer').count(), 0); await c.close();
+});
 await step('Not here: swapping something your gym lacks takes it off your kit', async () => {
   const { c, p } = await open();
   await setup(p, false); await p.goto(`${URL}#/build?m=quads`); await p.click('text=Pick muscles one by one').catch(() => {});
@@ -414,7 +429,7 @@ await step('Every screen fits a small phone and a large one, light and dark', as
   for (const [width, colorScheme] of [[320, 'light'], [412, 'dark'], [768, 'light'], [1280, 'dark']]) {
     const { c, p } = await open({ viewport: { width, height: 800 }, colorScheme });
     await p.goto(URL); await p.click('text=Look round with sample data');
-    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/train/stretch', '/train/stretch/routines', '/train/stretch/all', '/train/stretch/checks', '/ex/bss', '/ex/plank', '/pose/pigeon', '/flow/mine', '/flow/after', '/flow/sun', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/reminders', '/settings']) {
+    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/train/stretch', '/train/stretch/routines', '/train/stretch/all', '/train/stretch/checks', '/ex/bss', '/ex/plank', '/pose/pigeon', '/flow/mine', '/flow/after', '/flow/sun', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/progress/lifting', '/progress/studying', '/rewards', '/reminders', '/settings']) {
       await p.goto(`${URL}#${r}`); await p.waitForTimeout(60);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 0, `${r} is ${over}px too wide at ${width}`);

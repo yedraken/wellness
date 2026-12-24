@@ -1,9 +1,11 @@
-import { daysBetween } from './dates';
+import { addDays, daysBetween } from './dates';
 import { exercise, midName } from './exercises';
 import { bandKey, bandLabel, bandLadder, gymFor, loadAtMost, nextLoad, rung } from './loads';
 import type { BandLoad, Exercise, Profile, Session, SetLog, SlotLog } from './types';
 
-export interface Past { day: string; log: SlotLog }
+export interface Past { day: string; log: SlotLog; light?: boolean }
+/** Whether it was in a lighter week. Sessions say so themselves now; older ones are judged by the date of the last one. */
+export const isLight = (s: { day: string; light?: boolean }, p: Pick<Profile, 'lighterUntil'>): boolean => s.light ?? (!!p.lighterUntil && s.day < p.lighterUntil && s.day >= addDays(p.lighterUntil, -7));
 export interface Suggestion {
   kg?: number;
   band?: BandLoad;
@@ -20,8 +22,8 @@ export const working = (l: SlotLog): SetLog[] => l.sets.filter((s) => s.done && 
 /** Newest first. */
 export function historyOf(exId: string, sessions: Session[], notSession?: Session): Past[] {
   return sessions.filter((s) => s !== notSession && s.status === 'done')
-    .flatMap((s) => s.slots.filter((l) => l.exercise === exId && working(l).length).map((log) => ({ day: s.day, start: s.start, log })))
-    .sort((a, b) => b.start - a.start).map(({ day, log }) => ({ day, log }));
+    .flatMap((s) => s.slots.filter((l) => l.exercise === exId && working(l).length).map((log) => ({ day: s.day, start: s.start, log, ...(s.light === undefined ? {} : { light: s.light }) })))
+    .sort((a, b) => b.start - a.start).map(({ start: _s, ...x }) => x);
 }
 
 const SMALL = new Set(['lateral', 'reardelt', 'fly', 'curl', 'triceps', 'grip', 'abs']);
@@ -34,6 +36,13 @@ const unit = (e: Exercise) => (e.kind === 'time' ? 'seconds' : 'reps');
  * again at the bottom. Loads only ever move to something the gym (or band set) actually has.
  */
 export function suggest(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
+  // Weights from a lighter week aren't what you can lift, so they're never built on: not later that week, or after it.
+  const solid = past.filter((x) => !isLight(x, p)), after = past.length > 0 && solid.length > 0 && isLight(past[0], p);
+  const r = work(exId, lo, hi, after ? [{ ...solid[0], day: past[0].day }, ...solid.slice(1)] : past, p, today, lastTrained);
+  if (p.holding && r.move === 'up') { const s = working((after ? solid : past)[0].log), top = s.reduce((a, x) => ((x.kg ?? 0) > (a.kg ?? 0) ? x : a), s[s.length - 1]); return { ...(top.kg ? { kg: top.kg } : {}), ...(top.band ? { band: top.band } : {}), target: hi, move: 'hold', why: 'You’re holding steady, so the same again. Switch to building up under Progress when you’re ready.' }; }
+  return after && r.move !== 'light' && r.move !== 'back' ? { ...r, why: `Lighter week’s over, so back to your normal weights. ${r.why}` } : r;
+}
+function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
   const e = exercise(exId);
   const gym = gymFor(e, p);
   const last = past[0];

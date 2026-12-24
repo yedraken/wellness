@@ -7,9 +7,14 @@ import type { Body } from '../core/types';
 import { put, useStore } from '../app/store';
 import { LineChart, MuscleBars } from './charts';
 import { NumField, Page, toast } from './bits';
+import { Lifting, ProgressTabs, Studying } from './Analysis';
 import { openPage } from './browse';
 
-export function Progress({ go }: { go: (r: string) => void }) {
+export function Progress({ tab, go }: { tab?: string; go: (r: string) => void }) {
+  const cur = tab === 'lifting' || tab === 'studying' ? tab : '';
+  return <Page title="Progress"><ProgressTabs cur={cur} go={go} />{cur === 'lifting' ? <Lifting /> : cur === 'studying' ? <Studying go={go} /> : <Overview go={go} />}</Page>;
+}
+function Overview({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey();
   const [wk, setWk] = useState(0);
   const start = addDays(weekStart(today), -7 * wk);
@@ -22,7 +27,6 @@ export function Progress({ go }: { go: (r: string) => void }) {
   const moods = done.filter((s) => s.moodBefore && s.moodAfter), up = moods.filter((s) => s.moodAfter! > s.moodBefore!).length;
   const lifts = [...done.flatMap((s) => s.slots.map((l) => l.exercise)).reduce((m, e) => m.set(e, (m.get(e) ?? 0) + 1), new Map<string, number>())].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 10);
   return (
-    <Page title="Progress">
       <div className="grid pc:grid-cols-2 gap-x-10 gap-y-9 items-start">
         <div className="grid gap-9 min-w-0">
         <section><h2 className="h-sec mb-1">Last 12 weeks</h2><p className="text-soft mb-3">{done.length ? `${done.length} workouts in total${k.weeks ? `, ${k.weeks} good week${k.weeks === 1 ? '' : 's'} in a row` : ''}.` : 'Your first workout fills in the first column.'}</p>
@@ -42,7 +46,6 @@ export function Progress({ go }: { go: (r: string) => void }) {
         {moods.length >= 3 && <section><h2 className="h-sec mb-1">Does it make you feel better?</h2><p>You felt better afterwards in <b>{up} of {moods.length}</b> workouts. Worth remembering on a day you can’t face it.</p></section>}
         </div>
       </div>
-    </Page>
   );
 }
 function BodyForm() {

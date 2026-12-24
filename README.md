@@ -21,6 +21,18 @@ No account, no server and no adverts. Your data stays on your devices.
 - **Every exercise has its own page:** it moves at the speed you should, says what to do at each point and when to breathe, and shows the usual mistakes beside the right way. There are easier and harder versions, stand-ins, and your own history.
 - **No kit:** choose **No kit** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
 
+## Is it working?
+
+Tick sets as you do them, with the weight, reps and how many you had left. **Progress > Lifting** then shows:
+
+- **Each lift:** going up, holding, stalled or slipping, with what to try when it's stuck. More weight or more reps both count.
+- **Push on or back off:** it suggests a lighter week after six full weeks in a row, or when several lifts stop or slip together, and always says why.
+- **You choose:** building up, holding, or a lighter week. That changes the weights and sets you're given. After a lighter week you go back to your real weights.
+- **Weight lifted and sets**, week by week, with last week against your usual.
+- **Every set as a spreadsheet file.**
+
+After each workout there's a comparison with last time. **Progress > Studying** does the same for focus: time by week, how many blocks you see through, how often you drift in deep focus, when you're at your best, and when to try a longer block.
+
 ## Stretching and yoga
 
 **Train > Stretch.** Tap where you're tight and it builds a routine, starting with whatever's had the least time that week. There are ready-made ones too (after a workout, desk, hips and hamstrings, yoga flows, before bed), your own to build, and four measurements to see whether it's working. Follow along with the phone on the floor: it reads each stretch out and tells you when to swap sides.
@@ -34,7 +46,9 @@ Opening the app is enough to get something.
 - **Gym bags** turn up four times a day, between 5am and 10pm. You earn extra ones for a workout, 25 minutes of studying, 8 minutes of stretching, finishing the day's challenges, and each new level. Inside is chalk or something new for your bar.
 - **46 plates and bars** to collect, from old iron to a galaxy, in four rarities. Whatever you put on your bar is what fills up on Today as you train. At least every third bag has something new, and you never get the same one twice.
 - **Chalk and levels** for everything you do, including training from before this existed.
-- **Three small challenges** a day, **days in a row** (with spare days that cover a miss), and **21 trophies**.
+- **Three small challenges** a day, **days in a row** (with spare days that cover a miss), and **25 trophies**.
+
+Studying counts as much as training, with extra for deep focus. While a block is running, nothing to do with rewards rings or shows up.
 
 There are daily limits so there's nothing to grind, food and weight never earn anything, and the odds are shown in the app. Switch it all off under **Settings > Rewards**, or just its reminders under **Reminders**.
 

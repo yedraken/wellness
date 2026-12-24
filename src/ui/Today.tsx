@@ -1,11 +1,12 @@
 import { Bell, BookOpen, Droplet, Headphones, Wind } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { DAY_NAMES, dayKey, fromKey, weekStart, addDays } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { bandLabel } from '../core/loads';
 import { whenText } from '../core/notify';
 import { estMinutes, plan as getPlan, sessionName } from '../core/plans';
-import { lighterWeekDue, sessionsIn, streak, weeklyTarget } from '../core/stats';
+import { analyse } from '../core/overload';
+import { sessionsIn, streak, weeklyTarget } from '../core/stats';
 import { PLACES, type Place } from '../core/types';
 import { isOn, onPlan, upcoming } from '../app/notifier';
 import { adviceFor, readyDay, startFree, startSession } from '../app/session';
@@ -37,7 +38,7 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
   const trained = wk.some((s) => s.day === today);
   const { day, slots } = readyDay(place, energy, dayId);
   const [other, setOther] = useState(false);
-  const due = lighterWeekDue(st.profile, st.training, today);
+  const due = useMemo(() => { const v = analyse(st.training, st.profile, today).verdict; return v.kind === 'deload' ? v.reasons.join(' ') : null; }, [st, today]);
   const water = st.list('water').filter((w) => w.day === today).reduce((a, w) => a + w.ml, 0);
   const plan = useSyncExternalStore(onPlan, upcoming);
   const left = target - wk.length;
@@ -78,7 +79,7 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
             <button className="btn w-full mt-2" onClick={() => setOther(true)}>Do something else</button>
           </>}
           {due && !st.active && <div className="panel mt-6"><h3 className="h-sec">Time for a lighter week?</h3><p className="mt-1 mb-3">{due} Seven days of fewer sets and about 10% less weight lets your joints catch up.</p><button className="btn btn-sm" onClick={() => { setProfile({ lighterUntil: addDays(today, 7) }); toast('Lighter week on until ' + DAY_NAMES[fromKey(addDays(today, 7)).getDay()], () => setProfile({ lighterUntil: undefined })); }}>Start a lighter week</button></div>}
-          {st.profile.lighterUntil && st.profile.lighterUntil > today && <p className="mt-4 text-soft">Lighter week until {DAY_NAMES[fromKey(st.profile.lighterUntil).getDay()]}. <button className="underline text-link min-h-11" onClick={() => setProfile({ lighterUntil: undefined })}>End it now</button></p>}
+          {st.profile.lighterUntil && st.profile.lighterUntil > today && <p className="mt-4 text-soft">Lighter week until {DAY_NAMES[fromKey(st.profile.lighterUntil).getDay()]}. <button className="underline text-link min-h-11" onClick={() => setProfile({ lighterUntil: today })}>End it now</button></p>}
         </section>
         {other && <OtherSheet current={day.id} place={place} onDay={setDay} onClose={() => setOther(false)} go={go} />}
         <aside className="grid gap-7">

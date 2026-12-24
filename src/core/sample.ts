@@ -33,7 +33,8 @@ export function sampleRecords(now: number): Rec[] {
           return { done: true, kg: l.kg, reps: l.r, rir: i === s.sets - 1 ? 1 : 2 };
         });
         const l = load[e.id];
-        if (l && place === 'gym') { l.r += 2; if (l.r > s.hi) { l.kg = nextLoad(l.kg, e, p.gym); l.r = s.lo; } }
+        if (l && place === 'gym' && !((e.id === 'bench' || e.id === 'pulldown') && n > 8)) { // two that have got stuck, so there's something to look at
+          l.r += 2; if (l.r > s.hi) { l.kg = nextLoad(l.kg, e, p.gym); l.r = s.lo; } }
         return { slot: s.from, exercise: s.ex, lo: s.lo, hi: s.hi, rest: s.rest, sets };
       });
       const t = at(d, '17:40').getTime();
@@ -52,7 +53,9 @@ export function sampleRecords(now: number): Rec[] {
     const t = at(y, '18:10').getTime(), log = (ex: string, kg: number, reps: number, n: number) => ({ slot: ex, exercise: ex, lo: 8, hi: 12, rest: 90, sets: Array.from({ length: n }, (_, i): SetLog => ({ done: true, kg, reps, rir: i === n - 1 ? 0 : 2 })) });
     add('sample-extra', 'session', y, { day: y, start: t, end: t + 38 * 60_000, status: 'done', plan: '', planDay: '', name: 'Push', place: 'gym', energy: 2, slots: [log('chestpress', 45, 10, 4), log('dbohp', 14, 9, 3), log('pushdown', 20, 12, 3)], moodBefore: 3, moodAfter: 4, lastTouch: t });
   }
-  [['Flashcards', 1500, 0, true], ['Read chapter 3', 1500, 0, false], ['Practice questions', 3000, 1, true], ['Plan the week', 300, 2, true], ['Tidy up my notes', 1500, 2, true], ['Tidy up my notes', 1500, 3, false], ['Past paper', 3000, 5, true]].forEach(([task, secs, ago, finished], i) => { const d = addDays(today, -(ago as number)); add(`sample-st${i}`, 'study', d, { day: d, start: at(d, `${10 + i}:00`).getTime(), secs, task, finished }); });
+  [['Flashcards', 1500, 0, true], ['Read chapter 3', 1500, 0, false], ['Practice questions', 3000, 1, true], ['Plan the week', 300, 2, true], ['Tidy up my notes', 1500, 2, true], ['Tidy up my notes', 1500, 3, false], ['Past paper', 3000, 5, true]].forEach(([task, secs, ago, finished], i) => { const d = addDays(today, -(ago as number)); add(`sample-study${i}`, 'study', d, { day: d, start: at(d, `${10 + i}:00`).getTime(), secs, task, finished, mins: (secs as number) / 60, ...(i % 2 ? {} : { deep: true, strays: i ? 0 : 1 }) }); });
+  // Eleven weeks of studying before that, building up, with the odd block cut short in the evening.
+  for (let i = 0; i < 60; i++) { const d = addDays(today, -7 - Math.floor((60 - i) * 1.15)), late = i % 3 === 0, early = late && i % 2 === 0, mins = i < 25 ? 15 : 25; add(`sample-studied${i}`, 'study', d, { day: d, start: at(d, late ? '19:30' : `${9 + (i % 3)}:15`).getTime() + i, secs: early ? 480 : mins * 60, mins, ...(early ? { early: true } : {}), ...(i % 2 ? { deep: true, strays: i % 5 === 1 ? 1 : 0 } : {}) }); }
   // Some stretching, and two of the checks slowly improving.
   [[1, 'Your tight spots', 'hipflexor:45 hamstrap:45 calfwall:45 seatfold:45'], [3, 'Whole-body flexibility', 'calfwall:45 hamstand:45 hipflexor:60 downdog:40 seatfold:60 butterfly:60'], [4, 'Before bed', 'child:60 figurefour:45 twist:45'], [6, 'Your tight spots', 'hipflexor:45 couch:45 hamstrap:45 soleus:45']].forEach(([ago, name, list], i) => {
     const d = addDays(today, -(ago as number)), items = (list as string).split(' ').map((x) => ({ id: x.split(':')[0], secs: Number(x.split(':')[1]) }));

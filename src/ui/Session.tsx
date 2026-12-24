@@ -1,9 +1,10 @@
-import { ArrowDown, ArrowUp, Check, ChevronDown, Play, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Minus, Play, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { clock } from '../core/dates';
 import { exercise, midName } from '../core/exercises';
 import { bandKey, bandLabel, bandLadder, barFor, gymFor, nextLoad, platesFor, prevLoad, rung, warmups } from '../core/loads';
 import { sessionName } from '../core/plans';
+import { versus, volume } from '../core/overload';
 import { working } from '../core/progress';
 import { prs, sessionsIn, streak, weeklyTarget } from '../core/stats';
 import { alternatives } from '../core/swap';
@@ -21,6 +22,7 @@ import { Stage, Technique } from './Move';
 import { PickSheet } from './Picker';
 import { SlotFields } from './Plans';
 import { BagWaiting } from './Rewards';
+import { setText } from './Train';
 
 export function useNow(ms: number, on = true) {
   const [, f] = useState(0);
@@ -262,6 +264,7 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
   if (!s) return <div className="p-6"><p className="mb-4">That workout isn’t here any more.</p><button className="btn" onClick={() => go('/')}>Back to today</button></div>;
   const best = prs(s, st.sessions.filter((x) => x.status === 'done'));
   const wk = sessionsIn(weekStart(s.day), st.training).length, target = weeklyTarget(st.profile), k = streak(st.training, target, dayKey());
+  const vs = versus(s, st.sessions.filter((x) => x.status === 'done'), st.profile), kg = Math.round(volume(s.slots.flatMap(working)));
   const after = routineFor('after', new URLSearchParams({ s: id }));
   const up = s.moodBefore && s.moodAfter ? s.moodAfter - s.moodBefore : null;
   return (
@@ -270,6 +273,9 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
         <p className="text-soft mt-1">{many(Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60_000)), 'minute')}, {many(s.slots.reduce((a, l) => a + working(l).length, 0), 'set')}. {wk} of {target} this week{k.weeks > 1 ? `, and ${k.weeks} good weeks in a row` : ''}.</p></div>
       <WeekBar done={wk} target={target} look={st.profile} />
       <BagWaiting />
+      {vs.some((v) => v.dir !== 'first') && <section><div className="flex items-baseline justify-between gap-3"><h2 className="h-sec">Against last time</h2>{kg > 0 && <span className="text-soft">{kg.toLocaleString('en-GB')} kg lifted</span>}</div>
+        <ul className="rows border-y border-line mt-2">{vs.map((v) => { const I = v.dir === 'up' ? ArrowUp : v.dir === 'down' ? ArrowDown : Minus; return <li key={v.id} className="py-2.5 flex items-center gap-3"><span className={`grid place-items-center size-8 rounded-full shrink-0 ${v.dir === 'up' ? 'bg-[#1e8a4c] text-white' : 'border-2 border-[var(--control)]'}`}><I size={17} strokeWidth={2.8} aria-label={v.dir === 'up' ? 'Better' : v.dir === 'down' ? 'Less' : v.dir === 'same' ? 'The same' : 'First time'} /></span><span className="min-w-0"><span className="block font-medium">{exercise(v.id).name}</span><span className="block text-soft text-[0.9375rem]">{setText(v.now, st.profile.bands)}{v.was ? (v.dir === 'same' ? ', same as last time' : `, was ${setText(v.was, st.profile.bands)}`) : ', first time'}</span></span></li>; })}</ul>
+        {s.light ? <p className="text-soft mt-2">It’s a lighter week, so lower is the idea.</p> : vs.some((v) => v.dir === 'down') && <p className="text-soft mt-2">One lower day means nothing. Two in a row is worth a look, and Progress will tell you.</p>}<button className="btn btn-quiet btn-sm -ml-3 mt-1" onClick={() => go('/progress/lifting')}>See the bigger picture</button></section>}
       {best.length > 0 && <section><h2 className="h-sec mb-2">New bests</h2><ul className="rows border-y border-line">{best.map((b) => <li key={b.exercise} className="py-3"><b>{exercise(b.exercise).name}</b><span className="block text-soft">{b.text}</span></li>)}</ul></section>}
       <section><h2 className="h-sec mb-2">How do you feel now?</h2><Mood value={s.moodAfter} onChange={(v) => setMood('moodAfter', v, id)} />
         {up !== null && <p className="mt-2">{up > 0 ? `Better than when you started. Remember that next time you can’t be bothered.` : up === 0 ? 'About the same as when you started.' : 'Some days take more than they give. Eat, sleep and go easy tomorrow.'}</p>}</section>
