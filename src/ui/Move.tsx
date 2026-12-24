@@ -1,6 +1,7 @@
+import { MuscleThumb } from './Muscles';
 import { Check, ChevronDown, ExternalLink, Pause, Play, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { frame, jointAt, moveFor, movePeriod, type Ink, type Joint, type Move, type Shape } from '../core/moves';
+import { frame, jointAt, moveFor, noPicture, movePeriod, type Ink, type Joint, type Move, type Shape } from '../core/moves';
 import { steps, tempoText, type Steps } from '../core/steps';
 import { coaching, type Fault } from '../core/technique';
 import type { Exercise } from '../core/types';
@@ -50,7 +51,11 @@ function useRep(secs: number, on: boolean) {
 }
 
 /** A small still, for lists. */
-export function Thumb({ e, not, size = 60, bad, fill }: { /** As wide as the space it's in. */ fill?: boolean; e: Exercise; not?: Partial<Move>; size?: number; /** Rings the joint that’s going wrong. */ bad?: Joint }) {
+type ThumbProps = { /** As wide as the space it's in. */ fill?: boolean; e: Exercise; not?: Partial<Move>; size?: number; /** Rings the joint that’s going wrong. */ bad?: Joint };
+export function Thumb(p: ThumbProps) {
+  return noPicture(p.e) ? <MuscleThumb main={p.e.primary} help={p.e.secondary} size={p.size} fill={p.fill} /> : <Drawn {...p} />;
+}
+function Drawn({ e, not, size = 60, bad, fill }: ThumbProps) {
   const m = moveFor(e);
   // Shows the moment where the mistake is, whether that's the end, the start or part way.
   const t = not?.k ? [1, 0, 0.5].find((x) => JSON.stringify(frame(e, x, m)) !== JSON.stringify(frame(e, x, m, not))) ?? 1 : 1;
@@ -92,7 +97,10 @@ function parts(s: Steps, period: number) {
  * The exercise as a coach would show it: at the speed you should do it, saying what to do at each point and
  * when to breathe. Drag through it, slow it down or stop it anywhere.
  */
-export function Trainer({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
+export function Trainer(p: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
+  return noPicture(p.e) ? <div className="floor rounded-md border border-line p-4"><div className="max-w-sm mx-auto"><MuscleThumb main={p.e.primary} help={p.e.secondary} fill /></div></div> : <Moving {...p} />;
+}
+function Moving({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
   const id = moveFor(e), s = steps(e), c = coaching(e), rep = useMemo(() => parts(s, movePeriod(id)), [s, id]);
   const total = rep.reduce((a, p) => a + p.secs, 0);
   const [on, setOn] = useState(!still()), [slow, setSlow] = useState(false), [x, setX] = useState(0);
@@ -127,6 +135,7 @@ export const Section = ({ title, children, className = 'mt-7' }: { title: string
 
 /** Set-up, then the two halves of the movement, numbered because the order matters. */
 export function HowTo({ e }: { e: Exercise }) {
+  if (noPicture(e)) return e.cues.length ? <Section title="How to do it"><ul className="list-disc pl-6 grid gap-1">{e.cues.map((x) => <li key={x} className="pl-1">{x}</li>)}</ul></Section> : null;
   const s = steps(e), words = (x: string) => x.toLowerCase().match(/[a-z]{4,}/g) ?? [];
   // Leaves out a reminder that only repeats one of the steps.
   const said = [...s.set, s.out.cue, s.back?.cue ?? ''].map((x) => new Set(words(x)));
@@ -143,14 +152,15 @@ export function FeelIt({ e }: { e: Exercise }) {
   return (
     <Section title="Where you should feel it">
       <div className="flex gap-4 items-start"><Worked main={e.primary} help={e.secondary} />
-        <div className="min-w-0">{c.feel && <><p>{c.feel.where.charAt(0).toUpperCase() + c.feel.where.slice(1)}.</p><p className="mt-2 text-soft"><b className="text-ink">Can’t feel it there?</b> {c.feel.lost}</p></>}</div></div>
-      <ul className="list-disc pl-6 grid gap-1.5 mt-4">{[...(c.tip ? [c.tip] : []), ...c.best].map((x) => <li key={x} className="pl-1">{x}</li>)}</ul>
+        <div className="min-w-0">{c.feel && <><p>{c.feel.where.charAt(0).toUpperCase() + c.feel.where.slice(1)}.</p><p className="mt-2 text-soft"><b className="text-ink">Can’t feel it there?</b> {c.feel.lost}</p></>}{e.also && <p className="mt-2">You also said: {e.also}.</p>}</div></div>
+      <ul className="list-disc pl-6 grid gap-1.5 mt-4">{(noPicture(e) ? [] : [...(c.tip ? [c.tip] : []), ...c.best]).map((x) => <li key={x} className="pl-1">{x}</li>)}</ul>
     </Section>
   );
 }
 /** Each mistake opens in place: right on the left, wrong on the right, both moving, from the same angle. */
 export function Mistakes({ e, faults }: { e: Exercise; faults?: Fault[] }) {
-  const c = { faults: faults ?? coaching(e).faults }, [open, setOpen] = useState<number | null>(null);
+  const c = { faults: faults ?? (noPicture(e) ? [] : coaching(e).faults) }, [open, setOpen] = useState<number | null>(null);
+  if (!c.faults.length) return null;
   return (
     <Section title="Common mistakes">
       <ul className="rows border-y border-line">{c.faults.map((f, i) => {

@@ -31,13 +31,24 @@ export const EQUIPMENT: { group: string; items: { id: string; name: string }[] }
   ] },
 ];
 export const ALL_EQUIPMENT = EQUIPMENT.flatMap((g) => g.items);
-export const kitName = (id: string, gym?: Gym): string => ALL_EQUIPMENT.find((e) => e.id === id)?.name ?? gym?.extra.find((e) => e.id === id)?.name ?? (id === 'loop' ? 'Loop band' : id === 'anchor' ? 'Door anchor' : 'Something else');
+/** Things most homes have. They make rows, curls and loaded legs possible with no gym kit at all. */
+export const HOUSE: { id: string; name: string; about: string }[] = [
+  { id: 'pack', name: 'Rucksack to load', about: 'Books, or bottles of water: a litre is a kilo' },
+  { id: 'table', name: 'Sturdy table', about: 'To pull yourself up from underneath' },
+  { id: 'chair', name: 'Solid chair or sofa', about: 'For split squats and hip thrusts' },
+  { id: 'bottles', name: 'Two full bottles', about: 'For raises' },
+  { id: 'pullupbar', name: 'Pull-up bar', about: 'A doorway one is fine' },
+];
+export const HOUSE_USUAL = ['pack', 'table', 'chair', 'bottles'];
+export const kitName = (id: string, gym?: Gym): string => ALL_EQUIPMENT.find((e) => e.id === id)?.name ?? gym?.extra.find((e) => e.id === id)?.name ?? HOUSE.find((e) => e.id === id)?.name ?? (id === 'loop' ? 'Loop band' : id === 'anchor' ? 'Door anchor' : 'Something else');
 
 const allBut = (keep: string[]) => ALL_EQUIPMENT.map((e) => e.id).filter((e) => !keep.includes(e));
 export const GYM_PRESETS: { id: string; name: string; missing: string[] }[] = [
   { id: 'full', name: 'Everything', missing: [] },
   { id: 'small', name: 'Small or hotel gym', missing: allBut(['dumbbells', 'incline', 'bench', 'cable', 'latpulldown', 'legpress', 'legext', 'legcurl', 'chestpress', 'treadmill', 'bike', 'elliptical', 'gymball']) },
   { id: 'freeweights', name: 'Free weights only', missing: allBut(['barbell', 'rack', 'bench', 'incline', 'dumbbells', 'pullupbar', 'box']) },
+  { id: 'homedb', name: 'Dumbbells at home', missing: allBut(['dumbbells', 'bench']) },
+  { id: 'garage', name: 'Garage gym', missing: allBut(['barbell', 'rack', 'bench', 'incline', 'dumbbells', 'pullupbar', 'jumprope']) },
   { id: 'none', name: 'Start from nothing', missing: allBut([]) },
 ];
 export const DEFAULT_GYM: Gym = { missing: [], extra: [], dbMin: 2, dbMax: 50, dbStep: 2, barKg: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], machineStep: 5 };

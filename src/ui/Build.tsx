@@ -1,3 +1,4 @@
+import { counts } from '../core/amount';
 import { RefreshCw, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { buildWorkout, readiest, SPLITS } from '../core/build';
@@ -39,7 +40,7 @@ export function Build({ query, go }: { query: URLSearchParams; go: (r: string) =
           {slots.length > 0 && <p className="text-soft mt-0.5">About {estMinutes(slots)} min, all with kit you have.</p>}
           {resting.length > 0 && <p className="mt-2">Your {resting.join(' and ')} may still be resting. Go easy, or pick something else.</p>}
           <ol className="rows border-y border-line my-3">{slots.map((s, i) => { const e = exercise(s.ex); return (
-            <li key={s.ex} className="flex items-center gap-2 py-2"><Thumb e={e} size={56} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ' seconds' : ''}{e.sides ? ' each side' : ''}</span></span>
+            <li key={s.ex} className="flex items-center gap-2 py-2"><Thumb e={e} size={56} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ` ${counts(e).unit}` : ''}{e.sides ? ' each side' : ''}</span></span>
               <button className="icon-btn" aria-label={`Swap ${e.name}`} onClick={() => { const a = alternatives(s.ex, place, st.profile, today, slots.map((x) => x.ex))[0]; if (!a) { toast('Nothing else here works that muscle'); return; } setMine(slots.map((x, k) => (k === i ? { ...defaultSlot(a), sets: x.sets } : x))); }}><RefreshCw size={19} /></button>
               <button className="icon-btn -ml-2" aria-label={`Leave out ${e.name}`} onClick={() => setMine(slots.filter((_, k) => k !== i))}><X size={20} /></button></li>); })}
             {!slots.length && <li className="py-3 text-soft">{ms.length ? 'Nothing fits that with your kit. Try another place or muscle.' : 'Pick at least one muscle.'}</li>}</ol>

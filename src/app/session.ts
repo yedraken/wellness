@@ -1,3 +1,4 @@
+import { counts } from '../core/amount';
 import { looking } from './desk';
 import { addDays, dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
@@ -5,7 +6,9 @@ import { ALL_EQUIPMENT } from '../core/equipment';
 import { defaultSlot, plan, type PlanSlot } from '../core/plans';
 import { historyOf, suggest, type Suggestion } from '../core/progress';
 import { lastSessionDay, nextPlanDay } from '../core/stats';
-import { buildDay, onlyNeeds, swapKey, type ReadySlot } from '../core/swap';
+import { howFor } from '../core/ladder';
+import { bandLadder, isPack } from '../core/loads';
+import { buildDay, isLightKit, onlyNeeds, swapKey, type ReadySlot } from '../core/swap';
 import type { Place, Session, SetLog, SlotLog } from '../core/types';
 import { local } from './platform';
 import { restOver, restStart, restStop } from './notifier';
@@ -20,10 +23,14 @@ export function adviceFor(exId: string, lo: number, hi: number, ignore?: Session
   return suggest(exId, lo, hi, historyOf(exId, s.sessions, ignore), s.profile, today(), lastSessionDay(s.sessions));
 }
 const blankSets = (exId: string, n: number, a: Suggestion): SetLog[] => {
-  const t = exercise(exId).kind === 'time';
-  return Array.from({ length: n }, () => ({ done: false, ...(a.kg !== undefined ? { kg: a.kg } : {}), ...(a.band ? { band: a.band } : {}), ...(t ? { secs: a.target } : { reps: a.target }) }));
+  const e = exercise(exId), key = counts(e).key, s = state();
+  // Weight and band: the same band as last time, or your lightest to start with.
+  if (e.plusBand) { const was = historyOf(exId, s.sessions)[0]?.log.sets.find((x) => x.band)?.band, l = bandLadder(s.profile.bands); a = { ...a, band: was ?? l[e.pattern === 'squat' || e.pattern === 'hinge' || e.pattern === 'glute' ? Math.min(2, l.length - 1) : 0] }; }
+  // Carries and sleds: the weight from last time.
+  if (e.loaded) a = { ...a, kg: historyOf(exId, s.sessions)[0]?.log.sets.find((x) => x.kg)?.kg };
+  return Array.from({ length: n }, () => ({ done: false, ...(a.kg !== undefined ? { kg: a.kg } : {}), ...(a.band ? { band: a.band } : {}), [key]: a.target }));
 };
-const makeSlot = (r: ReadySlot): SlotLog => ({ slot: r.from, exercise: r.ex, lo: r.lo, hi: r.hi, rest: r.rest, sets: blankSets(r.ex, r.sets, adviceFor(r.ex, r.lo, r.hi)) });
+const makeSlot = (r: ReadySlot): SlotLog => ({ slot: r.from, exercise: r.ex, lo: r.lo, hi: r.hi, rest: r.rest, ...(r.how ? { how: r.how } : {}), sets: blankSets(r.ex, r.sets, adviceFor(r.ex, r.lo, r.hi)) });
 
 export function readyDay(place: Place, energy: 1 | 2 | 3, dayId?: string) {
   const s = state(), pl = plan(s.profile.plan);
@@ -36,10 +43,11 @@ function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: s
   put('checkin:' + today(), 'checkin', { day: today(), place, energy });
   put(uid(), 'session', { day: today(), start: now, status: 'active', light: !!state().profile.lighterUntil && state().profile.lighterUntil! > today(), ...about, place, energy, slots, lastTouch: now });
 }
+const light = (place: Place, ex: string) => { const e = exercise(ex); return (place === 'none' || place === 'bands') && isLightKit(e) ? howFor(e) : undefined; };
 /** A workout that isn't from a plan: empty, built for you, or one you've done before. */
 export function startFree(place: Place, name: string, slots: PlanSlot[]): void {
   if (state().active) return;
-  open(place, 2, { plan: '', planDay: '', name }, slots.map((s) => makeSlot({ ...s, from: s.ex })));
+  open(place, 2, { plan: '', planDay: '', name }, slots.map((s) => makeSlot({ ...s, from: s.ex, how: light(place, s.ex) })));
 }
 export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): void {
   const s = state();
@@ -94,8 +102,8 @@ export function setRange(i: number, x: Partial<Pick<SlotLog, 'lo' | 'hi' | 'rest
   editSlot(i, (l) => {
     const n = { ...l, ...x };
     if (n.lo > n.hi) { if ('lo' in x) n.hi = n.lo; else n.lo = n.hi; }
-    const a = adviceFor(l.exercise, n.lo, n.hi, state().active ?? undefined), t = exercise(l.exercise).kind === 'time';
-    return { ...n, sets: l.sets.map((s) => (s.done || !('lo' in x || 'hi' in x) ? s : { ...s, ...(t ? { secs: a.target } : { reps: a.target }) })) };
+    const a = adviceFor(l.exercise, n.lo, n.hi, state().active ?? undefined), key = counts(exercise(l.exercise)).key;
+    return { ...n, sets: l.sets.map((s) => (s.done || !('lo' in x || 'hi' in x) ? s : { ...s, [key]: a.target })) };
   });
 }
 export const nameSession = (name: string) => edit((s) => ({ ...s, name }));
@@ -109,10 +117,10 @@ export function swapSlot(i: number, to: string, why: Why): string | undefined {
   let { lo, hi, rest } = l;
   if (e.range) [lo, hi] = e.range;
   else if (e.kind === 'time' && from.kind !== 'time') { lo = 20; hi = 60; } else if (from.kind === 'time' && e.kind !== 'time') { lo = 10; hi = 15; }
-  else if ((e.kind === 'band' || e.kind === 'bodyweight') && lo < 10) { lo = 10; hi = 20; rest = Math.min(rest, 75); }
+  else if (isLightKit(e) && !(isPack(e) && isPack(from)) && lo < 10) { lo = 10; hi = 20; rest = Math.min(rest, 75); }
   const done = l.sets.filter((s) => s.done);
   const left = Math.max(1, l.sets.length - done.length);
-  const fresh: SlotLog = { slot: l.slot, exercise: to, lo, hi, rest, reason: why, sets: blankSets(to, left, adviceFor(to, lo, hi)) };
+  const fresh: SlotLog = { slot: l.slot, exercise: to, lo, hi, rest, reason: why, how: light(a.place, to), sets: blankSets(to, left, adviceFor(to, lo, hi)) };
   edit((s) => ({ ...s, slots: s.slots.flatMap((x, k) => (k !== i ? [x] : done.length ? [{ ...x, sets: done }, fresh] : [fresh])) }));
   if (why === 'hurts') setProfile({ avoid: { ...st.profile.avoid, [l.exercise]: addDays(today(), 14) } });
   // "Not here" means this gym never has it, so remember. "Taken" is only today.
@@ -122,6 +130,8 @@ export function swapSlot(i: number, to: string, why: Why): string | undefined {
     return kit ? ALL_EQUIPMENT.find((x) => x.id === kit)!.name : undefined;
   }
 }
+export const noteSlot = (i: number, note: string) => editSlot(i, (l) => ({ ...l, note: note || undefined }));
+export function noteSession(id: string, note: string) { const s = state().get('session', id); if (s) put(id, 'session', { ...s, note: note || undefined }); }
 export function setMood(which: 'moodBefore' | 'moodAfter', v: number, id?: string) {
   if (!id) return edit((s) => ({ ...s, [which]: v }));
   const s = state().get('session', id);

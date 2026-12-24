@@ -59,8 +59,8 @@ describe('building a session', () => {
     expect(buildDay(PLANS[0].list[0], 'gym', 2, p, T).some((x) => x.ex === 'squat')).toBe(false);
     expect(buildDay(PLANS[0].list[0], 'gym', 2, p, addDays(T, 14))[0].ex).toBe('squat');
   });
-  it('trims for low energy and lazy days', () => {
-    expect(buildDay(PLANS[0].list[0], 'gym', 1, profile(), T)[0].sets).toBe(2);
+  it('trims for quick and lazy days', () => {
+    expect(buildDay(PLANS[0].list[0], 'gym', 1, profile(), T).map((x) => x.sets)).toEqual([3, 2, 2, 2, 2]);
     const l = buildDay(PLANS[1].list[0], 'lazy', 2, profile(), T);
     expect(l.length).toBeLessThanOrEqual(5);
     expect(l.every((x) => x.sets === 2)).toBe(true);

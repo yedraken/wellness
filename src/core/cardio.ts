@@ -23,6 +23,9 @@ export const CARDIO_KINDS: CardioKind[] = [
   { id: 'hike', name: 'Hike', far: true, tires: { quads: 0.5, glutes: 0.5, calves: 0.5 } },
   { id: 'yoga', name: 'Yoga or stretching', tires: {} },
 ];
+/** What it leaves tired: what you said it worked, or else the usual for that kind. */
+export const tiresOf = (c: Pick<Cardio, 'what' | 'main' | 'help'>): Partial<Record<Muscle, number>> =>
+  c.main?.length || c.help?.length ? Object.fromEntries([...(c.help ?? []).map((m) => [m, 0.4]), ...(c.main ?? []).map((m) => [m, 1])]) : CARDIO_KINDS.find((k) => k.id === c.what)?.tires ?? {};
 /** Anything typed in by hand is kept under its own name. */
 export const cardioName = (what: string): string => CARDIO_KINDS.find((c) => c.id === what)?.name ?? what;
 export const EFFORTS: { id: 1 | 2 | 3; name: string; hint: string }[] = [

@@ -26,24 +26,32 @@ export const muscleName = (m: Muscle) => MUSCLES.find((x) => x.id === m)?.name ?
 export type Pattern =
   | 'hpush' | 'ipush' | 'vpush' | 'fly' | 'hpull' | 'vpull' | 'lateral' | 'reardelt' | 'curl' | 'triceps' | 'grip'
   | 'squat' | 'lunge' | 'legext' | 'hinge' | 'legcurl' | 'glute' | 'calf' | 'abs' | 'carry' | 'backext'
-  | 'shrug' | 'adduct' | 'abduct' | 'side' | 'power';
+  | 'shrug' | 'adduct' | 'abduct' | 'side' | 'power' | 'other';
 export const PATTERNS: { id: Pattern; name: string }[] = [
   { id: 'hpush', name: 'Press forwards' }, { id: 'ipush', name: 'Press up at an angle' }, { id: 'vpush', name: 'Press overhead' }, { id: 'fly', name: 'Chest fly' },
   { id: 'hpull', name: 'Row' }, { id: 'vpull', name: 'Pull down or pull up' }, { id: 'lateral', name: 'Raise to the side' }, { id: 'reardelt', name: 'Rear shoulder' }, { id: 'shrug', name: 'Shrug' },
   { id: 'curl', name: 'Curl' }, { id: 'triceps', name: 'Straighten the arm' }, { id: 'grip', name: 'Grip or forearm' }, { id: 'squat', name: 'Squat' }, { id: 'lunge', name: 'Lunge or step' }, { id: 'legext', name: 'Straighten the knee' },
   { id: 'hinge', name: 'Hip hinge' }, { id: 'legcurl', name: 'Leg curl' }, { id: 'glute', name: 'Hip thrust or kickback' }, { id: 'abduct', name: 'Legs apart' }, { id: 'adduct', name: 'Legs together' }, { id: 'calf', name: 'Calf raise' },
-  { id: 'abs', name: 'Abs' }, { id: 'side', name: 'Side bend or twist' }, { id: 'backext', name: 'Lower back' }, { id: 'carry', name: 'Carry' }, { id: 'power', name: 'Throw, jump or swing' },
+  { id: 'abs', name: 'Abs' }, { id: 'side', name: 'Side bend or twist' }, { id: 'backext', name: 'Lower back' }, { id: 'carry', name: 'Carry' }, { id: 'power', name: 'Throw, jump or swing' }, { id: 'other', name: 'None of these' },
 ];
 
 /** How the load works, which decides how it progresses. */
 export type LoadKind = 'barbell' | 'dumbbell' | 'machine' | 'band' | 'bodyweight' | 'time';
 
-export type Place = 'gym' | 'bands' | 'none' | 'lazy';
+export type Place = 'gym' | 'mix' | 'bands' | 'none' | 'lazy';
 export const PLACES: { id: Place; name: string; hint: string }[] = [
   { id: 'gym', name: 'My gym', hint: 'Uses the kit your gym has' },
-  { id: 'bands', name: 'Bands', hint: 'Your loop bands, anywhere' },
-  { id: 'none', name: 'No kit', hint: 'Bodyweight only, full length' },
+  { id: 'mix', name: 'Mix', hint: 'Your kit and your bands together, often in the same exercise' },
+  { id: 'bands', name: 'Bands', hint: 'Your bands, plus what’s in the house' },
+  { id: 'none', name: 'No kit', hint: 'Your body, plus what’s in the house' },
   { id: 'lazy', name: 'Lazy', hint: 'About 15 minutes, nothing to set up' },
+];
+
+/** The same workout, three sizes. Saved as `energy`, which is what the choice used to be called. */
+export const LENGTHS: { id: 1 | 2 | 3; name: string; hint: string }[] = [
+  { id: 1, name: 'Quick', hint: 'Short on time or energy. Every main muscle still gets hit, with fewer sets and shorter rests' },
+  { id: 2, name: 'Normal', hint: 'The plan as it’s written' },
+  { id: 3, name: 'Long', hint: 'An extra set on your two big lifts, and two more exercises for what got the least' },
 ];
 
 export interface Exercise {
@@ -53,6 +61,11 @@ export interface Exercise {
   primary: Muscle[];
   secondary: Muscle[];
   kind: LoadKind;
+  /** Timed ones: counted in metres rather than seconds, and done with a weight. */
+  far?: boolean;
+  loaded?: boolean;
+  /** Anything else you say it works that isn't one of the muscles here, such as shins. */
+  also?: string;
   /** Any one of these sets of equipment is enough. An empty set means nothing is needed. */
   needs: string[][];
   cues: string[];
@@ -70,6 +83,8 @@ export interface Exercise {
   note?: string;
   /** Which moving picture to show. Worked out from the movement if it isn't set. */
   move?: string;
+  /** Uses a band on top of the weight, so a set has both. */
+  plusBand?: boolean;
   /** Made by the person using the app. */
   own?: boolean;
 }
@@ -94,6 +109,8 @@ export interface SetLog {
   band?: BandLoad;
   reps?: number;
   secs?: number;
+  /** Metres, for carries, sleds and anything else you count by distance. */
+  m?: number;
   /** Reps left in reserve: 0, 1, 2, 3 (3 = "3 or more"). */
   rir?: number;
   warmup?: boolean;
@@ -109,6 +126,10 @@ export interface SlotLog {
   rest: number;
   sets: SetLog[];
   reason?: string;
+  /** How to make light kit hard enough: see HOW in ladder.ts. */
+  how?: string;
+  /** Your own note about this exercise on the day. */
+  note?: string;
   skipped?: boolean;
 }
 
@@ -157,6 +178,12 @@ export interface Profile {
   trainDays: number[]; // 0 = Sunday
   bands: Band[];
   hasAnchor: boolean;
+  /** Things around the house that count as kit. Not set means the usual ones. */
+  house?: string[];
+  /** How strong you are at bodyweight moves: picks where to start on each ladder. */
+  level?: 1 | 2 | 3;
+  /** How long you usually go for: 1 quick, 2 normal, 3 long. */
+  length?: 1 | 2 | 3;
   /** The gym you're using now. */
   gym: Gym;
   gymId: string;
@@ -200,7 +227,7 @@ export interface Mind { day: string; what: string; secs: number; before?: number
 export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean; /** The length you set, if you set one. */ mins?: number; early?: boolean; /** Deep focus was on, and how often you drifted. */ deep?: boolean; strays?: number }
 /** Something that popped up while studying, parked for later. */
 export interface Thought { day: string; text: string }
-export interface Cardio { day: string; start: number; what: string; mins: number; km?: number; effort?: 1 | 2 | 3; kcal?: number; bpm?: number; note?: string }
+export interface Cardio { day: string; start: number; what: string; mins: number; km?: number; effort?: 1 | 2 | 3; kcal?: number; bpm?: number; note?: string; /** What it worked, when you said so. */ main?: Muscle[]; help?: Muscle[] }
 /** How a muscle feels, when you'd rather overrule the estimate. */
 export interface Sore { muscle: Muscle; feel: 'sore' | 'fine'; at: number }
 export interface Checkin { day: string; place: Place; energy: 1 | 2 | 3 }

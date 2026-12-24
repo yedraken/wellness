@@ -1,3 +1,4 @@
+import { amount, counts } from './amount';
 import { addDays, dayKey, daysBetween, weekStart } from './dates';
 import { exercise } from './exercises';
 import { bandKey } from './loads';
@@ -81,8 +82,10 @@ export function prs(session: Session, sessions: Session[]): Pr[] {
     const e = exercise(l.exercise);
     const max = (a: number[]) => Math.max(0, ...a);
     if (e.kind === 'time') {
-      const n = max(now.map((s) => s.secs ?? 0));
-      if (n > max(old.map((s) => s.secs ?? 0))) out.push({ exercise: e.id, text: `${n} seconds` });
+      const n = max(now.map((s) => amount(e, s))), kg = max(now.map((s) => s.kg ?? 0));
+      if (kg > max(old.map((s) => s.kg ?? 0)) && old.some((s) => s.kg)) out.push({ exercise: e.id, text: `${kg} kg, your heaviest yet` });
+      // Going longer with less weight isn't a best.
+      else if (n > max(old.map((s) => amount(e, s))) && kg >= max(old.map((s) => s.kg ?? 0))) out.push({ exercise: e.id, text: `${n} ${counts(e).unit}` });
     } else if (e.kind === 'bodyweight') {
       const n = max(now.map((s) => s.reps ?? 0));
       if (n > max(old.map((s) => s.reps ?? 0))) out.push({ exercise: e.id, text: `${n} reps` });

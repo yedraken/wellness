@@ -1,4 +1,4 @@
-import { CARDIO_KINDS } from './cardio';
+import { tiresOf } from './cardio';
 import { exercise } from './exercises';
 import { working } from './progress';
 import { MUSCLES, type Cardio, type Muscle, type Session, type Sore } from './types';
@@ -33,7 +33,7 @@ export function recovery(sessions: Session[], cardio: Cardio[], sore: Sore[], no
     for (const l of s.slots) {
       const e = exercise(l.exercise);
       for (const x of working(l)) {
-        const w = (x.rir === 0 ? 1.25 : (x.rir ?? 1) >= 3 ? 0.7 : 1) * (e.kind === 'band' || e.kind === 'bodyweight' ? 0.8 : e.kind === 'time' ? 0.5 : 1);
+        const w = (x.rir === 0 ? 1.25 : (x.rir ?? 1) >= 3 ? 0.7 : 1) * (e.kind === 'band' || e.kind === 'bodyweight' ? 0.8 : e.kind === 'time' ? (x.kg ? 0.9 : 0.5) : 1);
         e.primary.forEach((m) => { load[m] = (load[m] ?? 0) + w; sets[m] = (sets[m] ?? 0) + 1; });
         e.secondary.forEach((m) => { load[m] = (load[m] ?? 0) + w * 0.4; });
       }
@@ -42,7 +42,7 @@ export function recovery(sessions: Session[], cardio: Cardio[], sore: Sore[], no
   }
   for (const c of cardio) {
     if (c.start < from || c.start > now) continue;
-    const t = CARDIO_KINDS.find((k) => k.id === c.what)?.tires ?? {};
+    const t = tiresOf(c);
     const by = (c.mins / 30) * (c.effort === 3 ? 2.5 : c.effort === 1 ? 0.6 : 1.4);
     hits.push({ at: c.start + c.mins * 60_000, load: Object.fromEntries(Object.entries(t).map(([m, w]) => [m, w! * by])), sets: {} });
   }

@@ -20,8 +20,11 @@ function sideTable(plates: number[]): Int32Array {
   return last;
 }
 
+/** Loaded with whatever's about, so it isn't tied to the gym's dumbbells. */
+export const isPack = (e: Exercise) => e.kind === 'dumbbell' && e.needs.some((n) => n.includes('pack'));
 /** The gym as it applies to one exercise: some machines go up in their own steps. */
 export function gymFor(e: Exercise, p: Pick<Profile, 'gym' | 'prefs'>): Gym {
+  if (isPack(e)) return { ...p.gym, dbMin: 1, dbMax: 30, dbStep: p.prefs[e.id]?.step ?? 1 };
   const own = p.prefs[e.id]?.step ?? (e.needs.some((n) => n.includes('dipbelt')) ? 2.5 : undefined);
   return own && e.kind === 'machine' ? { ...p.gym, machineStep: own } : p.gym;
 }

@@ -3,7 +3,7 @@ import { exercise } from './exercises';
 import { bandLadder, rung } from './loads';
 import { historyOf, isLight, working } from './progress';
 import { counted, lighterWeekDue, sessionsIn, setsPerMuscle } from './stats';
-import { muscleName, type Exercise, type Profile, type Session, type SetLog, type SlotLog } from './types';
+import { muscleName, type Exercise, type Muscle, type Profile, type Session, type SetLog, type SlotLog } from './types';
 
 /**
  * Is the training working? Looks back over twelve weeks at every lift you repeat, says which are going up, stuck or
@@ -15,9 +15,10 @@ type Unit = 'kg' | 'band' | 'reps' | 'secs';
 const unitOf = (e: Exercise): Unit => (e.kind === 'band' ? 'band' : e.kind === 'bodyweight' ? 'reps' : e.kind === 'time' ? 'secs' : 'kg');
 /** One number for a set, so 60 kg for 8 can be compared with 65 kg for 5. Only ever used to compare a lift with itself. */
 function score(s: SetLog, u: Unit, p: Pick<Profile, 'bands'>): number {
-  if (u === 'kg') return (s.kg ?? 0) * (1 + Math.min(20, s.reps ?? 0) / 30) * ((s.reps ?? 0) > 0 ? 1 : 0);
+  if (u === 'kg') return (s.kg ?? 0) * (1 + Math.min(20, s.reps ?? 0) / 30) * ((s.reps ?? 0) > 0 ? 1 : 0) * (1 + 0.02 * Math.max(0, rung(s.band, p.bands)));
   if (u === 'band') return s.band ? Math.max(0, rung(s.band, p.bands)) * 1000 + (s.reps ?? 0) : 0;
-  return (u === 'reps' ? s.reps : s.secs) ?? 0;
+  // Heavier first, then longer or further.
+  return u === 'reps' ? s.reps ?? 0 : (s.kg ?? 0) * 1000 + (s.secs ?? s.m ?? 0);
 }
 const bestSet = (l: SlotLog, u: Unit, p: Pick<Profile, 'bands'>) => working(l).reduce((a, s) => (score(s, u, p) > score(a, u, p) ? s : a));
 export const volume = (sets: SetLog[]) => sets.reduce((a, s) => a + (s.kg ?? 0) * (s.reps ?? 0), 0);
@@ -107,7 +108,8 @@ export function versus(session: Session, sessions: Session[], p: Profile): Versu
 export function setsCsv(sessions: Session[], p: Profile): string {
   // A name starting with = or similar would be run as a formula when the file's opened.
   const q = (v: unknown) => { const t = v === undefined || v === null ? '' : String(v), s = typeof v === 'string' && /^[=+\-@\t\r]/.test(t) ? `'${t}` : t; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [['Date', 'Workout', 'Exercise', 'Set', 'Warm-up', 'Weight (kg)', 'Reps', 'Seconds', 'Band', 'Reps left', 'Weight x reps (kg)', 'Lighter week']];
-  const out: unknown[][] = [...counted(sessions)].sort((a, b) => a.start - b.start).flatMap((s) => s.slots.flatMap((l) => l.sets.filter((x) => x.done).map((x, i) => [s.day, s.name ?? '', exercise(l.exercise).name, i + 1, x.warmup ? 'yes' : '', x.kg, x.reps, x.secs, x.band ? x.band.bands.map((id) => p.bands.find((b) => b.id === id)?.name ?? id).join(' + ') + (x.band.slow ? ' (slow)' : '') : '', x.rir === 3 ? '3 or more' : x.rir, x.kg && x.reps ? Math.round(x.kg * x.reps * 100) / 100 : '', isLight(s, p) ? 'yes' : ''])));
+  const names = (l: Muscle[]) => l.map(muscleName).join(', ');
+  const rows = [['Date', 'Workout', 'Exercise', 'Set', 'Warm-up', 'Weight (kg)', 'Reps', 'Seconds', 'Band', 'Reps left', 'Weight x reps (kg)', 'Lighter week', 'Metres', 'Main muscles', 'Helping muscles', 'Notes']];
+  const out: unknown[][] = [...counted(sessions)].sort((a, b) => a.start - b.start).flatMap((s) => s.slots.flatMap((l) => l.sets.filter((x) => x.done).map((x, i) => [s.day, s.name ?? '', exercise(l.exercise).name, i + 1, x.warmup ? 'yes' : '', x.kg, x.reps, x.secs, x.band ? x.band.bands.map((id) => p.bands.find((b) => b.id === id)?.name ?? id).join(' + ') + (x.band.slow ? ' (slow)' : '') : '', x.rir === 3 ? '3 or more' : x.rir, x.kg && x.reps ? Math.round(x.kg * x.reps * 100) / 100 : '', isLight(s, p) ? 'yes' : '', x.m, names(exercise(l.exercise).primary), [names(exercise(l.exercise).secondary), exercise(l.exercise).also].filter(Boolean).join(', '), i ? '' : l.note])));
   return '\ufeff' + [...rows, ...out].map((r) => r.map(q).join(',')).join('\r\n');
 }

@@ -1,3 +1,4 @@
+import { counts } from '../core/amount';
 import { Bell, BookOpen, Droplet, Headphones, Wind } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { DAY_NAMES, dayKey, fromKey, weekStart, addDays } from '../core/dates';
@@ -7,12 +8,14 @@ import { whenText } from '../core/notify';
 import { estMinutes, plan as getPlan, sessionName } from '../core/plans';
 import { analyse } from '../core/overload';
 import { sessionsIn, streak, weeklyTarget } from '../core/stats';
-import { PLACES, type Place } from '../core/types';
+import { LENGTHS, PLACES, type Place } from '../core/types';
 import { isOn, onPlan, upcoming } from '../app/notifier';
 import { adviceFor, readyDay, startFree, startSession } from '../app/session';
 import { put, setProfile, uid, useStore, remove } from '../app/store';
 import { canNotify } from '../app/platform';
 import { WeekBar } from './art';
+import { GymSwitch, HomeKit, kitLine, KitPicker } from './Kit';
+import { BandEditor } from './Settings';
 import { Choice, Sheet, toast } from './bits';
 import { Thumb } from './Move';
 import { openPage } from './browse';
@@ -32,12 +35,12 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
   const lastPlace = st.sessions.find((s) => s.status === 'done' && s.place !== 'lazy')?.place;
   const asked = query.get('place') as Place | null;
   const [place, setPlace] = useState<Place>(asked && PLACES.some((p) => p.id === asked) ? asked : check?.place ?? lastPlace ?? 'gym');
-  const [energy, setEnergy] = useState<1 | 2 | 3>(check?.energy ?? 2);
+  const [energy, setEnergy] = useState<1 | 2 | 3>(check?.energy ?? st.profile.length ?? 2);
   const [dayId, setDay] = useState<string | undefined>(query.get('day') ?? undefined);
   const wk = sessionsIn(weekStart(today), st.training), target = weeklyTarget(st.profile), k = streak(st.training, target, today);
   const trained = wk.some((s) => s.day === today);
   const { day, slots } = readyDay(place, energy, dayId);
-  const [other, setOther] = useState(false);
+  const [other, setOther] = useState(false), [kit, setKit] = useState(false);
   const due = useMemo(() => { const v = analyse(st.training, st.profile, today).verdict; return v.kind === 'deload' ? v.reasons.join(' ') : null; }, [st, today]);
   const water = st.list('water').filter((w) => w.day === today).reduce((a, w) => a + w.ml, 0);
   const plan = useSyncExternalStore(onPlan, upcoming);
@@ -63,13 +66,14 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
             <p className="text-soft mt-0.5 mb-4">{trained ? 'You’ve trained today. This one can wait.' : isDay ? 'Today’s a training day.' : nextDay ? `Rest day. Next one’s ${DAY_NAMES[fromKey(nextDay).getDay()]}, or go now if you fancy it.` : ''}</p>
             <div className="grid gap-3 mb-3">
               <Choice label="Where are you training?" value={place} onChange={setPlace} options={PLACES.map((p) => ({ id: p.id, name: p.name }))} />
-              {place !== 'lazy' && <Choice label="How much energy have you got?" value={energy} onChange={setEnergy} options={[{ id: 1, name: 'Low energy' }, { id: 2, name: 'Normal' }, { id: 3, name: 'Plenty' }]} />}
+              {place !== 'lazy' && <button className="-my-1 min-h-11 flex items-center justify-between gap-3 text-left" onClick={() => setKit(true)}><span className="text-soft min-w-0">{kitLine(place, st.profile)}</span><span className="text-link font-medium shrink-0">Change</span></button>}
+              {place !== 'lazy' && <Choice label="How long have you got?" value={energy} onChange={setEnergy} options={LENGTHS.map((l) => ({ id: l.id, name: `${l.name}, ${estMinutes(readyDay(place, l.id, dayId).slots)} min` }))} />}
             </div>
-            <p className="text-soft text-[0.9375rem]">{place === 'lazy' ? 'Two easy sets of five things, with one band and no anchor. It counts the same towards your week.' : energy === 1 ? 'One fewer set of each. Turning up is the win.' : energy === 3 ? 'Same plan. Add a set wherever you feel strong.' : PLACES.find((p) => p.id === place)!.hint + '.'}</p>
+            {(place === 'lazy' || energy !== (st.profile.length ?? 2) || energy !== 2 || place === 'mix') && <p className="text-soft text-[0.9375rem]">{place === 'lazy' ? 'Two easy sets of five things, with one band and no anchor. It counts the same towards your week.' : energy !== 2 ? LENGTHS[energy - 1].hint + '.' : PLACES.find((p) => p.id === place)!.hint + '.'}{place !== 'lazy' && energy !== (st.profile.length ?? 2) && <> <button className="underline text-link min-h-11" onClick={() => { const was = st.profile.length; setProfile({ length: energy }); toast(`${LENGTHS[energy - 1].name} is now your usual`, () => setProfile({ length: was })); }}>Make it my usual</button></>}</p>}
             <ol className="rows my-3 border-y border-line">
               {slots.map((s) => { const e = exercise(s.ex), a = adviceFor(s.ex, s.lo, s.hi); return (
                 <li key={s.ex}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => openPage('ex', s.ex, slots.map((x) => x.ex), day.name)}>
-                  <Thumb e={e} size={52} /><span className="min-w-0 flex-1"><span className="font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ' seconds' : ''}{e.sides ? ' each side' : ''}</span></span>
+                  <Thumb e={e} size={52} /><span className="min-w-0 flex-1"><span className="font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ` ${counts(e).unit}` : ''}{e.sides ? ' each side' : ''}</span></span>
                   <span className="text-right shrink-0 max-w-[45%]">{a.kg !== undefined ? <span className="num">{a.kg} kg</span> : a.band ? <span className="font-medium">{bandLabel(a.band, st.profile.bands)}</span> : e.kind === 'time' ? <span className="num">{a.target} s</span> : e.kind === 'bodyweight' ? <span className="num">{a.target} reps</span> : <span className="text-soft">Find your weight</span>}
                     {a.move === 'up' && <span className="block text-good text-[0.9375rem] font-semibold">Going up</span>}{a.move === 'back' && <span className="block text-soft text-[0.9375rem]">Easing back</span>}</span>
                 </button></li>); })}
@@ -81,6 +85,7 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
           {due && !st.active && <div className="panel mt-6"><h3 className="h-sec">Time for a lighter week?</h3><p className="mt-1 mb-3">{due} Seven days of fewer sets and about 10% less weight lets your joints catch up.</p><button className="btn btn-sm" onClick={() => { setProfile({ lighterUntil: addDays(today, 7) }); toast('Lighter week on until ' + DAY_NAMES[fromKey(addDays(today, 7)).getDay()], () => setProfile({ lighterUntil: undefined })); }}>Start a lighter week</button></div>}
           {st.profile.lighterUntil && st.profile.lighterUntil > today && <p className="mt-4 text-soft">Lighter week until {DAY_NAMES[fromKey(st.profile.lighterUntil).getDay()]}. <button className="underline text-link min-h-11" onClick={() => setProfile({ lighterUntil: today })}>End it now</button></p>}
         </section>
+        {kit && <KitSheet place={place} onClose={() => setKit(false)} />}
         {other && <OtherSheet current={day.id} place={place} onDay={setDay} onClose={() => setOther(false)} go={go} />}
         <aside className="grid gap-7">
           <section>
@@ -100,6 +105,11 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
       </div>
     </div>
   );
+}
+/** What today's workout can use, for wherever you've said you are. */
+export function KitSheet({ place, onClose }: { place: Place; onClose: () => void }) {
+  const gym = place === 'gym' || place === 'mix', bands = place === 'mix' || place === 'bands';
+  return <Sheet title="What have you got?" onClose={onClose}><div className="grid gap-7">{gym && <><GymSwitch /><KitPicker /></>}{bands && <section><h3 className="h-sec mb-1">Bands</h3><BandEditor /></section>}{!gym && <HomeKit />}</div></Sheet>;
 }
 /** Everything that isn't "today's plan": another day, one built for you, a blank one, or cardio. */
 function OtherSheet({ current, place, onDay, onClose, go }: { current: string; place: Place; onDay: (d: string) => void; onClose: () => void; go: (r: string) => void }) {

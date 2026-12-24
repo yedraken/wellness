@@ -1,6 +1,6 @@
 import type { Exercise, LoadKind, Muscle, Pattern } from './types';
 
-type Extra = Partial<Pick<Exercise, 'anchor' | 'lazy' | 'sides' | 'harder' | 'note' | 'move' | 'range'>>;
+type Extra = Partial<Pick<Exercise, 'plusBand' | 'anchor' | 'lazy' | 'sides' | 'harder' | 'note' | 'move' | 'range'>>;
 const list: Exercise[] = [];
 const M = (s: string) => (s ? (s.split(' ') as Muscle[]) : []);
 /** needs: "a+b|c" = (a and b) or c. "" = nothing. */
@@ -235,7 +235,7 @@ ex('stepup', 'Step-up', 'lunge', 'dumbbell', 'dumbbells+box|dumbbells+bench', 'q
 ex('smithsplit', 'Smith machine split squat', 'lunge', 'barbell', 'smith', 'quads glutes', '', ['Front foot well forward', 'Straight up and down'], { move: 'barlunge', sides: true });
 ex('sissy', 'Sissy squat', 'legext', 'bodyweight', '', 'quads', '', ['Hold a post and lean back', 'Knees go forward, hips stay straight'], { move: 'sissy' });
 ex('legext1', 'Single-leg extension', 'legext', 'machine', 'legext', 'quads', '', ['Even out a weaker side', 'Pause at the top'], { move: 'legext', sides: true });
-ex('pistol', 'Pistol squat to a box', 'lunge', 'bodyweight', 'box|bench', 'quads glutes', 'abs', ['Sit back to the box on one leg', 'Lower the box as you improve'], { range: [3, 8], move: 'pistol', sides: true });
+ex('pistol', 'Pistol squat to a box', 'lunge', 'bodyweight', 'box|bench|chair', 'quads glutes', 'abs', ['Sit back to the box on one leg', 'Lower the box as you improve'], { range: [3, 8], move: 'pistol', sides: true });
 ex('sledpush', 'Sled push', 'power', 'time', 'sled', 'quads glutes', 'calves', ['Low hands, long back', 'Short, hard steps'], { move: 'sled' });
 ex('boxjump', 'Box jump', 'power', 'bodyweight', 'box', 'quads glutes', 'calves', ['Land softly', 'Step down, don’t jump down'], { move: 'jump' });
 
@@ -250,7 +250,7 @@ ex('legcurl1', 'Single-leg curl', 'legcurl', 'machine', 'lyingcurl|legcurl', 'ha
 ex('ghr', 'Glute-ham raise', 'legcurl', 'bodyweight', 'ghd', 'hamstrings', 'glutes calves', ['Knees just behind the pad', 'Lower as slowly as you can'], { move: 'nordic' });
 ex('nordic', 'Nordic curl', 'legcurl', 'bodyweight', '', 'hamstrings', 'glutes', ['Hook your heels under something solid', 'Catch yourself with your hands'], { move: 'nordic' });
 ex('ballcurl', 'Gym ball leg curl', 'legcurl', 'bodyweight', 'gymball', 'hamstrings glutes', 'abs', ['Hips stay high', 'Pull the ball right in'], { move: 'heelcurl' });
-ex('hipthrust1', 'Single-leg hip thrust', 'glute', 'bodyweight', 'bench|box', 'glutes', 'hamstrings', ['Upper back on the bench', 'Hips level at the top'], { move: 'thrust', sides: true });
+ex('hipthrust1', 'Single-leg hip thrust', 'glute', 'bodyweight', 'bench|box|chair', 'glutes', 'hamstrings', ['Upper back on the bench', 'Hips level at the top'], { move: 'thrust', sides: true });
 ex('dbthrust', 'Dumbbell hip thrust', 'glute', 'dumbbell', 'dumbbells+bench', 'glutes', 'hamstrings', ['Dumbbell across your hips', 'Chin tucked, ribs down'], { move: 'thrust' });
 ex('kickm', 'Glute kickback machine', 'glute', 'machine', 'glutekick', 'glutes', 'hamstrings', ['Push through your heel', 'Don’t arch your back'], { move: 'kickback', sides: true });
 ex('kbswing2', 'Dumbbell swing', 'power', 'dumbbell', 'dumbbells', 'glutes hamstrings', 'lowerback', ['Snap your hips', 'Arms are just ropes'], { move: 'swing' });
@@ -266,7 +266,7 @@ ex('adductorm', 'Hip adductor machine', 'adduct', 'machine', 'adductor', 'adduct
 ex('cableadduct', 'Cable leg pull-in', 'adduct', 'machine', 'cable', 'adductors', '', ['Cuff on the near ankle', 'Pull across the front of you'], { move: 'legin', sides: true });
 ex('cossack', 'Side-to-side squat', 'adduct', 'bodyweight', '', 'adductors quads', 'glutes', ['One leg straight, toes up', 'Only as deep as feels good'], { move: 'cossack', lazy: true, sides: true });
 ex('bandcossack', 'Band side-to-side squat', 'adduct', 'band', 'loop', 'adductors quads', 'glutes', ['Stand in the loop, other end at your chest', 'Slide from side to side, chest up'], { move: 'cossack', lazy: true, sides: true });
-ex('copenhagen', 'Copenhagen plank', 'adduct', 'time', 'bench|box', 'adductors', 'obliques', ['Top leg on the bench', 'Bend that knee to make it easier'], { move: 'sideplank', sides: true });
+ex('copenhagen', 'Copenhagen plank', 'adduct', 'time', 'bench|box|chair', 'adductors', 'obliques', ['Top leg on the bench', 'Bend that knee to make it easier'], { move: 'sideplank', sides: true });
 
 // Calves
 ex('seatedcalfm', 'Seated calf raise', 'calf', 'machine', 'seatedcalf', 'calves', '', ['Pad just above your knees', 'Full stretch every rep'], { move: 'seatedcalf' });
@@ -313,7 +313,7 @@ ex('incpushup', 'Incline push-up', 'hpush', 'bodyweight', '', 'chest', 'triceps 
 ex('widepushup', 'Wide push-up', 'hpush', 'bodyweight', '', 'chest', 'shoulders triceps', ['Hands about one and a half times shoulder width', 'Don’t let your elbows go above your shoulders'], { move: 'pushup', lazy: true });
 ex('archerpushup', 'Archer push-up', 'hpush', 'bodyweight', '', 'chest', 'triceps shoulders abs', ['Hands very wide, lower towards one hand', 'The other arm stays nearly straight'], { range: [4, 10], move: 'pushup', sides: true, note: 'The picture shows a normal push-up. Here your hands go much wider, and you lower towards one at a time.' });
 ex('plyopushup', 'Explosive push-up', 'power', 'bodyweight', '', 'chest', 'triceps shoulders', ['Push hard enough for your hands to leave the floor', 'Land with soft elbows'], { range: [5, 10], move: 'plyopush' });
-ex('elevpike', 'Feet-raised pike push-up', 'vpush', 'bodyweight', 'box|bench', 'shoulders', 'triceps', ['Feet on a chair or box, hips stacked over your hands', 'Head goes down ahead of your hands'], { range: [5, 10], move: 'pike', harder: 'handstandhold' });
+ex('elevpike', 'Feet-raised pike push-up', 'vpush', 'bodyweight', 'box|bench|chair', 'shoulders', 'triceps', ['Feet on a chair or box, hips stacked over your hands', 'Head goes down ahead of your hands'], { range: [5, 10], move: 'pike', harder: 'handstandhold' });
 ex('handstandhold', 'Handstand hold against a wall', 'vpush', 'time', '', 'shoulders', 'traps triceps abs', ['Chest to the wall is safer and straighter than back to the wall', 'Practise walking down before you need to'], { range: [10, 40], move: 'handstand' });
 ex('chairdip', 'Chair dip', 'triceps', 'bodyweight', '', 'triceps', 'chest shoulders', ['Put the chair against a wall', 'Stop at 90° and keep your back close to the seat'], { move: 'benchdip' });
 // Pulling without a bar
@@ -345,8 +345,60 @@ ex('jacks', 'Jumping jacks', 'power', 'time', '', 'calves shoulders', 'quads', [
 ex('highknees', 'High knees', 'power', 'time', '', 'quads', 'calves abs', ['Knees to hip height', 'March if you need to'], { range: [20, 45], move: 'highknees', lazy: true });
 ex('shadowbox', 'Shadow boxing', 'power', 'time', '', 'shoulders', 'obliques triceps', ['Turn your hip into each punch', 'Hands back to your chin'], { range: [60, 120], move: 'punch', lazy: true });
 
+// ═════════════ Version 1.8: real loads from what's in the house, and bands added to weights
+// A rucksack is a weight you can add to a kilo at a time, which is what bodyweight training usually lacks.
+const PACK = 'Fill it with books or bottles, and tighten the straps so nothing shifts';
+ex('packsquat', 'Rucksack squat', 'squat', 'dumbbell', 'pack', 'quads glutes', 'abs', [PACK, 'Hug it to your chest and sit between your knees'], { move: 'goblet' });
+ex('packlunge', 'Rucksack split squat', 'lunge', 'dumbbell', 'pack', 'quads glutes', 'hamstrings', ['Hug it to your chest or wear it', 'Straight down, most of your weight on the front foot'], { move: 'lunge', sides: true });
+ex('chairbss', 'Chair split squat', 'lunge', 'dumbbell', 'chair+pack', 'quads glutes', 'hamstrings', ['Back foot on a chair or sofa, rucksack against your chest', 'Start with it empty. This one’s hard'], { move: 'bss', sides: true });
+ex('packrdl', 'Rucksack Romanian deadlift', 'hinge', 'dumbbell', 'pack', 'hamstrings glutes', 'lowerback forearms', ['Hold it by the straps or the sides', 'Hips back until your hamstrings pull, back flat'], { move: 'hinge' });
+ex('packsldl', 'One-leg rucksack deadlift', 'hinge', 'dumbbell', 'pack', 'hamstrings glutes', 'lowerback', ['Touch a wall for balance', 'Reach your back leg long as you lower'], { move: 'sldl', sides: true });
+ex('packthrust', 'Rucksack hip thrust', 'glute', 'dumbbell', 'chair+pack', 'glutes', 'hamstrings', ['Upper back on the sofa, rucksack on your hips', 'Pause for two seconds at the top'], { move: 'thrust' });
+ex('packcalf', 'One-leg rucksack calf raise', 'calf', 'dumbbell', 'pack', 'calves', '', ['Wear it, and stand on a step with your heel hanging off', 'All the way down, pause, all the way up'], { sides: true });
+ex('packpushup', 'Rucksack push-up', 'hpush', 'dumbbell', 'pack', 'chest', 'triceps shoulders abs', ['Wear it high on your back, straps tight', 'Chest to a fist off the floor'], { move: 'pushup' });
+ex('packpress', 'Rucksack overhead press', 'vpush', 'dumbbell', 'pack', 'shoulders', 'triceps abs', ['Hold it by the sides at your collarbone', 'Press up without leaning back'], { move: 'ohp' });
+ex('packrow', 'One-arm rucksack row', 'hpull', 'dumbbell', 'pack', 'lats upperback', 'biceps reardelts', ['Other hand on a chair, back flat', 'Hold the top handle and pull your elbow to your hip'], { move: 'onearmrow', sides: true });
+ex('packbentrow', 'Bent-over rucksack row', 'hpull', 'dumbbell', 'pack', 'upperback lats', 'biceps lowerback reardelts', ['Hold both straps, chest nearly level with the floor', 'Pull it to your stomach and squeeze for a second'], { move: 'bentrow' });
+ex('packpullover', 'Rucksack pullover', 'vpull', 'dumbbell', 'pack', 'lats', 'chest triceps', ['Lie on the floor or across a sofa, arms nearly straight', 'Lower it behind your head until you feel a stretch, then pull it over'], { move: 'pullover' });
+ex('packcurl', 'Rucksack curl', 'curl', 'dumbbell', 'pack', 'biceps', 'forearms', ['Hold it by the straps or the top handle', 'Elbows still, three seconds down'], { move: 'curl' });
+ex('packhammer', 'One-arm rucksack curl', 'curl', 'dumbbell', 'pack', 'biceps forearms', '', ['Hold the top handle, thumb up', 'Keep your upper arm against your side'], { move: 'curl', sides: true });
+ex('packext', 'Overhead rucksack extension', 'triceps', 'dumbbell', 'pack', 'triceps', '', ['Hold it behind your head by the top handle', 'Elbows point up, straighten all the way'], { move: 'overheadext' });
+ex('packshrug', 'Rucksack shrug', 'shrug', 'dumbbell', 'pack', 'traps', 'forearms', ['Hold it in front by the straps', 'Shoulders straight up, hold for two seconds'], { move: 'shrug' });
+ex('packupright', 'Rucksack upright row', 'shrug', 'dumbbell', 'pack', 'traps shoulders', 'biceps', ['Hold it by the top, close to you', 'Lead with your elbows, no higher than your shoulders'], { move: 'uprightrow' });
+ex('packcarry', 'One-sided rucksack carry', 'carry', 'time', 'pack', 'obliques forearms', 'traps', ['Carry it in one hand by the top handle', 'Walk tall. Don’t let it pull you over'], { move: 'carry', sides: true, range: [30, 60] });
+ex('packtwist', 'Rucksack twist', 'side', 'dumbbell', 'pack', 'obliques', 'abs', ['Sit back until your stomach works', 'Turn your ribs, not only your arms'], { move: 'twist' });
+ex('packgm', 'Rucksack good morning', 'backext', 'dumbbell', 'pack', 'lowerback hamstrings', 'glutes', ['Wear it or hug it to your chest', 'Bow with a flat back, soft knees'], { move: 'goodmorning' });
+ex('tablerow', 'Table row', 'hpull', 'bodyweight', 'table', 'upperback lats', 'biceps reardelts forearms', ['Lie under a heavy table and hold the edge', 'Lean on it hard first to check it can’t tip or slide', 'Body straight, pull your chest to the edge'], { move: 'invrow', range: [6, 15] });
+ex('towelcurl', 'Towel curl', 'curl', 'bodyweight', '', 'biceps', 'forearms', ['Foot in the loop of a towel, hold both ends', 'Push down with your leg so every rep takes three seconds each way'], { move: 'curl', sides: true, range: [8, 12] });
+ex('bottlelat', 'Bottle side raise', 'lateral', 'bodyweight', 'bottles', 'shoulders', '', ['A full bottle in each hand, lead with your elbows', 'Two-litre ones if they’re easy'], { move: 'lateral', range: [15, 30] });
+ex('bottlerear', 'Bottle reverse fly', 'reardelt', 'bodyweight', 'bottles', 'reardelts', 'upperback', ['Bend until your chest faces the floor', 'Little fingers lead, squeeze for a second'], { move: 'rearfly', range: [15, 25] });
+ex('negpullup', 'Lowering pull-up', 'vpull', 'bodyweight', 'pullupbar', 'lats', 'biceps upperback forearms', ['Step up on a chair so your chin’s over the bar', 'Lower for five seconds, then step back up'], { move: 'pullup', range: [3, 8], harder: 'pullup' });
+ex('bwstepup', 'Step-up', 'lunge', 'bodyweight', 'chair|box', 'quads glutes', 'hamstrings', ['Use a chair that can’t slide, or the stairs two at a time', 'Push through the top foot, not the bottom one'], { move: 'stepup', sides: true, range: [8, 15] });
+
+// Weight and band together. The weight's heaviest at the bottom and the band's hardest at the top, so it's hard all the way.
+const BOTH = 'Pick a light band and keep to it, so the weight tells you how you’re doing';
+ex('benchb', 'Bench press with a band', 'hpush', 'barbell', 'barbell+bench+rack+loop|barbell+incline+rack+loop', 'chest', 'triceps shoulders', ['Loop a band round each end of the bar and something heavy on the floor below, the same both sides', 'Set the safety bars, and start 20% lighter than usual', BOTH], { move: 'bench', plusBand: true });
+ex('dbbenchb', 'Dumbbell press with a band', 'hpush', 'dumbbell', 'dumbbells+loop', 'chest', 'triceps shoulders', ['Band across your upper back, an end in each hand with the dumbbell', 'On a bench or the floor', BOTH], { move: 'bench', plusBand: true });
+ex('incdbb', 'Incline dumbbell press with a band', 'ipush', 'dumbbell', 'dumbbells+incline+loop', 'chest', 'shoulders triceps', ['Band across your upper back, an end in each hand with the dumbbell', 'Bench at about 30°', BOTH], { move: 'incline', plusBand: true });
+ex('dbohpb', 'Dumbbell overhead press with a band', 'vpush', 'dumbbell', 'dumbbells+loop', 'shoulders', 'triceps abs', ['Stand on the band, an end in each hand with the dumbbell', 'Ribs down, press straight up', BOTH], { move: 'ohp', plusBand: true });
+ex('dblateralb', 'Side raise with a band', 'lateral', 'dumbbell', 'dumbbells+loop', 'shoulders', '', ['Stand on your lightest band, hold it with the dumbbells', 'Stop at shoulder height', BOTH], { move: 'lateral', plusBand: true });
+ex('rowb', 'Barbell row with a band', 'hpull', 'barbell', 'barbell+loop', 'upperback lats', 'biceps lowerback reardelts', ['Stand on the band with it looped over the bar', 'Pull to your belly button and hold for a beat', BOTH], { move: 'bentrow', plusBand: true });
+ex('dbrowb', 'Dumbbell row with a band', 'hpull', 'dumbbell', 'dumbbells+loop', 'lats upperback', 'biceps reardelts', ['Stand on the band and hold the end with the dumbbell', 'Pull your elbow to your hip', BOTH], { move: 'onearmrow', sides: true, plusBand: true });
+ex('squatb', 'Back squat with a band', 'squat', 'barbell', 'barbell+rack+loop', 'quads glutes', 'hamstrings lowerback abs', ['Loop a band round each end of the bar and the bottom of the rack, the same both sides', 'Set the safety bars, and start 20% lighter than usual', BOTH], { move: 'squat', plusBand: true });
+ex('gobletb', 'Goblet squat with a band', 'squat', 'dumbbell', 'dumbbells+loop|kettlebells+loop', 'quads glutes', 'abs', ['Stand in the loop with the other end over your shoulders', 'Hold the weight at your chest', BOTH], { move: 'goblet', plusBand: true });
+ex('dblungeb', 'Split squat with a band', 'lunge', 'dumbbell', 'dumbbells+loop', 'quads glutes', 'hamstrings', ['Front foot on the band, the other end over your shoulders', 'A dumbbell in each hand', BOTH], { move: 'lunge', sides: true, plusBand: true });
+ex('rdlb', 'Romanian deadlift with a band', 'hinge', 'barbell', 'barbell+loop', 'hamstrings glutes', 'lowerback forearms', ['Stand on the band with it looped over the bar', 'Hips back, flat back, stand up hard', BOTH], { move: 'hinge', plusBand: true });
+ex('dbrdlb', 'Dumbbell deadlift with a band', 'hinge', 'dumbbell', 'dumbbells+loop', 'hamstrings glutes', 'lowerback forearms', ['Stand on the band, hold it with the dumbbells', 'Hips back until your hamstrings pull', BOTH], { move: 'hinge', plusBand: true });
+ex('hipthrustb', 'Hip thrust with a band', 'glute', 'barbell', 'barbell+bench+loop', 'glutes', 'hamstrings', ['Band over the bar, an end under each foot', 'Pause for two seconds at the top, where it’s hardest', BOTH], { move: 'thrust', plusBand: true });
+ex('dbbridgeb', 'Glute bridge with weight and band', 'glute', 'dumbbell', 'dumbbells+loop', 'glutes', 'hamstrings', ['Dumbbell on your hips, band across it and under your feet', 'Pause at the top', BOTH], { move: 'bridge', plusBand: true });
+ex('dbcurlb', 'Dumbbell curl with a band', 'curl', 'dumbbell', 'dumbbells+loop', 'biceps', 'forearms', ['Stand on the band, hold it with the dumbbells', 'Elbows still, squeeze at the top', BOTH], { move: 'curl', plusBand: true });
+ex('dbtricepsb', 'Overhead extension with a band', 'triceps', 'dumbbell', 'dumbbells+loop', 'triceps', '', ['Stand on one end, hold the other behind your head with the dumbbell', 'Elbows point up', BOTH], { move: 'overheadext', plusBand: true });
+
 export const EXERCISES: readonly Exercise[] = list;
 const byId = new Map(list.map((e) => [e.id, e]));
+// Carries and pushes are timed, but the weight matters too.
+for (const e of list) if (['farmer', 'suitcase', 'overcarry', 'sandcarry', 'packcarry', 'sledpush', 'platepinch'].includes(e.id)) e.loaded = true;
+
 let own: Exercise[] = [];
 let ownById = new Map<string, Exercise>();
 /** People's own exercises. Deleted ones are still findable, so old workouts keep their names. */

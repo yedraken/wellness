@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildWorkout, readiest, SPLITS } from '../src/core/build';
 import { activeMinutes, CARDIO_KINDS, pace } from '../src/core/cardio';
 import { addDays, at } from '../src/core/dates';
-import { ALL_EQUIPMENT, DEFAULT_GYM, GYM_PRESETS, readGym } from '../src/core/equipment';
+import { ALL_EQUIPMENT, DEFAULT_GYM, GYM_PRESETS, HOUSE, readGym } from '../src/core/equipment';
 import { allExercises, exercise, EXERCISES, setOwnExercises } from '../src/core/exercises';
 import { gymFor, nextLoad } from '../src/core/loads';
 import { parseDoc, toDoc } from '../src/core/merge';
@@ -20,10 +20,10 @@ afterEach(() => { setOwnExercises([]); setOwnPlans([]); });
 
 describe('your gym', () => {
   it('starts with everything, and every exercise can be done there or with bands', () => {
-    for (const e of EXERCISES) expect((['gym', 'bands', 'lazy'] as const).some((p) => canDo(e, p, profile())), e.id).toBe(true);
+    for (const e of EXERCISES) expect((['gym', 'bands', 'lazy', 'mix'] as const).some((p) => canDo(e, p, profile({ house: HOUSE.map((h) => h.id) }))), e.id).toBe(true);
   });
   it('only asks for kit that’s on the list, and every kind of kit is used by something', () => {
-    const ids = new Set([...ALL_EQUIPMENT.map((e) => e.id), 'loop', 'anchor']);
+    const ids = new Set([...ALL_EQUIPMENT.map((e) => e.id), ...HOUSE.map((e) => e.id), 'loop', 'anchor']);
     EXERCISES.forEach((e) => e.needs.flat().forEach((n) => expect(ids.has(n), `${e.id} needs ${n}`).toBe(true)));
     const used = new Set([...EXERCISES.flatMap((e) => e.needs.flat()), ...CARDIO_KINDS.map((c) => c.needs)]);
     // A pool, ropes and skipping ropes have cardio entries that don't insist on the gym having them.

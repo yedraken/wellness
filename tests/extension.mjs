@@ -23,7 +23,7 @@ const visit = async (u) => { const p = await c.newPage(); await p.goto(u, { wait
 const covered = (p) => p.evaluate(() => !!window.__wellnessCover || [...document.documentElement.children].some((e) => getComputedStyle(e).zIndex === '2147483647')).catch(() => false);
 const held = (p) => p.url().startsWith('chrome-extension://');
 
-const app = await c.newPage(); await app.goto(APP); await app.click('text=Set it up'); for (let i = 0; i < 3; i++) await app.click('button:has-text("Next")'); await app.click('button:has-text("Not now"), button:has-text("Finish")');
+const app = await c.newPage(); await app.goto(APP); await app.click('text=Set it up'); for (let i = 0; i < 3; i++) await app.click('role=button[name="Next"]'); await app.click('button:has-text("Not now"), button:has-text("Finish")');
 await app.goto(`${APP}#/study`);
 const typing = await visit('http://social.test/'); await typing.fill('#t', 'half a message');
 

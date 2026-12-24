@@ -36,7 +36,7 @@ createInterface({ input: spy.stdout }).on('line', (l) => { const m = JSON.parse(
 const isFront = (n) => front?.exe.toLowerCase() === n;
 
 const a = await _electron.launch({ executablePath: exe, args: [`--user-data-dir=${join(tmp, 'user')}`], timeout: 60_000 }), p = await a.firstWindow();
-await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")'); await p.click('button:has-text("Not now")');
+await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]'); await p.click('button:has-text("Not now")');
 await step('Starts with Windows when asked, and stops when asked', async () => {
   const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', has = () => reg('query', key, '/v', 'Wellness');
   await p.evaluate(() => window.wellnessDesk.setSettings({ login: true })); assert.match(has().stdout, /Wellness\.exe.*--hidden/); assert.equal((await p.evaluate(() => window.wellnessDesk.settings())).login, true);

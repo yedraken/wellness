@@ -1,7 +1,9 @@
+import { noPicture } from '../core/moves';
+import { counts } from '../core/amount';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayKey, niceDay } from '../core/dates';
-import { ALL_EQUIPMENT } from '../core/equipment';
+import { ALL_EQUIPMENT, HOUSE } from '../core/equipment';
 import { allExercises, exercise, findExercise } from '../core/exercises';
 import { defaultSlot, plan } from '../core/plans';
 import { historyOf, working } from '../core/progress';
@@ -25,7 +27,7 @@ export function ladder(id: string): string[] {
   for (let e = all.find((x) => x.harder === id); e && !down.includes(e.id) && !up.includes(e.id); e = all.find((x) => x.harder === down[0])) down.unshift(e.id);
   return [...down, ...up];
 }
-const PLACE_ORDER: Place[] = ['gym', 'bands', 'none', 'lazy'];
+const PLACE_ORDER: Place[] = ['gym', 'bands', 'none', 'lazy', 'mix'];
 
 /** Previous and next through whatever list you came from. Arrow keys and swiping do the same. */
 export function Pager({ kind, id, all, fallback, backTo, nameOf }: { kind: 'ex' | 'pose'; id: string; all: () => string[]; fallback: string; backTo: string; nameOf: (id: string) => string }) {
@@ -56,9 +58,9 @@ export function ExercisePage({ id, go }: { id: string; go: (r: string) => void }
   if (!e) return <div className="p-6"><p className="mb-4">That exercise isn’t here any more.</p><button className="btn" onClick={() => go('/train/exercises')}>See all exercises</button></div>;
   const h = historyOf(id, sessions), use = h.length ? usualSlot(id) : defaultSlot(e), avoided = isAvoided(id, profile, today), rungs = ladder(id), s = steps(e);
   const where = PLACE_ORDER.find((p) => canDo(e, p, p === 'bands' ? { ...profile, hasAnchor: true } : profile));
-  const kit = e.needs.map((n) => n.map((k) => (k === 'loop' ? 'A loop band' : k === 'anchor' ? 'somewhere to fix it' : ALL_EQUIPMENT.find((x) => x.id === k)?.name ?? profile.gym.extra.find((x) => x.id === k)?.name ?? 'Your own kit')).map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(' and '));
+  const kit = e.needs.map((n) => n.map((k) => (k === 'loop' ? 'A loop band' : k === 'anchor' ? 'somewhere to fix it' : ALL_EQUIPMENT.find((x) => x.id === k)?.name ?? HOUSE.find((x) => x.id === k)?.name ?? profile.gym.extra.find((x) => x.id === k)?.name ?? 'Your own kit')).map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(' and '));
   const needs = kit.some((x) => !x) ? 'Nothing' : kit.slice(0, 3).map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(', or ');
-  const inside = !!active?.slots.some((l) => l.exercise === id), unit = e.kind === 'time' ? 'Seconds' : 'Reps';
+  const inside = !!active?.slots.some((l) => l.exercise === id), unit = counts(e).head;
   const fav = !!profile.prefs[id]?.fav;
   const begin = () => {
     if (inside) return go('/session');
@@ -78,7 +80,7 @@ export function ExercisePage({ id, go }: { id: string; go: (r: string) => void }
           <div className="grid grid-cols-2 gap-2 mt-3"><button className="btn btn-go" onClick={begin}>{inside ? 'Back to your workout' : active ? 'Add to workout' : 'Do it now'}</button><button className="btn" onClick={() => setDays(true)}><Plus size={18} aria-hidden="true" />Add to plan</button></div>
         </div>
         <div className="min-w-0 mt-6 pc:mt-0">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>)}<dt className="text-soft">Speed</dt><dd className="font-semibold">{tempoText(s)}</dd></dl>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>)}{!noPicture(e) && <><dt className="text-soft">Speed</dt><dd className="font-semibold">{tempoText(s)}</dd></>}</dl>
           {h.length > 0 ? <p className="mt-3">{adviceFor(id, use.lo, use.hi, active ?? undefined).why}</p> : e.kind !== 'time' && <p className="mt-3 text-soft">Pick something you could do for one to three more reps than you’re asked for.</p>}
           {e.note && <p className="mt-3">{e.note}</p>}
           <HowTo e={e} />
@@ -99,11 +101,11 @@ export function ExercisePage({ id, go }: { id: string; go: (r: string) => void }
 function Instead({ id }: { id: string }) {
   const { profile } = useStore(), today = dayKey(), e = exercise(id);
   const of = (p: Place, ok: (x: Exercise) => boolean) => alternatives(id, p, p === 'bands' ? { ...profile, hasAnchor: true } : profile, today).filter(ok).slice(0, 3);
-  const rows: [string, Exercise[]][] = [['My gym', of('gym', (x) => x.kind !== 'band' && x.kind !== 'bodyweight')], ['Bands', of('bands', (x) => x.kind === 'band')], ['No kit', of('none', () => true)]];
+  const rows: [string, Exercise[]][] = [['My gym', of('gym', (x) => x.kind !== 'band' && x.kind !== 'bodyweight')], ['With a band', of('mix', (x) => !!x.plusBand)], ['Bands', of('bands', (x) => x.kind === 'band')], ['No kit', of('none', () => true)]];
   if (!rows.some((r) => r[1].length)) return null;
   return (
     <Section title="Do this instead">
-      <div className="rows border-y border-line">{rows.map(([t, l]) => <div key={t} className="grid grid-cols-[5rem_1fr] py-1"><span className="text-soft pt-2.5">{t}</span><div>{l.length ? l.map((x) => <button key={x.id} className="block min-h-11 text-left underline decoration-line underline-offset-4" onClick={() => openPage('ex', x.id)}>{x.name}</button>) : <span className="block py-2.5">Nothing works your {muscleName(e.primary[0]).toLowerCase()} the same way</span>}</div></div>)}</div>
+      <div className="rows border-y border-line">{rows.map(([t, l]) => <div key={t} className="grid grid-cols-[6rem_1fr] py-1"><span className="text-soft pt-2.5">{t}</span><div>{l.length ? l.map((x) => <button key={x.id} className="block min-h-11 text-left underline decoration-line underline-offset-4" onClick={() => openPage('ex', x.id)}>{x.name}</button>) : <span className="block py-2.5">Nothing works your {muscleName(e.primary[0]).toLowerCase()} the same way</span>}</div></div>)}</div>
     </Section>
   );
 }
@@ -115,7 +117,7 @@ function Yours({ e }: { e: Exercise }) {
     <Section title="Your settings">
       <label className="block">Notes<input className="field mt-1" value={p.note ?? ''} placeholder="Seat on 4, narrow handle" maxLength={200} onChange={(x) => setPref(e.id, { note: x.target.value || undefined })} /></label>
       {e.kind === 'machine' && <label className="flex items-center justify-between gap-3 mt-3"><span>This one goes up by (kg)</span><NumField className="field !w-24" value={p.step} placeholder={`${profile.gym.machineStep}`} min={0.5} max={50} onChange={(v) => setPref(e.id, { step: v })} /></label>}
-      <div className="flex flex-wrap gap-2 mt-3"><button className="chip" aria-pressed={!!p.hide} onClick={() => setPref(e.id, { hide: !p.hide || undefined })}>Never suggest it</button>{e.own && <button className="chip" onClick={() => setEdit(true)}><Pencil size={16} aria-hidden="true" />Edit exercise</button>}</div>
+      <div className="flex flex-wrap gap-2 mt-3"><button className="chip" aria-pressed={!!p.hide} onClick={() => setPref(e.id, { hide: !p.hide || undefined })}>Never suggest it</button>{e.own && <button className="chip" onClick={() => setEdit(true)}><Pencil size={16} aria-hidden="true" />Edit exercise and muscles</button>}</div>
       {edit && <ExerciseForm id={e.id} onClose={() => setEdit(false)} onSaved={() => setEdit(false)} />}
     </Section>
   );

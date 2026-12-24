@@ -12,7 +12,7 @@ const contacts = () => sh('am start -a android.intent.action.VIEW -d content://c
 
 for (const c of [`appops set ${APP} GET_USAGE_STATS allow`, `appops set ${APP} SYSTEM_ALERT_WINDOW allow`, `cmd notification allow_dnd ${APP}`, `pm grant ${APP} android.permission.POST_NOTIFICATIONS`, `am force-stop ${APP}`, `am start -W -n ${APP}/.MainActivity`]) await sh(c);
 const p = await (await d.webView({ pkg: APP })).page();
-await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")'); await p.click('button:has-text("Not now")');
+await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]'); await p.click('button:has-text("Not now")');
 await p.waitForSelector('text=Coming up');
 await p.evaluate(() => { location.hash = '/study'; });
 await p.getByRole('radio', { name: 'Deep focus' }).click();

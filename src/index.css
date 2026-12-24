@@ -76,6 +76,7 @@
   .choice > button { @apply min-h-12 px-2 font-semibold; border-left: 1.5px solid var(--control); }
   .choice > button:first-child { border-left: 0; }
   .choice > button[aria-pressed='true'], .choice > button[aria-checked='true'] { background: var(--ink); color: var(--ground); }
+  .choice:has(> :nth-child(5)) > button { @apply px-0.5 text-[0.9375rem]; }
   .floor .choice > button[aria-checked='true'] { background: #e9edef; color: #23282c; }
   .choice > button:focus-visible { outline-offset: -4px; }
 

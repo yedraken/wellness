@@ -123,6 +123,15 @@ What shaped the music: a [2025 controlled study](https://pmc.ncbi.nlm.nih.gov/ar
 
 What the app may claim about focus sounds: a [2024 review of 13 studies](https://pubmed.ncbi.nlm.nih.gov/38428577/) found a small benefit from white and pink noise for people with ADHD, slightly worse results for people without it, and no studies of brown noise. The pulse follows [another 2024 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11499863/), where 16 times a second at medium strength did best for people with more ADHD-like traits. It was small, and its lead author works for Brain.fm, whose music it used. These tracks haven't been tested. Nothing here is described as treatment.
 
+### Plans and kit
+- **Coverage:** `tests/plans.test.ts` builds every plan with nine kinds of kit and fails if any muscle falls short. For plans of three days or more: 7.5 sets a week for big muscles, 4.5 for arms, rear delts, calves and abs, 1.5 for the rest. An exercise that only helps counts as half. Two-day plans need about two thirds of that.
+- **Choosing exercises:** a plan names a gym exercise. Without that kit, `src/core/ladder.ts` picks the best stand-in for the same movement from a hand-written list, at your strength level. Your own swaps always win.
+- **Mix:** real kit first, then bands, then the house. Every second exercise brings a band in; the first never does. The other choices never mix.
+- **Length:** quick keeps the fewest exercises that cover the day's main muscles (four or five; three sets of the first, two of the rest). Long adds a set to the first two and two small exercises for the day's muscles with the fewest sets. A lighter week overrides long. Saved in the old `energy` field.
+- **Your own exercises:** `src/core/guess.ts` fills in muscles from the name, unusual ones first, then the closest name in the app. It leaves them blank rather than guess from a vague word. `far` counts metres, `loaded` adds a weight to timed sets, `also` is free text for muscles the app doesn't track.
+- **Light kit:** [light and heavy sets](https://pmc.ncbi.nlm.nih.gov/articles/PMC7706639) build similar muscle when taken close to your limit, so reps go up to 10 to 20 and each exercise says how to make it hard.
+- **Splits:** [a 2024 review](https://pubmed.ncbi.nlm.nih.gov/38595233/) found no difference between splits and full body at the same weekly sets, so the choice is about days and taste.
+
 ### Rewards
 The aim is to make opening the app feel good, many times a day, without pushing anyone to overtrain, undereat or stay up.
 

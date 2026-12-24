@@ -21,6 +21,28 @@ No account, no server and no adverts. Your data stays on your devices.
 - **Every exercise has its own page:** it moves at the speed you should, says what to do at each point and when to breathe, and shows the usual mistakes beside the right way. There are easier and harder versions, stand-ins, and your own history.
 - **No kit:** choose **No kit** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
 
+## The workouts
+
+Thirteen plans for two to six days a week: full body, push/pull/legs, upper/lower, push/pull/legs/upper/lower, upper/lower/full body, push/pull, chest and back/arms/legs, torso/limbs, one muscle a day, legs and glutes first, two-day, bands only and no kit. Every one trains all 17 muscles, and **Train** shows how many sets each gets.
+
+Each time you train, say what you've got:
+
+- **My gym:** the kit you've ticked.
+- **Mix:** that kit and your bands together. The first lift stays plain, then about every other exercise adds a band, often to the same dumbbell or bar. You log the weight and the band.
+- **Bands:** bands, plus what's in the house.
+- **No kit:** your body, plus what's in the house. A rucksack of books is a weight you can add a kilo at a time, and a sturdy table is a row. Say what you have, and roughly how many push-ups you can do, under **Settings > At home**.
+- **Lazy:** about 15 minutes, nothing to set up.
+
+Pick a length as well. The time shows on each, and you can make one your usual:
+
+- **Quick**, 20 to 30 minutes: the four or five exercises that still hit the day's main muscles, with fewer sets and shorter rests.
+- **Normal**, 35 to 65 minutes: the plan as written.
+- **Long**, 50 to 80 minutes: an extra set on your two big lifts, and two more exercises for the muscles that got least.
+
+**Doing your own thing:** start a blank workout and type what you're doing. If the app doesn't have it, it guesses the muscles from the name ("tyre flip", "sled drag", "muscle-up") and you tap the body map to correct it. You can count reps, seconds or metres, with or without a weight, and add notes. It counts towards recovery, weekly sets and progress like anything else. Every finished workout shows what it trained, and if you fix an exercise's muscles later, past workouts update too. Activities such as bouldering can say what they worked as well.
+
+With light kit, each exercise says how to make it hard enough, such as pausing, one and a half reps, or dropping to an easier version on the last set.
+
 ## Is it working?
 
 Tick sets as you do them, with the weight, reps and how many you had left. **Progress > Lifting** then shows:

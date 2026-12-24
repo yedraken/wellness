@@ -1,13 +1,32 @@
 import { Check, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { ALL_EQUIPMENT, EQUIPMENT, GYM_PRESETS } from '../core/equipment';
+import { ALL_EQUIPMENT, EQUIPMENT, GYM_PRESETS, HOUSE, HOUSE_USUAL } from '../core/equipment';
 import { allExercises } from '../core/exercises';
 import { canDo } from '../core/swap';
+import type { Place, Profile } from '../core/types';
 import { addGym, removeGym, setGym, switchGym } from '../app/gyms';
 import { setProfile, uid, useStore } from '../app/store';
-import { NumField, toast } from './bits';
+import { Choice, NumField, Switch, toast } from './bits';
 
 export const kitSummary = (missing: number) => (missing === 0 ? 'Has everything' : `${ALL_EQUIPMENT.length - missing} of ${ALL_EQUIPMENT.length} kinds of kit`);
+
+/** One line saying what a workout will be built from. */
+export function kitLine(place: Place, p: Profile): string {
+  const house = HOUSE.filter((h) => (p.house ?? HOUSE_USUAL).includes(h.id)).map((h) => ({ pack: 'a rucksack', table: 'a table', chair: 'a chair', bottles: 'bottles', pullupbar: 'a pull-up bar' })[h.id]!);
+  const bands = p.bands.length ? `${p.bands.length} band${p.bands.length === 1 ? '' : 's'}${p.hasAnchor ? ' and an anchor' : ''}` : 'no bands yet', gym = p.gymName || 'My gym';
+  return place === 'gym' ? gym : place === 'mix' ? `${gym}, with ${bands}` : place === 'bands' ? [bands, ...house].join(', ') : place === 'none' ? (house.length ? `Your body, ${house.join(', ')}` : 'Only your body') : 'Nothing to set up';
+}
+/** What's in the house, and how strong you are without weights. */
+export function HomeKit() {
+  const { profile } = useStore(), have = profile.house ?? HOUSE_USUAL, lv = profile.level ?? 2;
+  return (
+    <div className="grid gap-5">
+      <fieldset><legend className="font-semibold">What’s in the house?</legend><p className="text-soft mb-2">These turn a floor workout into a proper one. Untick anything you haven’t got.</p>
+        <ul className="rows border-y border-line">{HOUSE.map((h) => <li key={h.id}><label className="flex items-center justify-between gap-4 py-2.5"><span><span className="font-medium block">{h.name}</span><span className="text-soft text-[0.9375rem]">{h.about}</span></span><Switch label={h.name} on={have.includes(h.id)} onChange={(v) => setProfile({ house: v ? [...have, h.id] : have.filter((x) => x !== h.id) })} /></label></li>)}</ul></fieldset>
+      <div><p className="font-semibold mb-2">How many good push-ups can you do?</p><Choice label="How many good push-ups can you do?" value={lv} onChange={(level) => setProfile({ level })} options={[{ id: 1, name: 'Under 8' }, { id: 2, name: '8 to 25' }, { id: 3, name: 'Over 25' }]} /><p className="text-soft text-[0.9375rem] mt-2">Decides how hard the bodyweight versions start. They get harder as you do.</p></div>
+    </div>
+  );
+}
 
 /** Which gym you're using. Each one keeps its own kit, dumbbells and plates. */
 export function GymSwitch() {
@@ -28,7 +47,7 @@ export function KitPicker() {
   const [own, setOwn] = useState('');
   const has = (id: string) => !g.missing.includes(id);
   const flip = (id: string) => setGym({ missing: has(id) ? [...g.missing, id] : g.missing.filter((x) => x !== id) });
-  const can = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', profile)).length, all = allExercises().filter((e) => e.kind !== 'band').length;
+  const can = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', profile)).length, all = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', { ...profile, gym: { ...g, missing: [] } })).length;
   const same = (m: string[]) => m.length === g.missing.length && m.every((x) => g.missing.includes(x));
   return (
     <div className="grid gap-5">

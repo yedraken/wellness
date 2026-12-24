@@ -1,6 +1,7 @@
+import { amount, counts } from './amount';
 import { addDays, daysBetween } from './dates';
 import { exercise, midName } from './exercises';
-import { bandKey, bandLabel, bandLadder, gymFor, loadAtMost, nextLoad, rung } from './loads';
+import { bandKey, bandLabel, bandLadder, gymFor, loadAtMost, nextLoad, rung, isPack } from './loads';
 import type { BandLoad, Exercise, Profile, Session, SetLog, SlotLog } from './types';
 
 export interface Past { day: string; log: SlotLog; light?: boolean }
@@ -29,7 +30,7 @@ export function historyOf(exId: string, sessions: Session[], notSession?: Sessio
 const SMALL = new Set(['lateral', 'reardelt', 'fly', 'curl', 'triceps', 'grip', 'abs']);
 const LOWER = new Set(['squat', 'hinge', 'glute']);
 const kgs = (n: number) => `${Math.round(n * 100) / 100} kg`;
-const unit = (e: Exercise) => (e.kind === 'time' ? 'seconds' : 'reps');
+const unit = (e: Exercise) => counts(e).unit;
 
 /**
  * Double progression: add reps until every set reaches the top of the range, then add load and start
@@ -54,12 +55,12 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   // If you've kept training, missing one exercise for a while (say, a lazy week) isn't time off.
   const kept = !!lastTrained && daysBetween(lastTrained, today) <= 10;
   const gap = kept ? 21 : 14, long = kept ? 42 : 28;
-  const val = (s: SetLog) => (e.kind === 'time' ? s.secs : s.reps) ?? 0;
+  const val = (s: SetLog) => amount(e, s);
 
   if (e.kind === 'time') {
     const best = Math.min(...sets.map(val));
-    if (best >= hi) return { target: hi, move: 'hold', why: `You’re holding ${hi} seconds. Keep it there and make it stricter, or swap for something harder.` };
-    return { target: Math.min(hi, Math.max(lo, best + 5)), move: 'up', why: `You held ${best} seconds on your shortest set. Aim for 5 more.` };
+    if (best >= hi) return { target: hi, move: 'hold', why: e.loaded ? `Every set reached ${hi} ${unit(e)}. Go a little heavier and start again from ${lo}.` : e.far ? `Every set reached ${hi} metres. Go faster, or rest less.` : `You’re holding ${hi} seconds. Keep it there and make it stricter, or swap for something harder.` };
+    return { target: Math.min(hi, Math.max(lo, best + 5)), move: 'up', why: e.far ? `Your shortest set was ${best} metres. Aim for 5 more.` : `You held ${best} seconds on your shortest set. Aim for 5 more.` };
   }
 
   if (e.kind === 'bodyweight') {
@@ -100,11 +101,11 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   let up = nextLoad(kg, e, gym);
   if (e.kind === 'barbell' && LOWER.has(e.pattern) && kg >= 60) { const five = nextLoad(kg + 4.999, e, gym); if ((five - kg) / kg <= 0.08) up = five; }
   const jump = (up - kg) / kg;
-  const need = jump > 0.1 ? hi + 2 : hi;
+  const need = jump > 0.1 && !isPack(e) ? hi + 2 : hi;
   const spare = atTop.every((s) => s.rir === undefined || s.rir >= 1);
   const easy = atTop.length >= 2 && atTop.every((s) => (s.rir ?? 0) >= 3) && min >= lo;
   if ((min >= need && spare) || easy) {
-    if (up === kg) return { kg, target: hi + 2, move: 'hold', why: `${kgs(kg)} is the heaviest your gym has. Add reps or slow the lowering.` };
+    if (up === kg) return { kg, target: hi + 2, move: 'hold', why: `${kgs(kg)} ${isPack(e) ? 'is about as much as a rucksack holds' : 'is the heaviest your gym has'}. Add reps or slow the lowering.` };
     return { kg: up, target: lo, move: 'up', why: easy && min < need ? `Last time felt easy, so go up to ${kgs(up)}.` : `Every set hit ${need}. Go up to ${kgs(up)}.` };
   }
   if (min >= hi && need > hi) return { kg, target: need, move: 'hold', why: `The next weight up is a big jump (${Math.round(jump * 100)}%). Get to ${need} reps first.` };
@@ -121,6 +122,7 @@ function first(e: Exercise, lo: number, p: Profile): Suggestion {
     const i = SMALL.has(e.pattern) ? 0 : Math.floor((l.length - 1) / 2);
     return { band: l[i], target: lo, move: 'first', why: 'First time. If you could do 5 more at the end, use the next band up.' };
   }
+  if (e.far || e.loaded) return { target: lo, move: 'first', why: `First time. ${e.loaded ? 'Start with a weight you could keep moving with' : 'Go at a pace you could keep up'} for about twice as ${e.far ? 'far' : 'long'}.` };
   if (e.kind === 'bodyweight' || e.kind === 'time') return { target: lo, move: 'first', why: `First time. Stop with about two ${e.kind === 'time' ? 'breaths' : 'reps'} left in you.` };
   return { target: lo, move: 'first', why: `First time. Find a weight you could lift about ${lo + 2} times, then do ${lo}.` };
 }

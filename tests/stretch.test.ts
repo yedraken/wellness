@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exercise, EXERCISES } from '../src/core/exercises';
 import { EXTRA, frame, misses, MOVES } from '../src/core/moves';
+import { HOUSE } from '../src/core/equipment';
 import { PLANS } from '../src/core/plans';
 import { POSES } from '../src/core/poses';
 import { AREAS, areaTime, areasWorked, asPicture, buildRoutine, minutesOf, mirrored, neediest, routineSecs, ROUTINES, stepsOf, STRETCHES, stretch, TESTS, weekly, type Area } from '../src/core/stretch';
@@ -72,7 +73,7 @@ describe('no kit', () => {
   const p = profile();
   it('has something for every big muscle, and never asks for a band or a bar', () => {
     const l = EXERCISES.filter((e) => canDo(e, 'none', p));
-    expect(l.length).toBeGreaterThan(50); expect(l.every((e) => e.kind !== 'band' && e.needs.some((n) => !n.length))).toBe(true);
+    expect(l.length).toBeGreaterThan(50); expect(l.every((e) => e.kind !== 'band' && e.needs.some((n) => n.every((x) => HOUSE.some((h) => h.id === x))))).toBe(true);
     for (const m of ['chest', 'lats', 'upperback', 'shoulders', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'obliques', 'lowerback', 'reardelts'] as const) expect(l.some((e) => e.primary.includes(m)), m).toBe(true);
   });
   it('turns any plan into a full no-kit workout, and its own plan needs no swapping', () => {

@@ -7,7 +7,7 @@ import { isAndroid, isDesktop, isPreview, local } from '../app/platform';
 import { setSound, soundOn } from '../app/sound';
 import { endSample, eraseAll, isSample, setPref, setProfile, startSample, uid, useStore } from '../app/store';
 import { Choice, Page, Sheet, Switch, toast } from './bits';
-import { GymSwitch, KitPicker, kitSummary } from './Kit';
+import { GymSwitch, HomeKit, kitLine, KitPicker, kitSummary } from './Kit';
 
 export function BandEditor() {
   const { profile } = useStore();
@@ -22,7 +22,7 @@ export function BandEditor() {
 }
 export function Settings({ go }: { go: (r: string) => void }) {
   const { profile } = useStore();
-  const [sheet, setSheet] = useState<'gym' | 'bands' | 'erase' | null>(null);
+  const [sheet, setSheet] = useState<'gym' | 'bands' | 'home' | 'erase' | null>(null);
   const [theme, setT] = useState(local.get<'auto' | 'light' | 'dark'>('theme', 'auto')); const [snd, setSnd] = useState(soundOn());
   const file = useRef<HTMLInputElement>(null);
   const avoid = Object.entries(profile.avoid).filter(([, d]) => d > dayKey());
@@ -34,6 +34,7 @@ export function Settings({ go }: { go: (r: string) => void }) {
           <section><h2 className="h-sec mb-1">Your kit</h2><div className="rows border-y border-line">
             <button className="w-full py-3 text-left" onClick={() => setSheet('gym')}><span className="font-semibold block">{profile.gymName || 'My gym'}</span><span className="text-soft">{kitSummary(profile.gym.missing.length)}{profile.gyms.length ? `, and ${profile.gyms.length} other gym${profile.gyms.length === 1 ? '' : 's'}` : ''}</span></button>
             <button className="w-full py-3 text-left" onClick={() => setSheet('bands')}><span className="font-semibold block">Loop bands</span><span className="text-soft">{profile.bands.map((b) => b.name).join(', ') || 'None yet'}</span></button>
+            <button className="w-full py-3 text-left" onClick={() => setSheet('home')}><span className="font-semibold block">At home</span><span className="text-soft">{kitLine('none', profile)}</span></button>
             <button className="w-full py-3 text-left" onClick={() => go('/reminders')}><span className="font-semibold block">Reminders</span><span className="text-soft">What, when and how many</span></button></div></section>
           {avoid.length > 0 && <section><h2 className="h-sec mb-1">Left out because it hurt</h2><ul className="rows border-y border-line">{avoid.map(([id, d]) => <li key={id} className="flex items-center justify-between gap-3 py-2"><span>{exercise(id).name}<span className="block text-soft">Until {niceDay(d)}</span></span><button className="btn btn-sm" onClick={() => { const { [id]: _x, ...r } = profile.avoid; setProfile({ avoid: r }); }}>Bring back</button></li>)}</ul></section>}
           {swaps.length > 0 && <section><h2 className="h-sec mb-1">Swaps we’ve remembered</h2><ul className="rows border-y border-line">{swaps.map(([k, to]) => <li key={k} className="flex items-center justify-between gap-3 py-2"><span>{exercise(to).name}<span className="block text-soft">Instead of {midName(exercise(k.split(':')[1]).name)}</span></span><button className="btn btn-sm" onClick={() => { const { [k]: _x, ...r } = profile.swaps; setProfile({ swaps: r }); }}>Undo swap</button></li>)}</ul></section>}
@@ -50,6 +51,7 @@ export function Settings({ go }: { go: (r: string) => void }) {
         </div>
       </div>
       {sheet === 'gym' && <Sheet title="What’s in your gym?" onClose={() => setSheet(null)}><div className="grid gap-6"><KitPicker /><GymSwitch /></div></Sheet>}
+      {sheet === 'home' && <Sheet title="At home" onClose={() => setSheet(null)}><HomeKit /></Sheet>}
       {sheet === 'bands' && <Sheet title="Loop bands" onClose={() => setSheet(null)}><BandEditor /></Sheet>}
       {sheet === 'erase' && <Sheet title="Erase this device?" onClose={() => setSheet(null)}><p className="mb-4">This deletes every workout, weigh-in and setting stored here, and it can’t be undone. {syncOn() ? 'Sync will be turned off first, so your synced copy stays as it is.' : 'You have no sync set up, so save a backup first if you might want any of it.'}</p><div className="grid gap-2"><button className="btn" onClick={() => void exportBackup()}>Save a backup first</button><button className="btn btn-bad" onClick={async () => { await disconnectGithub(); if (folderName()) await forgetFolder(); if (syncFile()) await forgetFile(); await eraseAll(); setSheet(null); go('/'); }}>Erase everything here</button></div></Sheet>}
     </Page>

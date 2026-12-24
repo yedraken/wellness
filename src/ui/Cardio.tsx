@@ -2,11 +2,13 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { activeMinutes, CARDIO_KINDS, cardioName, EFFORTS, pace } from '../core/cardio';
 import { addDays, at, clock, dayKey, niceDay, weekStart } from '../core/dates';
+import { guessFrom } from '../core/guess';
 import { inGym } from '../core/swap';
 import type { Cardio } from '../core/types';
 import { local } from '../app/platform';
 import { put, remove, restore, setProfile, uid, useStore } from '../app/store';
 import { Choice, NumField, Switch, toast } from './bits';
+import { MusclePick } from './Muscles';
 import { useNow } from './Session';
 
 type Draft = Partial<Omit<Cardio, 'start'>> & { id?: string };
@@ -20,6 +22,10 @@ export function CardioTab() {
   const now = useNow(1000, !!run);
   const set = (x: Draft) => setD({ ...d, ...x });
   const kind = CARDIO_KINDS.find((k) => k.id === d.what), other = !kind;
+  // Your own activities, newest first, with the muscles you gave them.
+  const mine = [...new Map(list.filter((c) => !CARDIO_KINDS.some((k) => k.id === c.what)).reverse().map((c) => [c.what, c])).values()].reverse().slice(0, 6);
+  const [touched, setTouched] = useState(false);
+  const name = (what: string) => { const g = touched ? null : guessFrom(what); set({ what, ...(touched ? {} : { main: g?.primary, help: g?.secondary }) }); };
   const wk = activeMinutes(list, weekStart(today));
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(weekStart(today), -7 * (5 - i))).map((w) => ({ w, m: activeMinutes(list, w) }));
   const save = () => {
@@ -38,8 +44,9 @@ export function CardioTab() {
         <h2 className="h-sec mb-3">{d.id ? 'Change this one' : 'Log some cardio'}</h2>
         {run ? <div className="floor rounded-md p-4 mb-4 flex items-center justify-between gap-3"><span><span className="wide text-[1.75rem] block">{clock(Math.floor((now - run.start) / 1000))}</span><span className="text-soft">{cardioName(run.what)}</span></span><button className="btn btn-go" onClick={stop}>Stop</button></div> : null}
         <div className="grid gap-4">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="What did you do?">{kinds.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={d.what === k.id} onClick={() => set({ what: k.id })}>{k.name}</button>)}<button type="button" className="chip" aria-pressed={other} onClick={() => set({ what: '' })}>Something else</button></div>
-          {other && <label>What was it?<input className="field mt-1" value={d.what ?? ''} maxLength={40} onChange={(e) => set({ what: e.target.value })} /></label>}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="What did you do?">{kinds.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={d.what === k.id} onClick={() => set({ what: k.id, main: undefined, help: undefined })}>{k.name}</button>)}{mine.map((c) => <button key={c.what} type="button" className="chip" aria-pressed={d.what === c.what} onClick={() => set({ what: c.what, main: c.main, help: c.help })}>{c.what}</button>)}<button type="button" className="chip" aria-pressed={other && !mine.some((c) => c.what === d.what)} onClick={() => { setTouched(false); set({ what: '', main: undefined, help: undefined }); }}>Something else</button></div>
+          {other && <label>What was it?<input className="field mt-1" value={d.what ?? ''} maxLength={40} onChange={(e) => name(e.target.value)} /></label>}
+          {other && d.what?.trim() && <fieldset><legend className="font-medium">What did it work?</legend><MusclePick main={d.main ?? []} help={d.help ?? []} onChange={(x) => { setTouched(true); set(x); }} /></fieldset>}
           <div className="grid grid-cols-2 gap-3"><label>Minutes<NumField className="field mt-1 num" value={d.mins} max={1440} onChange={(mins) => set({ mins })} /></label>{(kind?.far || other) && <label>Distance (km)<NumField className="field mt-1 num" value={d.km} max={1000} placeholder="Optional" onChange={(km) => set({ km })} /></label>}</div>
           {d.mins && d.km ? <p className="text-soft -mt-2">That’s {pace({ what: d.what ?? '', mins: d.mins, km: d.km })}.</p> : null}
           <div><p className="mb-2">How hard was it?</p><Choice label="How hard was it?" value={d.effort} onChange={(effort) => set({ effort })} options={EFFORTS.map((e) => ({ id: e.id, name: e.name }))} />{d.effort && <p className="text-soft mt-1.5">{EFFORTS[d.effort - 1].hint}.</p>}</div>

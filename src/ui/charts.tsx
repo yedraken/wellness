@@ -1,3 +1,4 @@
+import { amount, counts } from '../core/amount';
 import { useRef, useState } from 'react';
 import { fromKey } from '../core/dates';
 import { exercise } from '../core/exercises';
@@ -44,9 +45,9 @@ export function ExerciseChart({ id }: { id: string }) {
   const e = exercise(id);
   if (e.kind === 'band') return null; // band sets aren't comparable from one band to the next
   const w = e.kind !== 'bodyweight' && e.kind !== 'time';
-  const pts = historyOf(id, sessions).reverse().map(({ day, log }) => { const v = Math.max(0, ...working(log).map((s) => (w ? e1rm(s.kg ?? 0, s.reps ?? 0) ?? 0 : e.kind === 'time' ? s.secs ?? 0 : s.reps ?? 0))); return { day, y: Math.round(v * 10) / 10 }; }).filter((p) => p.y > 0);
+  const pts = historyOf(id, sessions).reverse().map(({ day, log }) => { const v = Math.max(0, ...working(log).map((s) => (w ? e1rm(s.kg ?? 0, s.reps ?? 0) ?? 0 : amount(e, s)))); return { day, y: Math.round(v * 10) / 10 }; }).filter((p) => p.y > 0);
   if (pts.length < 2) return null;
-  return <div className="mt-5"><LineChart pts={pts} unit={w ? 'kg' : e.kind === 'time' ? 's' : 'reps'} label={w ? 'Estimated one-rep best' : e.kind === 'time' ? 'Longest hold' : 'Most reps'} /></div>;
+  return <div className="mt-5"><LineChart pts={pts} unit={w ? 'kg' : counts(e).short.trim() || 'reps'} label={w ? 'Estimated one-rep best' : e.far ? 'Furthest' : e.kind === 'time' ? 'Longest' : 'Most reps'} /></div>;
 }
 export function MuscleBars({ sets }: { sets: Record<Muscle, number> }) {
   const max = Math.max(12, ...Object.values(sets));

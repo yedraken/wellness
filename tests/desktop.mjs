@@ -39,7 +39,7 @@ await step('Opens in its own window, from its own files, with nothing shared wit
   assert.equal(await p.evaluate(() => fetch('https://example.com').then(() => 'got out', () => 'stopped')), 'stopped'); errors.length = 0;
 });
 await step('Sets up, and says reminders arrive with the window closed', async () => {
-  await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")');
+  await p.click('text=Set it up'); for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]');
   await p.waitForSelector('text=even with its window closed');
   await p.click('button:has-text("Turn on reminders")'); await p.waitForSelector('nav >> text=Reminders');
 });

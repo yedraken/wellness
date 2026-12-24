@@ -217,8 +217,10 @@ const BY_ID: Record<string, string> = Object.fromEntries(Object.entries({
 const BY_PATTERN: Record<Pattern, string> = {
   hpush: 'bench', ipush: 'incline', vpush: 'ohp', fly: 'fly', hpull: 'seatedrow', vpull: 'pulldown', lateral: 'lateral', reardelt: 'facepull', curl: 'curl', triceps: 'pushdown', grip: 'wrist',
   squat: 'squat', hinge: 'hinge', lunge: 'lunge', legext: 'legext', legcurl: 'lyingcurl', glute: 'thrust', calf: 'calf', abs: 'crunch', carry: 'carry', backext: 'backext',
-  shrug: 'shrug', adduct: 'adduct', abduct: 'sideleg', side: 'sidebend', power: 'swing',
+  shrug: 'shrug', adduct: 'adduct', abduct: 'sideleg', side: 'sidebend', power: 'swing', other: 'plank',
 };
+/** Nothing here looks like it, so its muscles are shown instead of a movement. */
+export const noPicture = (e: Exercise): boolean => e.pattern === 'other' && !(e.move && find(e.move));
 export function moveFor(e: Exercise): string {
   if (e.move && find(e.move)) return e.move;
   if (BY_ID[e.id]) return BY_ID[e.id];
@@ -418,23 +420,27 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   }
   // Bands, bars and dumbbells in front of the body
   const barAcross = (y: number, r: number) => { line([38, y], [162, y], 3.2, 'steel'); for (const x of [48, 152]) { line([x, y - r], [x, y + r], 7, 'plate'); line([x < 100 ? x + 7 : x - 7, y - r * 0.7], [x < 100 ? x + 7 : x - 7, y + r * 0.7], 5, 'plate'); } };
-  if (kind === 'band') {
+  if (kind === 'band' || e.plusBand) {
     const ends = front ? g.hand : [where];
     if (e.anchor && ['lyingcurl', 'legext', 'kickback'].includes(id)) { const q: P = id === 'lyingcurl' ? [6, 122] : [186, 132]; line(q, id === 'kickback' ? g.foot[1] : g.foot[0], 3, 'band'); dot(q, 4, 'kit'); }
     else if (e.anchor) { const c = (m.c ?? [186, 40]) as P; ends.forEach((h, i) => { const q: P = i ? [200 - c[0], c[1]] : c; line(q, h, 3, 'band'); dot(q, 4, 'kit'); }); }
     else if (id === 'pullapart' || id === 'latpull') line(g.hand[0], g.hand[1], 3.4, 'band');
-    else if (id === 'pushup' || id === 'floorpress') line(at(g.sh[0], g.hip[0], 0.1, 1, id === 'pushup' ? 8 : 7), g.hand[0], 3, 'band');
-    else if (id === 'bridge') line(at(g.hip[0], g.sh[0], 0.05, 1, 9), [g.foot[0][0], FLOOR], 3, 'band');
+    else if (['pushup', 'floorpress', 'bench', 'incline'].includes(id)) line(at(g.sh[0], g.hip[0], 0.1, 1, id === 'pushup' ? 8 : 7), g.hand[0], 3, 'band');
+    else if (id === 'bridge' || id === 'thrust') line(at(g.hip[0], g.sh[0], 0.05, 1, 9), [g.foot[0][0], FLOOR], 3, 'band');
     else if (['sideleg', 'cossack', 'abduct'].includes(id)) { line(g.foot[0], [100, g.sh[0][1] + 24], 3, 'band'); line(g.foot[1], [100, g.sh[0][1] + 24], 3, 'band'); }
     else if (id === 'standpress') { line(at(g.sh[0], g.hip[0], 0.12, 1, -8), hand, 3, 'band'); }
     else if (id === 'seatedrow' || id === 'kickback' || id === 'legext' || id === 'lyingcurl') { const q: P = id === 'seatedrow' ? [g.foot[0][0] + 6, g.foot[0][1] - 4] : [g.foot[1][0], g.foot[1][1]]; line(q, id === 'seatedrow' ? hand : g.foot[0], 3, 'band'); }
     else if (['pulldown', 'straightarm', 'overheadext', 'facepull'].includes(id) && id !== 'overheadext') line(g.hand[0], [g.hand[0][0] + 26, g.hand[0][1] - 4], 3, 'band');
     else ends.forEach((h, i) => line([front ? g.foot[i][0] : g.foot[0][0] + 3, Math.min(FLOOR - 1, g.foot[i % 2][1] + 3)], h, 3, 'band'));
   }
+  // A rucksack that's worn rather than held
+  const worn = needs.includes('pack') && ['pushup', 'calf', 'goodmorning'].includes(id);
+  if (worn) dot(front ? [100, g.sh[0][1] + 12] : at(g.sh[0], g.hip[0], 0.22, 1, 14), 10, 'plate', false, 3);
+  if (needs.includes('bottles')) for (const h of front ? g.hand : [hand]) line([h[0], h[1] - 6], [h[0], h[1] + 6], 5.5, 'kit');
   if (needs.includes('dipbelt')) { const h: P = front ? T0 : g.hip[0]; line(h, [h[0], h[1] + 22], 1.8, 'steel'); dot([h[0], h[1] + 28], 9, 'plate', false, 3); }
   if (kind === 'barbell' && w !== 'none') { if (front) barAcross(g.hand[0][1], 17); else { const r = m.disc ?? 15; dot(where, r, 'plate', false, 3.4); dot(where, 2.6, 'steel'); } }
-  if ((kind === 'dumbbell' || (kind === 'time' && needs.length > 0)) && w !== 'none') {
-    const kb = needs[0] === 'kettlebells', ball = needs[0] === 'medball' || needs[0] === 'sandbag';
+  if ((kind === 'dumbbell' || (kind === 'time' && needs.length > 0)) && w !== 'none' && !worn) {
+    const kb = needs[0] === 'kettlebells', ball = needs[0] === 'medball' || needs[0] === 'sandbag' || needs.includes('pack');
     const one = (h: P) => { if (ball) dot(h, 9, 'plate', false, 3); else if (kb) { dot([h[0], h[1] + 9], 7.5, 'plate'); line([h[0] - 4, h[1] + 3], [h[0] + 4, h[1] + 3], 2.6, 'steel'); } else if (front) { line([h[0] - 7, h[1]], [h[0] + 7, h[1]], 3, 'steel'); line([h[0] - 7, h[1] - 3], [h[0] - 7, h[1] + 3], 5.5, 'plate'); line([h[0] + 7, h[1] - 3], [h[0] + 7, h[1] + 3], 5.5, 'plate'); } else dot(h, 7.2, 'plate', false, 3); };
     if (w === 'hip') one(where); else { one(hand); if (front && w === 'both') one(g.hand[1]); else if (front && !['twist', 'sidebend', 'halo'].includes(id)) one(g.hand[1]); }
   }

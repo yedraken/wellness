@@ -22,7 +22,7 @@ const open = async (opts = {}, init, arg) => {
 };
 const setup = async (p, remind = true) => {
   await p.goto(URL); await p.click('text=Set it up');
-  for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")');
+  for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]');
   await p.click(remind ? 'button:has-text("Turn on reminders")' : 'button:has-text("Not now"), button:has-text("Finish")');
   await p.waitForSelector('text=Coming up');
 };
@@ -241,7 +241,7 @@ await step('Your gym: everything to start with, and taking kit off changes what 
   const all = await count(); assert.match(all, /^(\d+) of \1 /);
   await p.getByRole('button', { name: 'Barbell and plates' }).click(); assert.notEqual(await count(), all);
   await p.getByRole('button', { name: 'Start from nothing' }).click(); await p.getByRole('button', { name: 'Dumbbells', exact: true }).click(); await p.getByRole('button', { name: 'Flat bench' }).click();
-  for (let i = 0; i < 3; i++) await p.click('button:has-text("Next")');
+  for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]');
   await p.click('button:has-text("Not now")'); await p.waitForSelector('text=Coming up');
   const names = await p.locator('ol li').allInnerTexts(); assert.ok(names.length >= 5); assert.ok(!names.some((n) => /Barbell|Cable|Machine|Seated leg|Leg press/.test(n)), names.join(', '));
   await c.close();
@@ -272,7 +272,7 @@ await step('Every exercise has its own page: next, back to your place, a plan, a
   await p.click('text=All exercises'); await p.waitForSelector('input[type=search]'); assert.equal(await p.getByLabel('Muscle', { exact: true }).inputValue(), 'chest'); await p.waitForTimeout(100); assert.ok(Math.abs(await p.evaluate(() => scrollY) - y) < 90, 'back to the same place');
   await p.goto(`${URL}#/ex/kneepushup`); const ladder = p.locator('section', { hasText: 'Easier and harder' }).last().locator('li'); assert.deepEqual((await ladder.allInnerTexts()).map((x) => x.split('\n')[0]), ['Wall push-up', 'Incline push-up', 'Knee push-up', 'Push-up', 'Feet-raised push-up', 'Archer push-up']);
   await p.getByRole('button', { name: 'Add to plan' }).click(); await p.locator('dialog[open] .rows button').first().click(); await p.waitForSelector('text=Added to Full body A');
-  await p.goto(`${URL}#/train/plan`); await p.waitForSelector('text=My full body'); await p.getByRole('button', { name: /Knee push-up/ }).click(); await p.waitForSelector('h1:has-text("Knee push-up")'); await p.waitForSelector('text=7 of 7');
+  await p.goto(`${URL}#/train/plan`); await p.waitForSelector('text=My full body'); await p.getByRole('button', { name: /Knee push-up/ }).click(); await p.waitForSelector('h1:has-text("Knee push-up")'); await p.waitForSelector('text=9 of 9');
   await p.getByRole('button', { name: 'Do it now' }).click(); await p.waitForSelector('text=0 of 3 sets done'); await p.waitForSelector('h1:has-text("Knee push-up")');
   await p.goto(`${URL}#/ex/plank`); await p.getByRole('button', { name: 'Add to workout' }).click(); await p.getByRole('button', { name: 'Back to your workout' }).click(); await p.waitForSelector('text=0 of 6 sets done');
   await p.goto(`${URL}#/ex/nothing`); await p.waitForSelector('text=That exercise isn’t here any more');
@@ -323,13 +323,28 @@ await step('Android: reads aloud with the phone’s own voice, since its web vie
   await p.waitForTimeout(1600); assert.ok((await list(p)).some((n) => n.type === 'stretch' && n.channel === 'training'));
   await c.close();
 });
+await step('Your own thing: named, muscles filled in, weight and distance, notes, and what it all trained', async () => {
+  const { c, p } = await open(); await setup(p, false);
+  for (const [n, min] of [['Quick', 30], ['Long', 80]]) { await p.getByRole('radio', { name: new RegExp(`^${n}`) }).click(); const t = Number((await p.locator('text=/^About \\d+ min$/').innerText()).match(/\d+/)[0]); assert.ok(t <= min && (n === 'Quick' || t > 55), `${n} ${t}`); }
+  await p.click('text=Make it my usual'); await p.reload(); await p.waitForSelector('[role=radio][aria-checked=true]:has-text("Long")');
+  await p.click('button:has-text("Do something else")'); await p.click('text=Start with a blank workout');
+  for (const [name, big] of [['Tyre flip', 'Glutes: main'], ['Sled drag', 'Hamstrings: main']]) { await p.locator('main button:has-text("Add an exercise")').click(); await p.getByPlaceholder('Search exercises').fill(name); await p.click(`button:has-text("Add “${name}” as your own")`); const f = p.locator('dialog[open]').last(); await f.getByRole('button', { name: big, exact: true }).waitFor(); if (name === 'Tyre flip') { await f.getByRole('button', { name: 'Traps', exact: true }).click(); await f.getByRole('button', { name: 'Traps: main', exact: true }).click(); await f.getByLabel('Anything else it hit').fill('Grip'); } await f.getByRole('button', { name: 'Add exercise' }).click(); await p.waitForSelector(`main >> text=${name}`); }
+  await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('120'); await p.getByRole('button', { name: 'Set 1 done' }).click(); await p.waitForSelector('text=/, and Grip/'); await p.click('main button:has-text("Add a note")'); await p.getByLabel('Note for today').fill('Wet grass');
+  await p.locator('main button[aria-expanded=false]', { hasText: 'Sled drag' }).click(); await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('60'); await p.getByRole('textbox', { name: 'Metres for set 1' }).fill('25'); await p.getByRole('button', { name: 'Set 1 done' }).click();
+  await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); const did = p.locator('section', { hasText: 'What you trained' }); assert.match((await did.innerText()).replace(/\s+/g, ' '), /Glutes 1½.*Quads 1.*Traps ½/); await p.getByLabel('Notes').fill('Car park session');
+  await p.goto(`${URL}#/train/history`); await p.locator('summary', { hasText: 'My workout' }).click(); for (const t of ['120 kg × 10', '60 kg for 25 m', 'Wet grass', 'Car park session']) await p.waitForSelector(`details[open] >> text=${t}`);
+  // Getting a muscle wrong is fixable afterwards, and it changes the workout you've already done.
+  await p.locator('details[open] button:has-text("Edit")').click(); await p.locator('main button:has-text("Change")').first().click(); const f = p.locator('dialog[open]').last(); await f.getByRole('button', { name: 'Chest', exact: true }).click(); await f.getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('main >> text=/Works .*chest/i'); await p.click('text=Save workout');
+  await p.goto(`${URL}#/train/cardio`); await p.click('button:has-text("Something else")'); await p.getByLabel('What was it?').fill('Aerial silks'); await p.getByRole('button', { name: 'Lats: main', exact: true }).waitFor(); await p.getByRole('textbox', { name: 'Minutes' }).fill('60'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.goto(`${URL}#/train/recovery`); await p.getByRole('button', { name: /^Lats: Resting|^Lats: Nearly/ }).first().waitFor();
+  await c.close();
+});
 await step('Flexible: a blank workout with your own exercise, changed as you go, then fixed afterwards', async () => {
   const { c, p } = await open();
   await setup(p, false);
   await p.click('button:has-text("Do something else")'); await p.click('text=Start with a blank workout');
   await p.waitForSelector('text=Nothing in here yet'); await p.locator('main button:has-text("Add an exercise")').click();
   await p.click('dialog[open] >> text=Make your own'); const f = p.locator('dialog[open]').last();
-  await f.getByLabel('Name').fill('Stone carry'); await f.getByRole('button', { name: 'Glutes', exact: true }).click(); await f.getByLabel('What you lift').selectOption('dumbbell'); await f.getByRole('button', { name: 'Add exercise' }).click();
+  await f.getByLabel('Name').fill('Stone carry'); await f.getByRole('button', { name: 'Upper back: main', exact: true }).waitFor(); await f.getByRole('button', { name: 'Quads', exact: true }).click(); await f.getByRole('radio', { name: 'Reps' }).click(); await f.getByRole('button', { name: 'Add exercise' }).click();
   await p.waitForSelector('main >> text=Stone carry'); await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('30'); await p.getByRole('button', { name: 'Set 1 done' }).click();
   await p.locator('main button:has-text("Add an exercise")').click(); await p.getByPlaceholder('Search exercises').fill('hack squat'); await p.locator('dialog[open] .rows > button').first().click(); await p.waitForTimeout(150);
   assert.equal(await p.locator('ol > li').count(), 2);
@@ -394,6 +409,22 @@ await step('Studying: finished blocks lead to longer ones, and nothing tempts yo
   await p.evaluate(async () => { const r = indexedDB.open('wellness'); await new Promise((f) => (r.onsuccess = f)); const t = r.result.transaction('records', 'readwrite'); for (let i = 1; i < 5; i++) { const d = new Date(Date.now() - i * 864e5); t.objectStore('records').put({ id: `x${i}`, kind: 'study', updatedAt: 1, data: { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, start: +d, secs: 1500, mins: 25 } }); } await new Promise((f) => (t.oncomplete = f)); });
   await p.goto(`${URL}#/progress/studying`); await p.reload(); await p.waitForSelector('text=Try 50 minutes'); await p.click('text=Set up 50 minutes'); await p.waitForSelector('button[aria-pressed=true]:has-text("50 min")');
   await p.click('button:has-text("Start studying")'); await p.waitForSelector('text=One thing at a time'); assert.equal(await p.locator('[aria-label=Rewards] >> text=/\\d/').count(), 0); assert.equal(await p.locator('.cheer').count(), 0); await c.close();
+});
+await step('Splits: pick push/pull/legs, see every muscle, and mix bands with your kit', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.goto(`${URL}#/train`); await p.click('text=Change plan'); await p.click('dialog >> role=radio[name="6"]'); await p.click('dialog >> role=radio[name=/^Push \\/ pull \\/ legs 3/]');
+  for (const n of ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B']) await p.waitForSelector(`h3:has-text("${n}")`);
+  await p.waitForSelector('text=What it trains'); for (const m of ['Traps', 'Inner thighs', 'Side abs', 'Forearms']) assert.ok(parseFloat(await p.locator(`li:has-text("${m}") .num`).last().textContent()) > 0, m);
+  await p.click('role=radiogroup[name="See it with"] >> role=radio[name="No kit"]'); await p.waitForSelector('text=Table row'); await p.click('role=radiogroup[name="See it with"] >> role=radio[name="Mix"]'); await p.waitForSelector('text=Dumbbell overhead press with a band');
+  // Do the mixed one: a set has a weight and a band, and both are remembered.
+  await p.goto(`${URL}#/`); await p.click('role=radio[name="Mix"]'); await p.waitForSelector('text=/My gym, with 4 bands/'); await p.click('button:has-text("Start Push A")');
+  await p.click('button[aria-expanded=false]:has-text("Dumbbell overhead press with a band")'); await p.waitForSelector('text=/^plus/'); await p.locator('[aria-label="Band for set 1: Red"]').click(); await p.click('dialog >> text="Black"');
+  await p.locator('input[aria-label="Weight for set 1"]').fill('12'); await p.locator('input[aria-label="Reps for set 1"]').fill('10'); await p.click('[aria-label="Set 1 done"]');
+  await p.click('text=Finish'); await p.click('dialog button:has-text("Finish and save")'); await p.goto(`${URL}#/train/history`); await p.click('summary'); await p.waitForSelector('text=12 kg + Black × 10'); await c.close();
+});
+await step('No kit: loads a rucksack, says how to make it hard, and knows what’s in the house', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.click('role=radio[name="No kit"]'); await p.waitForSelector('text=/Your body, a rucksack/'); await p.waitForSelector('text=Table row');
+  await p.click('button:has-text("Your body, a rucksack") >> text=Change'); await p.click('[role=switch][aria-label="Sturdy table"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(150); assert.equal(await p.locator('ol >> text=Table row').count(), 0);
+  await p.click('button:has-text("Start Full body")'); await p.waitForSelector('text=Make it count.'); await p.waitForSelector('text=Rucksack squat'); await c.close();
 });
 await step('Not here: swapping something your gym lacks takes it off your kit', async () => {
   const { c, p } = await open();
@@ -500,7 +531,7 @@ const NAME = 'wellness-sync.json';
 await step('Google Drive: phone and PC share one file, whichever way round they start', async () => {
   Object.assign(drive, { file: null, fail: null, picked: null, writes: 0 });
   const A = await open(); await withDrive(A.c); await setup(A.p, false);
-  await A.p.goto(`${URL}#/train/plan`); await A.p.getByRole('button', { name: /Change plan|Choose|Other plans|Switch/ }).first().click(); await A.p.getByRole('radio', { name: /Push \/ pull/ }).click(); await A.p.goto(`${URL}#/`); await A.p.click('button:has-text("250 ml")');
+  await A.p.goto(`${URL}#/train/plan`); await A.p.getByRole('button', { name: /Change plan|Choose|Other plans|Switch/ }).first().click(); await A.p.getByRole('radio', { name: /^Push \/ pull \/ legs 3/ }).click(); await A.p.goto(`${URL}#/`); await A.p.click('button:has-text("250 ml")');
   // Backing out of the picker does nothing at all.
   drive.picked = 'cancel'; await A.p.goto(`${URL}#/settings`); await A.p.click('text=Make a sync file'); await A.p.waitForTimeout(200); await A.p.waitForSelector('text=Make a sync file'); assert.equal(drive.writes, 0);
   // Somebody else's file is refused and left exactly as it was.

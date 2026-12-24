@@ -1,3 +1,4 @@
+import { counts } from '../core/amount';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { exercise } from '../core/exercises';
@@ -38,7 +39,7 @@ export function PlanEditor({ id, go }: { id: string; go: (r: string) => void }) 
             </div>
             <ul className="rows border-y border-line mt-2">{d.slots.map((s, k) => { const e = exercise(s.ex); return (
               <li key={`${s.ex}${k}`} className="flex items-center gap-1">
-                <button className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left" onClick={() => setSlot({ d: i, s: k })}><Thumb e={e} size={56} /><span className="min-w-0"><span className="block font-medium">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ' seconds' : ''}, {s.rest} s rest</span></span></button>
+                <button className="flex-1 min-w-0 flex items-center gap-3 py-2 text-left" onClick={() => setSlot({ d: i, s: k })}><Thumb e={e} size={56} /><span className="min-w-0"><span className="block font-medium">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ` ${counts(e).unit}` : ''}, {s.rest} s rest</span></span></button>
                 <button className="icon-btn" disabled={!k} aria-label={`Move ${e.name} up`} onClick={() => day(i, (x) => ({ ...x, slots: move(x.slots, k, -1) }))}><ArrowUp size={19} /></button>
                 <button className="icon-btn -ml-2" disabled={k === d.slots.length - 1} aria-label={`Move ${e.name} down`} onClick={() => day(i, (x) => ({ ...x, slots: move(x.slots, k, 1) }))}><ArrowDown size={19} /></button>
               </li>); })}{!d.slots.length && <li className="py-3 text-soft">Nothing in this day yet.</li>}</ul>
@@ -50,14 +51,14 @@ export function PlanEditor({ id, go }: { id: string; go: (r: string) => void }) 
       </div>
       {adding !== null && <PickSheet title={`Add to ${p.list[adding].name}`} exclude={p.list[adding].slots.map((s) => s.ex)} onClose={() => setAdding(null)} onPick={(ex) => { day(adding, (d) => ({ ...d, slots: [...d.slots, defaultSlot(exercise(ex))] })); toast(`${exercise(ex).name} added`); }} />}
       {slot && cur && <Sheet title={exercise(cur.ex).name} onClose={() => setSlot(null)}>
-        <SlotFields s={cur} time={exercise(cur.ex).kind === 'time'} onChange={slotSave} />
+        <SlotFields s={cur} unit={counts(exercise(cur.ex)).unit} onChange={slotSave} />
         <button className="btn btn-bad w-full mt-5" onClick={() => { const was = p.list; day(slot.d, (d) => ({ ...d, slots: d.slots.filter((_, k) => k !== slot.s) })); setSlot(null); toast(`${exercise(cur.ex).name} removed`, () => savePlan({ ...p, list: was })); }}>Take it out</button>
       </Sheet>}
     </Page>
   );
 }
-export function SlotFields({ s, time, onChange, sets = true }: { s: Pick<PlanSlot, 'lo' | 'hi' | 'rest'> & { sets?: number }; time: boolean; onChange: (x: Partial<PlanSlot>) => void; sets?: boolean }) {
-  const st = time ? 5 : 1, u = time ? 'seconds' : 'reps';
+export function SlotFields({ s, unit: u, onChange, sets = true }: { s: Pick<PlanSlot, 'lo' | 'hi' | 'rest'> & { sets?: number }; unit: string; onChange: (x: Partial<PlanSlot>) => void; sets?: boolean }) {
+  const st = u === 'reps' ? 1 : 5;
   const Row = ({ name, v, k, by, min }: { name: string; v: number; k: 'sets' | 'lo' | 'hi' | 'rest'; by: number; min: number }) => {
     const put = (n: number | undefined) => { if (n === undefined || n < min) return; onChange(k === 'lo' ? { lo: n, hi: Math.max(n, s.hi) } : k === 'hi' ? { hi: n, lo: Math.min(n, s.lo) } : { [k]: n }); };
     return <div className="grid grid-cols-[1fr_11rem] items-center gap-3"><span>{name}</span><Stepper label={name} value={v} onChange={put} down={() => put(v - by)} up={() => put(v + by)} /></div>;
