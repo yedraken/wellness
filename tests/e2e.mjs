@@ -45,7 +45,7 @@ const fakePhone = (exact) => {
   const FocusGuard = { status: async () => ({ usage: guard.usage, overlay: guard.overlay, dnd: true }), open: async (o) => { guard.opened.push(o.which); }, apps: async () => ({ apps: [{ id: 'com.social', label: 'Social' }, { id: 'com.anki', label: 'Anki' }] }), start: async (o) => { guard.started = o; }, stop: async () => { guard.started = null; }, allow: async (o) => { guard.passes.push(o); }, addListener: async (n, f) => { if (n === 'strayed') guard.strayed = f; return 'z'; } };
   const voice = (window.__voice = { said: [], hushed: 0 });
   const Voice = { speak: async (o) => { voice.said.push(o); return { ok: true }; }, hush: async () => { voice.hushed++; } };
-  const impl = { LocalNotifications, ForegroundService, FocusGuard, Voice, SyncFile: window.__files ?? {}, App: { addListener: async () => 'x', minimizeApp: async () => {} } };
+  const impl = { LocalNotifications, ForegroundService, FocusGuard, Voice, SyncFile: window.__files ?? {}, App: { addListener: async (n, f) => { (window.__app ??= {})[n] = f; return 'x'; }, minimizeApp: async () => {} } };
   window.androidBridge = {};
   window.Capacitor = {
     PluginHeaders: Object.entries(impl).map(([name, m]) => ({ name, methods: [...Object.keys(m).map((k) => ({ name: k, rtype: k === 'addListener' ? 'callback' : 'promise' })), { name: 'removeListener', rtype: 'promise' }] })),
@@ -496,6 +496,8 @@ await step('Google Drive: saves as you leave, recovers from a cut-off save, and 
   const hide = (v) => p.evaluate((x) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, v);
   let n = drive.writes; await p.goto(`${URL}#/`); await p.click('button:has-text("750 ml")'); await hide('hidden'); await p.waitForTimeout(400); assert.equal(drive.writes, n + 1); assert.ok(drive.file.includes('"water"'));
   await hide('hidden'); await p.waitForTimeout(200); assert.equal(drive.writes, n + 1, 'saved twice'); await hide('visible');
+  // The phone's own signal does the same, whatever the page thinks.
+  n = drive.writes; await p.click('button:has-text("250 ml")'); await p.evaluate(() => window.__app.pause({})); await p.waitForTimeout(400); assert.equal(drive.writes, n + 1);
   // A file someone else damaged is never overwritten.
   const good = drive.file; drive.file = good.slice(0, 80); await p.goto(`${URL}#/settings`); await p.click('text=Sync now'); await p.waitForSelector('[role=alert]:has-text("isn’t readable")'); assert.equal(drive.file, good.slice(0, 80));
   // One this phone was cut off saving is put right.

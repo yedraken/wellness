@@ -242,11 +242,12 @@ export function startSync() {
   let t: ReturnType<typeof setTimeout> | undefined;
   const old = () => Date.now() - (st.last ?? 0) > (usesFile() ? 60_000 : 10 * 60_000);
   onWrite((mine) => { if (!mine) return; unsaved = true; clearTimeout(t); t = setTimeout(() => void syncNow(), usesFile() ? 20_000 : 90_000); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (old()) void syncNow(); return; }
-    // Closing the app straight after a workout is normal, so what's new goes out before the phone puts it to sleep.
-    if (unsaved && usesFile()) { clearTimeout(t); void syncNow(); }
-  });
+  const back = () => { if (old()) void syncNow(); };
+  // Closing the app straight after a workout is normal, so what's new goes out before the phone puts it to sleep.
+  const leaving = () => { if (unsaved && usesFile()) { clearTimeout(t); void syncNow(); } };
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? back() : leaving()));
+  // The phone says so itself, sooner and more dependably than the page inside it does.
+  if (isAndroid) void import('@capacitor/app').then(({ App }) => { void App.addListener('pause', leaving); void App.addListener('resume', back); });
   // A PC can sit open all day while your phone does the logging.
   setInterval(() => { if (document.visibilityState === 'visible' && usesFile() && Date.now() - (st.last ?? 0) > 5 * 60_000) void syncNow(); }, 60_000);
   window.addEventListener('online', () => void syncNow());

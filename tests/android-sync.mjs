@@ -34,6 +34,6 @@ await at(p, '/food'); await p.waitForSelector('text=500 of'); console.log('ok   
 
 await sh(`am force-stop ${APP}`); p = await open(); await at(p, '/food'); await p.waitForSelector('text=500 of'); await p.click('button:has-text("250 ml")');
 await sh('input keyevent KEYCODE_HOME'); // leaving is enough: nobody presses Sync
-let n = 0; for (let i = 0; i < 20 && n < 3; i++) { await new Promise((r) => setTimeout(r, 700)); n = (await read().catch(() => ({ records: [] }))).records.filter((r) => r.kind === 'water' && !r.deleted).length; }
+let n = 0; for (let i = 0; i < 12 && n < 3; i++) { await new Promise((r) => setTimeout(r, 700)); n = (await read().catch(() => ({ records: [] }))).records.filter((r) => r.kind === 'water' && !r.deleted).length; }
 assert.equal(n, 3, `only ${n} drinks reached the file`); console.log('ok   Keeps its access after being closed, and saves as you leave');
 await d.close(); process.exit(0);
