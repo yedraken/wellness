@@ -19,13 +19,13 @@ const ODD: Row[] = [
   [/\byoke/, 'upperback traps', 'quads glutes abs', 'other', 'time', far],
   [/farmer|suitcase|rucking|\bruck\b/, 'forearms traps', 'upperback abs obliques', 'carry', 'time', far],
   [/\b(carry|carries|walk with)\b/, 'upperback abs', 'glutes forearms traps', 'carry', 'time', far],
-  [/atlas|stone (lift|load|to)|\bstones?\b|\bkeg|sandbag (to|over|load|shoulder|clean)|\bshouldering/, 'glutes upperback', 'hamstrings lowerback biceps quads', 'other', 'machine'],
+  [/atlas|stone (lift|load|to)|\bstones?\b|\bkegs?\b|sandbag (to|over|load|shoulder|clean)|\bshouldering/, 'glutes upperback', 'hamstrings lowerback biceps quads', 'other', 'machine'],
   [/log (press|clean)|axle press|viking press/, 'shoulders', 'triceps chest abs', 'vpush', 'barbell'],
   // Whole body and power
   [/turkish|get.?up/, 'shoulders abs', 'glutes obliques quads', 'other', 'dumbbell', { sides: true }],
   [/windmill/, 'obliques shoulders', 'hamstrings glutes', 'other', 'dumbbell', { sides: true }],
   [/\b(mace|macebell|club|clubbell)\b/, 'shoulders', 'upperback forearms abs', 'other', 'dumbbell'],
-  [/sledge ?hammer|axe|chopping wood/, 'abs obliques', 'lats shoulders forearms', 'other', 'time'],
+  [/sledge ?hammer|\baxe\b|chopping wood/, 'abs obliques', 'lats shoulders forearms', 'other', 'time'],
   [/wall ball|thruster/, 'quads shoulders', 'glutes triceps abs', 'other', 'dumbbell'],
   [/devil.?s press|man ?maker/, 'shoulders glutes', 'chest hamstrings upperback abs', 'other', 'dumbbell'],
   [/\bsnatch|\bclean\b|\bjerk|high pull/, 'glutes traps', 'hamstrings quads shoulders upperback', 'power', 'barbell', { move: 'clean' }],
@@ -41,18 +41,18 @@ const ODD: Row[] = [
   [/rope climb|pegboard/, 'lats biceps', 'forearms upperback abs', 'other', 'time', { far: true }],
   // Climbing and grip
   [/finger ?board|hang ?board|campus|\bhangs?\b/, 'forearms', 'lats biceps shoulders', 'carry', 'time', { loaded: true, move: 'hang' }],
-  [/climb|boulder/, 'forearms lats', 'biceps upperback abs', 'other', 'time'], [/gripper|grip trainer|plate pinch|wrist roller|arm wrestl/, 'forearms', 'biceps', 'grip', 'machine'],
+  [/(?<!mountain |stair )climb|boulder/, 'forearms lats', 'biceps upperback abs', 'other', 'time'], [/gripper|grip trainer|plate pinch|wrist roller|arm wrestl/, 'forearms', 'biceps', 'grip', 'machine'],
   // Moving about
   [/bear crawl|crab walk|lizard|animal/, 'shoulders abs', 'quads triceps', 'other', 'time', { far: true }],
   [/sprint|hill run|shuttle|stair run/, 'hamstrings quads', 'glutes calves', 'other', 'time', { far: true }],
   [/(monster|lateral|side|band(ed)?) walk/, 'glutes', 'quads', 'abduct', 'band'],
-  [/pogo|\bhops?\b|\bskip|jump rope/, 'calves', 'quads', 'other', 'time'], [/bound|broad jump|depth jump|\bjumps?\b/, 'quads glutes', 'calves hamstrings', 'power', 'bodyweight', { move: 'jump' }],
-  [/heavy bag|punch|boxing|pad ?work/, 'shoulders', 'obliques abs triceps', 'other', 'time'], [/\bkicks?\b|muay|kickbox/, 'glutes quads', 'obliques abs adductors', 'other', 'time'],
+  [/pogo|\bhops?\b|\bskip|jump rope/, 'calves', 'quads', 'other', 'time'], [/\bbound|broad jump|depth jump|\bjumps?\b/, 'quads glutes', 'calves hamstrings', 'power', 'bodyweight', { move: 'jump' }],
+  [/heavy bag|\bpunch|boxing|pad ?work/, 'shoulders', 'obliques abs triceps', 'other', 'time'], [/\bkicks?\b|muay|kickbox/, 'glutes quads', 'obliques abs adductors', 'other', 'time'],
   // Small and stubborn muscles
   [/copenhagen/, 'adductors', 'obliques abs', 'adduct', 'time', { sides: true }], [/tib(ialis)? raise|shin raise/, 'calves', '', 'calf', 'bodyweight', { also: 'shins' }],
-  [/neck/, 'traps', '', 'other', 'machine', { also: 'neck' }], [/reverse nordic|sissy/, 'quads', 'abs', 'legext', 'bodyweight'], [/nordic/, 'hamstrings', 'glutes calves', 'legcurl', 'bodyweight'],
+  [/^neck|neck (curl|extension|flexion|harness|bridge|raise)/, 'traps', '', 'other', 'machine', { also: 'neck' }], [/reverse nordic|sissy/, 'quads', 'abs', 'legext', 'bodyweight'], [/nordic/, 'hamstrings', 'glutes calves', 'legcurl', 'bodyweight'],
   [/jefferson curl/, 'lowerback hamstrings', 'upperback', 'other', 'dumbbell'], [/hip flexor|psoas/, 'quads abs', '', 'other', 'bodyweight', { sides: true, also: 'hip flexors' }],
-  [/dragon flag|ab ?wheel|roll.?out|body ?saw/, 'abs', 'lats obliques', 'other', 'bodyweight'], [/pole|aerial|silks|trapeze/, 'lats forearms', 'shoulders biceps abs obliques', 'other', 'time'],
+  [/dragon flag|ab ?wheel|roll.?out|body ?saw/, 'abs', 'lats obliques', 'other', 'bodyweight'], [/\bpole\b|aerial|silks|trapeze/, 'lats forearms', 'shoulders biceps abs obliques', 'other', 'time'],
   // Jobs that are a workout
   [/digging|shovel|gardening/, 'lowerback upperback', 'glutes quads shoulders forearms', 'other', 'time'], [/moving (house|boxes|furniture)|lifting boxes/, 'glutes lowerback', 'quads upperback biceps forearms', 'other', 'time'],
 ];
@@ -71,12 +71,14 @@ export function guessFrom(name: string): Guess | null {
   const n = tidy(name);
   if (n.length < 3) return null;
   const kindOf = (d: LoadKind): LoadKind => (/\bbands?|banded\b/.test(n) ? 'band' : /\b(dumbbells?|db|kettlebells?|kb)\b/.test(n) ? 'dumbbell' : /\b(barbell|bb)\b/.test(n) ? 'barbell' : /\b(cable|machine)\b/.test(n) ? 'machine' : d);
-  const row = ODD.find((r) => r[0].test(n));
-  if (row && !sameName(name)) return { primary: split(row[1]), secondary: split(row[2]), pattern: row[3], kind: row[4] === 'time' ? 'time' : kindOf(row[4]), ...row[5] };
+  // "Paused suitcase carry" is a suitcase carry. A reverse nordic isn't a nordic.
+  const typed = wordsOf(name), whole = allExercises().filter((e) => !e.own && !e.plusBand && (typed.includes('revers') || typed.includes('behind') ? wordsOf(e.name).length === typed.length : true) && wordsOf(e.name).length > 1 && wordsOf(e.name).every((w) => typed.includes(w))).sort((a, b) => wordsOf(b.name).length - wordsOf(a.name).length)[0];
+  const row = whole ? undefined : ODD.find((r) => r[0].test(n));
+  if (row) return { primary: split(row[1]), secondary: split(row[2]), pattern: row[3], kind: row[4] === 'time' ? 'time' : kindOf(row[4]), ...row[5] };
   const mine = wordsOf(name), telling = mine.filter((w) => !DULL.has(w));
   if (!telling.length) return null;
-  let best: { e: Exercise; s: number } | null = null;
-  for (const e of allExercises()) {
+  let best: { e: Exercise; s: number } | null = whole ? { e: whole, s: 1e3 } : null;
+  if (!whole) for (const e of allExercises()) {
     if (e.own || e.plusBand) continue;
     const w = wordsOf(e.name), hit = telling.filter((x) => w.includes(x));
     // The last word says what the movement is: a "curl" can't be a "press" because both are "incline".

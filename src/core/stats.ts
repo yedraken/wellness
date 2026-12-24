@@ -77,9 +77,10 @@ export function prs(session: Session, sessions: Session[]): Pr[] {
     if (seen.has(l.exercise)) continue;
     seen.add(l.exercise);
     const now = working(l);
-    const old = historyOf(l.exercise, before).flatMap((h) => working(h.log));
-    if (!now.length || !old.length) continue;
     const e = exercise(l.exercise);
+    // Only sets that counted the same thing: metres aren't a best against reps.
+    const old = historyOf(l.exercise, before).flatMap((h) => working(h.log)).filter((s) => amount(e, s) > 0);
+    if (!now.length || !old.length) continue;
     const max = (a: number[]) => Math.max(0, ...a);
     if (e.kind === 'time') {
       const n = max(now.map((s) => amount(e, s))), kg = max(now.map((s) => s.kg ?? 0));

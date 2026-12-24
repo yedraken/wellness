@@ -14,7 +14,7 @@ import { minutesOf } from '../core/stretch';
 import { coaching } from '../core/technique';
 import { dayKey, weekStart } from '../core/dates';
 import { easier, howText } from '../core/ladder';
-import { PLACES, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
+import { placeOf, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
 import { addExercise, addRest, addSet, adviceFor, changeSet, dropSlot, finishSession, getRest, moveSlot, nameSession, onRest, removeSet, setMood, noteSession, noteSlot, setRange, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
 import { keepAwake, tick, wakeSound } from '../app/sound';
 import { routineFor } from '../app/stretch';
@@ -69,7 +69,7 @@ export function SessionScreen({ go }: { go: (r: string) => void }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="h-page">{sessionName(s)}</h1>
-            <p className="text-soft mt-1">{PLACES.find((p) => p.id === s.place)!.name}, {Math.max(0, Math.round((now - s.start) / 60_000))} min in. {done} of {all} sets done.</p>
+            <p className="text-soft mt-1">{placeOf(s.place).name}, {Math.max(0, Math.round((now - s.start) / 60_000))} min in. {done} of {all} sets done.</p>
           </div>
           <button className="btn btn-sm" onClick={() => (done === all && done ? end() : setAsking(true))}>Finish</button>
         </div>
@@ -151,7 +151,7 @@ function Slot({ l, i, open, onOpen, onNext, onMoved, last }: { l: SlotLog; i: nu
             </div>
             {e.own && <p className="mt-4"><span className="text-soft">Works</span> {worksText(e)}{e.also ? `, and ${e.also}` : ''}. <button className="underline text-link min-h-11" onClick={() => setFix(true)}>Change</button></p>}
             <Coach e={e} />
-            {l.note !== undefined || noting ? <label className="block mt-3">Note for today<input className="field mt-1" autoFocus={noting && !l.note} maxLength={300} value={l.note ?? ''} placeholder="Grip slipped on the last set" onChange={(x) => noteSlot(i, x.target.value)} /></label> : <button className="btn btn-quiet btn-sm -ml-3 mt-2" onClick={() => setNoting(true)}>Add a note</button>}
+            {l.note !== undefined || noting ? <label className="block mt-3">Note for today<input className="field mt-1" autoFocus={noting && !l.note} maxLength={300} onFocus={() => setNoting(true)} value={l.note ?? ''} placeholder="Grip slipped on the last set" onChange={(x) => noteSlot(i, x.target.value)} /></label> : <button className="btn btn-quiet btn-sm -ml-3 mt-2" onClick={() => setNoting(true)}>Add a note</button>}
             {fix && <ExerciseForm id={e.id} onClose={() => setFix(false)} onSaved={() => setFix(false)} />}
           </>}
         </div>
@@ -254,7 +254,7 @@ function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => vo
       <div className="rows">
         {[...here, ...(any ? bands : [])].map((e) => (
           <button key={e.id} className="w-full text-left min-h-14 py-2 flex items-center gap-3" onClick={() => { const off = swapSlot(i, e.id, why); onClose(); toast(off ? `Swapped, and ${off.toLowerCase()} is off your gym’s list` : `Swapped to ${midName(e.name)}`); }}>
-            <span className="flex-1"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{e.kind === 'band' ? 'Loop band' : e.kind === 'bodyweight' ? 'Bodyweight' : e.kind === 'time' ? 'Hold' : e.kind === 'machine' ? 'Machine or cable' : e.kind === 'dumbbell' ? 'Dumbbells' : 'Bar'}</span></span>
+            <span className="flex-1"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{e.kind === 'band' ? 'Loop band' : isPack(e) ? 'Rucksack' : e.needs[0]?.includes('bottles') ? 'Bottles' : e.kind === 'bodyweight' ? 'Bodyweight' : e.kind === 'time' ? (e.far || e.loaded ? 'Carry' : 'Hold') : e.own ? 'Yours' : e.kind === 'machine' ? 'Machine or cable' : e.kind === 'dumbbell' ? 'Dumbbells' : 'Bar'}{e.plusBand ? ' and a band' : ''}</span></span>
           </button>
         ))}
       </div>

@@ -26,8 +26,8 @@ const blankSets = (exId: string, n: number, a: Suggestion): SetLog[] => {
   const e = exercise(exId), key = counts(e).key, s = state();
   // Weight and band: the same band as last time, or your lightest to start with.
   if (e.plusBand) { const was = historyOf(exId, s.sessions)[0]?.log.sets.find((x) => x.band)?.band, l = bandLadder(s.profile.bands); a = { ...a, band: was ?? l[e.pattern === 'squat' || e.pattern === 'hinge' || e.pattern === 'glute' ? Math.min(2, l.length - 1) : 0] }; }
-  // Carries and sleds: the weight from last time.
-  if (e.loaded) a = { ...a, kg: historyOf(exId, s.sessions)[0]?.log.sets.find((x) => x.kg)?.kg };
+  // Carries and sleds: the weight from last time, unless there's advice to change it.
+  if (e.loaded && a.kg === undefined) a = { ...a, kg: historyOf(exId, s.sessions)[0]?.log.sets.find((x) => x.kg)?.kg };
   return Array.from({ length: n }, () => ({ done: false, ...(a.kg !== undefined ? { kg: a.kg } : {}), ...(a.band ? { band: a.band } : {}), [key]: a.target }));
 };
 const makeSlot = (r: ReadySlot): SlotLog => ({ slot: r.from, exercise: r.ex, lo: r.lo, hi: r.hi, rest: r.rest, ...(r.how ? { how: r.how } : {}), sets: blankSets(r.ex, r.sets, adviceFor(r.ex, r.lo, r.hi)) });
@@ -37,17 +37,19 @@ export function readyDay(place: Place, energy: 1 | 2 | 3, dayId?: string) {
   const day = pl.list.find((d) => d.id === dayId) ?? nextPlanDay(s.profile, s.sessions);
   return { day, slots: buildDay(day, place, energy, s.profile, today()) };
 }
-function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: string; name: string }, slots: SlotLog[]) {
+function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: string; name: string }, slots: SlotLog[], length: 1 | 2 | 3 = energy) {
   wakeSound();
   const now = Date.now();
-  put('checkin:' + today(), 'checkin', { day: today(), place, energy });
+  put('checkin:' + today(), 'checkin', { day: today(), place, energy: length });
   put(uid(), 'session', { day: today(), start: now, status: 'active', light: !!state().profile.lighterUntil && state().profile.lighterUntil! > today(), ...about, place, energy, slots, lastTouch: now });
 }
 const light = (place: Place, ex: string) => { const e = exercise(ex); return (place === 'none' || place === 'bands') && isLightKit(e) ? howFor(e) : undefined; };
 /** A workout that isn't from a plan: empty, built for you, or one you've done before. */
 export function startFree(place: Place, name: string, slots: PlanSlot[]): void {
   if (state().active) return;
-  open(place, 2, { plan: '', planDay: '', name }, slots.map((s) => makeSlot({ ...s, from: s.ex, how: light(place, s.ex) })));
+  // Your own workout has no length, so today's choice stays whatever it was.
+  const s = state();
+  open(place, 2, { plan: '', planDay: '', name }, slots.map((x) => makeSlot({ ...x, from: x.ex, how: light(place, x.ex) })), s.get('checkin', 'checkin:' + today())?.energy ?? s.profile.length ?? 2);
 }
 export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): void {
   const s = state();

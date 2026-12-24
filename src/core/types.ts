@@ -54,6 +54,10 @@ export const LENGTHS: { id: 1 | 2 | 3; name: string; hint: string }[] = [
   { id: 3, name: 'Long', hint: 'An extra set on your two big lifts, and two more exercises for what got the least' },
 ];
 
+/** Another device can be on a newer version, with places and lengths this one has never heard of. */
+export const placeOf = (id?: string) => PLACES.find((p) => p.id === id) ?? PLACES[0];
+export const lengthOf = (n?: number): 1 | 2 | 3 => (n === 1 || n === 3 ? n : 2);
+
 export interface Exercise {
   id: string;
   name: string;

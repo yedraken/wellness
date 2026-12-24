@@ -1,5 +1,5 @@
 import { ALL_EQUIPMENT, HOUSE_USUAL } from './equipment';
-import { allExercises, exercise, findExercise } from './exercises';
+import { allExercises, exercise, findExercise, isDeleted } from './exercises';
 import { BAND, BODY, howFor, MIX, rungs } from './ladder';
 import { isPack } from './loads';
 import type { PlanDay, PlanSlot } from './plans';
@@ -49,10 +49,12 @@ function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): numb
   return s;
 }
 
+/** Something heavy of your own with no kit written down. It can't be assumed to be in the house. */
+const needsMore = (e: Exercise) => !!e.own && !e.needs.some((n) => n.length) && (e.loaded || ['barbell', 'dumbbell', 'machine'].includes(e.kind));
 /** Best stand-ins first. Everything returned works the same main muscle and can be done where you are. */
 export function alternatives(id: string, place: Place, p: Profile, today: string, not: string[] = [], gentle = false): Exercise[] {
   const o = exercise(id);
-  return allExercises().filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p))
+  return allExercises().filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !((place === 'none' || place === 'bands') && needsMore(e)))
     .map((e) => { const s = score(o, e, place, gentle); return { e, s: s > 0 ? s + (p.prefs[e.id]?.fav ? 4 : 0) : s }; }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.e);
 }
 
@@ -61,7 +63,7 @@ export const swapKey = (place: Place, id: string) => `${place}:${id}`;
 export function resolve(id: string, place: Place, p: Profile, today: string, used: string[] = []): Exercise | null {
   const pick = p.swaps[swapKey(place, id)];
   const chosen = pick ? findExercise(pick) : undefined;
-  const ok = (e?: Exercise) => !!e && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !used.includes(e.id);
+  const ok = (e?: Exercise) => !!e && !isDeleted(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !used.includes(e.id);
   if (ok(chosen)) return chosen!;
   const o = exercise(id);
   if (ok(o)) return o;

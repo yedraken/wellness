@@ -338,6 +338,29 @@ await step('Your own thing: named, muscles filled in, weight and distance, notes
   await p.goto(`${URL}#/train/cardio`); await p.click('button:has-text("Something else")'); await p.getByLabel('What was it?').fill('Aerial silks'); await p.getByRole('button', { name: 'Lats: main', exact: true }).waitFor(); await p.getByRole('textbox', { name: 'Minutes' }).fill('60'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.goto(`${URL}#/train/recovery`); await p.getByRole('button', { name: /^Lats: Resting|^Lats: Nearly/ }).first().waitFor();
   await c.close();
 });
+await step('Your own thing: typing a name a key at a time, logging it twice, timing it, and changing what an exercise counts', async () => {
+  const { c, p } = await open(); await setup(p, false); const main = () => p.locator('fieldset button.chip[aria-pressed=true]').count(), save = async () => { await p.getByRole('textbox', { name: 'Minutes' }).fill('30'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(150); };
+  await p.goto(`${URL}#/train/cardio`); await p.click('button:has-text("Something else")'); await p.getByLabel('What was it?').focus(); await p.keyboard.type('running club'); assert.equal(await p.getByLabel('What was it?').inputValue(), 'running club');
+  await p.getByLabel('What was it?').fill('Aerial silks'); const n = await main(); assert.ok(n > 2); await save(); assert.equal(await main(), n, 'muscles stay for the next one');
+  await p.goto(`${URL}#/`); await p.waitForSelector('text=to go this week'); await p.goto(`${URL}#/train/cardio`); await p.waitForSelector('text=Log some cardio'); assert.equal(await main(), n, 'and after coming back');
+  await p.click('button:has-text("Time it instead")'); await p.click('role=group[name="What did you do?"] >> button:has-text("Walk")'); await p.click('button:has-text("Stop")'); assert.equal(await main(), n, 'and when timed');
+  await p.click('button:has-text("Something else")'); await p.getByLabel('What was it?').fill('run'); await save(); await p.waitForSelector('role=button[name="Run"][pressed=true]');
+  await p.goto(`${URL}#/`); await p.click('role=radio[name=/^Long/]'); await p.click('text=Make it my usual'); await p.click('button:has-text("Do something else")'); await p.click('text=Start with a blank workout'); await p.click('main button:has-text("Add an exercise")'); await p.getByPlaceholder('Search exercises').fill('Tyre flip'); await p.click('button:has-text("Add “Tyre flip” as your own")'); await p.locator('dialog[open]').last().getByRole('button', { name: 'Add exercise' }).click(); await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('100'); await p.click('role=button[name="Set 1 done"]'); await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); await p.waitForSelector('text=What you trained');
+  await p.goto(`${URL}#/`); await p.waitForSelector('[role=radio][aria-checked=true]:has-text("Long")');
+  await p.goto(`${URL}#/train/history`); await p.locator('summary').first().click(); await p.click('details[open] button:has-text("Edit")'); await p.locator('main button:has-text("Change")').first().click(); const f = p.locator('dialog[open]').last(); await f.getByRole('radio', { name: 'Metres' }).click(); await f.getByRole('button', { name: 'Save changes' }).click(); await p.waitForSelector('text=/Logged as 10 reps/'); await p.click('text=Save workout'); await p.locator('summary').first().click(); await p.waitForSelector('details[open] >> text=100 kg × 10');
+  await c.close();
+});
+await step('Entries from a newer version on another device: every screen still opens', async () => {
+  const { c, p } = await open(); await setup(p, false);
+  await p.evaluate(async () => { const t = Date.now(), day = new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), rows = [
+    { id: 's1', kind: 'session', updatedAt: t, data: { day, start: t - 4e6, end: t - 1e6, status: 'done', plan: 'later', planDay: 'zz', place: 'spaceship', energy: 7, lastTouch: t, slots: [{ slot: 'x', exercise: 'newthing', lo: 5, hi: 8, rest: 90, how: 'later', sets: [{ kg: 5, reps: 5, done: true }, { m: 5, done: true }, { done: true }, { band: { bands: ['ghost'] }, reps: 3, done: true }] }] } },
+    { id: 'c1', kind: 'cardio', updatedAt: t, data: { day, start: t, what: 'Hoverboard', mins: 30, main: ['wings'], help: ['tail'] } }, { id: 'e1', kind: 'exercise', updatedAt: t, data: { name: 'Odd one', pattern: 'levitate', primary: ['wings'], secondary: [], kind: 'laser', needs: [['orb']], cues: [], own: true } },
+    { id: 'a1', kind: 'session', updatedAt: t, data: { day, start: t, status: 'active', plan: 'later', planDay: 'y', place: 'spaceship', energy: 7, lastTouch: t, slots: [{ slot: 'e1', exercise: 'e1', lo: 5, hi: 8, rest: 90, sets: [{ reps: 5, done: false }] }] } }, { id: `checkin:${day}`, kind: 'checkin', updatedAt: t, data: { day, place: 'spaceship', energy: 7 } }, { id: 'n1', kind: 'later', updatedAt: t, data: {} }];
+    await new Promise((ok) => { const r = indexedDB.open('wellness'); r.onsuccess = () => { const tx = r.result.transaction('records', 'readwrite'); rows.forEach((x) => tx.objectStore('records').put(x)); tx.oncomplete = () => { r.result.close(); ok(); }; }; }); });
+  await p.reload(); await p.waitForSelector('text=Your workout’s still open');
+  for (const r of ['', 'session', 'train/plan', 'train/exercises', 'train/history', 'train/cardio', 'train/recovery', 'train/stretch', 'train/swaps', 'breathe', 'study', 'sounds', 'build', 'food', 'progress', 'progress/lifting', 'rewards', 'reminders', 'settings', 'edit/s1', 'done/s1', 'ex/newthing', 'ex/e1', 'pose/none', 'plan/later']) { await p.goto(`${URL}#/${r}`); await p.waitForTimeout(120); await p.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true))); await p.waitForTimeout(40); const t = await p.evaluate(() => document.querySelector('main').innerText); assert.ok(t.trim().length > 20 && !/stopped working|undefined|NaN/.test(t), `#/${r}: ${t.slice(0, 200)}`); }
+  await c.close();
+});
 await step('Flexible: a blank workout with your own exercise, changed as you go, then fixed afterwards', async () => {
   const { c, p } = await open();
   await setup(p, false);
@@ -391,7 +414,7 @@ await step('Rewards: turning up counts, bags open, finds go on the bar, and it a
   await c.close();
 });
 await step('Rewards: a finished workout earns a bag, and nothing pops up in the middle of one', async () => {
-  const { c, p } = await open(); await setup(p, false); await p.click('button:has-text("Lazy")'); await p.click('button:has-text("Start ")');
+  const { c, p } = await open(); await setup(p, false); await p.click('button:has-text("Lazy")'); await p.click('role=button[name=/^Start /]');
   await p.locator('.tick').first().click(); await p.waitForTimeout(600); assert.equal(await p.locator('.cheer').count(), 0);
   await p.click('text=Finish'); await p.locator('dialog button:has-text("Finish"), dialog button:has-text("Save")').first().click({ timeout: 4000 }).catch(() => {}); await p.waitForSelector('text=How do you feel now?');
   await p.waitForSelector('text=/Open (\\d+ gym bags|your)/'); await p.waitForSelector('.cheer'); await c.close();

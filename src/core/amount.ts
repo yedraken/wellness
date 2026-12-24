@@ -7,6 +7,8 @@ const SECS: Count = { key: 'secs', unit: 'seconds', short: ' s', head: 'Seconds'
 const METRES: Count = { key: 'm', unit: 'metres', short: ' m', head: 'Metres', step: 5 };
 export const counts = (e: Pick<Exercise, 'kind' | 'far'>): Count => (e.kind !== 'time' ? REPS : e.far ? METRES : SECS);
 export const amount = (e: Pick<Exercise, 'kind' | 'far'>, s: SetLog): number => s[counts(e).key] ?? 0;
+/** Something was logged, even if you've since changed what this exercise counts. */
+export const logged = (s: SetLog): boolean => !!(s.reps || s.secs || s.m);
 /** "Main: quads. Helping: calves." in words a sentence can hold. */
 export const worksText = (e: Pick<Exercise, 'primary' | 'secondary'>): string => {
   const l = (x: Muscle[]) => x.map((m) => muscleName(m).toLowerCase()).join(', ');

@@ -32,15 +32,20 @@ const LOWER = new Set(['squat', 'hinge', 'glute']);
 const kgs = (n: number) => `${Math.round(n * 100) / 100} kg`;
 const unit = (e: Exercise) => counts(e).unit;
 
+/** Carries done with dumbbells or kettlebells go up in the sizes your gym has. */
+const carriesBells = (e: Exercise) => e.needs.some((n) => n.includes('dumbbells') || n.includes('kettlebells'));
+const asBells = (e: Exercise): Exercise => ({ ...e, kind: 'dumbbell' });
 /**
  * Double progression: add reps until every set reaches the top of the range, then add load and start
  * again at the bottom. Loads only ever move to something the gym (or band set) actually has.
  */
-export function suggest(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
+export function suggest(exId: string, lo: number, hi: number, all: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
+  // Logs from when it counted something else, such as reps before you changed it to metres, say nothing about metres.
+  const e = exercise(exId), past = all.filter((x) => working(x.log).some((s) => amount(e, s) > 0));
   // Weights from a lighter week aren't what you can lift, so they're never built on: not later that week, or after it.
   const solid = past.filter((x) => !isLight(x, p)), after = past.length > 0 && solid.length > 0 && isLight(past[0], p);
   const r = work(exId, lo, hi, after ? [{ ...solid[0], day: past[0].day }, ...solid.slice(1)] : past, p, today, lastTrained);
-  if (p.holding && r.move === 'up') { const s = working((after ? solid : past)[0].log), top = s.reduce((a, x) => ((x.kg ?? 0) > (a.kg ?? 0) ? x : a), s[s.length - 1]); return { ...(top.kg ? { kg: top.kg } : {}), ...(top.band ? { band: top.band } : {}), target: hi, move: 'hold', why: 'You’re holding steady, so the same again. Switch to building up under Progress when you’re ready.' }; }
+  if (p.holding && r.move === 'up') { const s = working((after ? solid : past)[0].log), top = s.reduce((a, x) => ((x.kg ?? 0) > (a.kg ?? 0) ? x : a), s[s.length - 1]); return { ...(top.kg ? { kg: top.kg } : {}), ...(top.band ? { band: top.band } : {}), target: Math.max(1, Math.min(hi, ...s.map((x) => amount(e, x)).filter(Boolean))), move: 'hold', why: 'You’re holding steady, so the same again. Switch to building up under Progress when you’re ready.' }; }
   return after && r.move !== 'light' && r.move !== 'back' ? { ...r, why: `Lighter week’s over, so back to your normal weights. ${r.why}` } : r;
 }
 function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
@@ -50,7 +55,7 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   const lighter = !!p.lighterUntil && p.lighterUntil > today;
   if (!last) return first(e, lo, p);
 
-  const sets = working(last.log);
+  const sets = working(last.log).filter((s) => amount(e, s) > 0);
   const away = daysBetween(last.day, today);
   // If you've kept training, missing one exercise for a while (say, a lazy week) isn't time off.
   const kept = !!lastTrained && daysBetween(lastTrained, today) <= 10;
@@ -58,8 +63,17 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   const val = (s: SetLog) => amount(e, s);
 
   if (e.kind === 'time') {
-    const best = Math.min(...sets.map(val));
-    if (best >= hi) return { target: hi, move: 'hold', why: e.loaded ? `Every set reached ${hi} ${unit(e)}. Go a little heavier and start again from ${lo}.` : e.far ? `Every set reached ${hi} metres. Go faster, or rest less.` : `You’re holding ${hi} seconds. Keep it there and make it stricter, or swap for something harder.` };
+    const kg = e.loaded ? Math.max(...sets.map((s) => s.kg ?? 0)) : 0, best = Math.min(...sets.filter((s) => !kg || s.kg === kg).map(val));
+    if (kg) {
+      const less = (x: number) => (carriesBells(e) ? loadAtMost(kg * x, asBells(e), gym) : Math.max(1, Math.round(kg * x)));
+      if (away >= gap) return { kg: less(0.9), target: lo, move: 'back', why: `${away} days since you last did this. Start about 10% lighter.` };
+      if (lighter) return { kg: less(0.9), target: lo, move: 'light', why: 'Lighter week: about 10% off and fewer sets.' };
+      const up = carriesBells(e) ? nextLoad(kg, asBells(e), gym) : kg + (e.needs.some((n) => n.includes('pack')) ? 1 : 5);
+      if (best >= hi && up > kg) return { kg: up, target: lo, move: 'up', why: `Every set reached ${hi} ${unit(e)}. Go up to ${kgs(up)} and start again from ${lo}.` };
+      if (best >= hi) return { kg, target: hi, move: 'hold', why: `${kgs(kg)} is the heaviest your gym has. Go slower, or rest less.` };
+      return { kg, target: Math.min(hi, Math.max(lo, best + 5)), move: 'up', why: `Same weight. Your shortest set was ${best} ${unit(e)}, so aim for 5 more.` };
+    }
+    if (best >= hi) return { target: hi, move: 'hold', why: e.loaded ? `Every set reached ${hi} ${unit(e)}. Add some weight.` : e.far ? `Every set reached ${hi} metres. Go faster, or rest less.` : `You’re holding ${hi} seconds. Keep it there and make it stricter, or swap for something harder.` };
     return { target: Math.min(hi, Math.max(lo, best + 5)), move: 'up', why: e.far ? `Your shortest set was ${best} metres. Aim for 5 more.` : `You held ${best} seconds on your shortest set. Aim for 5 more.` };
   }
 

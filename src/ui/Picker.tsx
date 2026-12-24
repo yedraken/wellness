@@ -62,7 +62,7 @@ export function ExerciseForm({ id, name = '', muscle, onClose, onSaved }: { id?:
   const save = () => {
     if (!d.name.trim()) { toast('Give it a name'); return; }
     if (!d.primary.length) { toast('Tap at least one main muscle'); return; }
-    const x: Exercise = { ...d, name: d.name.trim(), own: true, secondary: d.secondary.filter((m) => !d.primary.includes(m)), needs: [[...need, ...(d.kind === 'band' ? ['loop'] : [])]], also: d.also?.trim() || undefined, cues: d.cues.map((c) => c.trim()).filter(Boolean), lazy: !need.length && (d.kind === 'bodyweight' || d.kind === 'time' || d.kind === 'band') };
+    const x: Exercise = { ...d, name: d.name.trim(), own: true, secondary: d.secondary.filter((m) => !d.primary.includes(m)), needs: [[...need, ...(d.kind === 'band' ? ['loop'] : [])]], also: d.also?.trim() || undefined, cues: d.cues.map((c) => c.trim()).filter(Boolean), lazy: !need.length && !d.loaded && (d.kind === 'bodyweight' || d.kind === 'time' || d.kind === 'band') };
     put(x.id, 'exercise', x);
     toast(id ? 'Saved' : `${x.name} added`);
     onSaved(x.id);

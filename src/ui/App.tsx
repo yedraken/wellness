@@ -1,3 +1,6 @@
+import { dayKey } from '../core/dates';
+import { lengthOf, placeOf } from '../core/types';
+import { Catch } from './Catch';
 import { Apple, Award, Bell, Brain, ChartNoAxesColumn, Dumbbell, House, Settings as Gear } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { startNotifier } from '../app/notifier';
@@ -71,7 +74,7 @@ export function App() {
         if (a === 'cardio') return go('/train/cardio');
         if (a === 'build') return go('/build');
         if (a === 'stretch') return go(n.route.startsWith('/flow') ? n.route : '/train/stretch');
-        if (a === 'start' || a === 'lazy') { if (!state().active) startSession(a === 'lazy' ? 'lazy' : state().sessions.find((s) => s.place !== 'lazy')?.place ?? 'gym', 2); return go('/session'); }
+        if (a === 'start' || a === 'lazy') { if (!state().active) { const st = state(), c = st.get('checkin', `checkin:${dayKey()}`); startSession(a === 'lazy' ? 'lazy' : placeOf(c?.place ?? st.sessions.find((s) => s.place !== 'lazy')?.place).id, lengthOf(c?.energy ?? st.profile.length)); } return go('/session'); }
         go(state().active ? '/session' : '/');
       },
     });
@@ -102,7 +105,7 @@ export function App() {
         <div className="floor flecked pc:hidden flex items-center justify-between pl-4 pr-1 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] min-h-14"><span className="wide text-[1.125rem]">Wellness</span><span className="flex">{!st.profile.noRewards && <a className="icon-btn text-chalk relative" href="#/rewards" aria-label="Rewards"><Award size={22} /><Waiting cls="right-1 top-1.5" /></a>}<a className="icon-btn text-chalk" href="#/reminders" aria-label="Reminders"><Bell size={22} /></a><a className="icon-btn text-chalk" href="#/settings" aria-label="Settings"><Gear size={22} /></a></span></div>
         {isSample() && <div className="bg-yellow text-rubber px-4 py-1.5 flex items-center justify-between gap-3"><span className="font-medium py-1">{isPreview ? 'Preview with made-up data. Nothing you do here is kept.' : 'Sample data. Nothing you do here is kept.'}</span>{!isPreview && <button className="min-h-11 font-bold underline shrink-0" onClick={() => void endSample().then(() => go('/'))}>Leave</button>}</div>}
         {storageProblem && <p role="alert" className="bg-surface text-bad px-4 py-3 border-b border-line">{storageProblem}</p>}
-        <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none [&>*]:min-h-full flex flex-col [&>*]:flex-1 [&>*]:w-full">{screen}</main>
+        <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none [&>*]:min-h-full flex flex-col [&>*]:flex-1 [&>*]:w-full"><Catch at={path}>{screen}</Catch></main>
         <div className="sticky bottom-0 z-20"><NowBar top={top} /><RestBar />
           <nav aria-label="Main" className="floor pc:hidden grid grid-cols-5 border-t border-line pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]">{NAV.map(([to, n, I]) => link(to, n, I, 'flex flex-col items-center justify-center gap-0.5 min-h-16 text-[0.8125rem]'))}</nav></div>
       </div>

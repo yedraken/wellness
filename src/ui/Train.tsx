@@ -21,7 +21,7 @@ import { openPage } from './browse';
 import { StretchTab } from './Stretch';
 import { RecoveryTab } from './Recovery';
 
-export const setText = (s: SetLog, bands: Parameters<typeof bandLabel>[1]) => s.m !== undefined ? `${s.kg ? `${s.kg} kg for ` : ''}${s.m} m` : s.secs !== undefined ? `${s.kg ? `${s.kg} kg for ` : ''}${clock(s.secs)}` : s.kg !== undefined ? `${s.kg} kg${s.band ? ` + ${bandLabel(s.band, bands)}` : ''} × ${s.reps}` : s.band ? `${bandLabel(s.band, bands)} × ${s.reps}` : `${s.reps} reps`;
+export const setText = (s: SetLog, bands: Parameters<typeof bandLabel>[1]) => s.m !== undefined ? `${s.kg ? `${s.kg} kg for ` : ''}${s.m} m` : s.secs !== undefined ? `${s.kg ? `${s.kg} kg for ` : ''}${clock(s.secs)}` : s.kg !== undefined ? `${s.kg} kg${s.band ? ` + ${bandLabel(s.band, bands)}` : ''} × ${s.reps ?? 0}` : s.band ? `${bandLabel(s.band, bands)} × ${s.reps ?? 0}` : `${s.reps ?? 0} reps`;
 
 export function Train({ tab, sub, go }: { tab: string; sub?: string; go: (r: string) => void }) {
   const tabs = [['plan', 'Plan'], ['exercises', 'Exercises'], ['stretch', 'Stretch'], ['recovery', 'Recovery'], ['cardio', 'Cardio'], ['history', 'History'], ['swaps', 'Swaps']];

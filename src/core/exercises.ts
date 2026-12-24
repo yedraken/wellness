@@ -403,6 +403,8 @@ let own: Exercise[] = [];
 let ownById = new Map<string, Exercise>();
 /** People's own exercises. Deleted ones are still findable, so old workouts keep their names. */
 export function setOwnExercises(live: Exercise[], deleted: Exercise[] = []): void { own = live; ownById = new Map([...deleted, ...live].map((e) => [e.id, e])); }
+/** One you made and then deleted. Past workouts still know its name, but nothing new should use it. */
+export const isDeleted = (id: string): boolean => !byId.has(id) && ownById.has(id) && !own.some((e) => e.id === id);
 export const allExercises = (): readonly Exercise[] => (own.length ? [...list, ...own] : list);
 export const findExercise = (id: string): Exercise | undefined => byId.get(id) ?? ownById.get(id);
 /** Never throws: a newer version on another device may have synced an exercise this one doesn't know. */
