@@ -84,7 +84,7 @@ else {
   const OURS = /^wellness-sync[^\\/:]*\.json$/i;
   const focus = new Focus(app.isPackaged ? join(process.resourcesPath, 'wellness-watch.exe') : process.env.WELLNESS_HELPER ?? join(HERE, 'build', 'wellness-watch.exe'),
     { show, handle: () => { const h = win.getNativeWindowHandle(); return h.length === 8 ? h.readBigUInt64LE() : h.readUInt32LE(); }, tell: (s) => send('focus:stray', s) });
-  const login = () => process.platform === 'win32' && app.getLoginItemSettings({ name: 'Wellness', args: ['--hidden'] }).openAtLogin;
+  const login = () => process.platform === 'win32' && app.getLoginItemSettings({ args: ['--hidden'] }).launchItems.some((i) => i.name === 'Wellness' && i.enabled); // off if you've stopped it in Task Manager, too
   const doors = {
     look, notify,
     settings: () => ({ keep: kept.keep, login: login() }),

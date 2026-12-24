@@ -16,7 +16,7 @@ const run = (exe, args = []) => { const p = spawn(exe, args, { stdio: 'ignore', 
 const kill = (name) => spawnSync('taskkill', ['/F', '/T', '/IM', name], { stdio: 'ignore' });
 const reg = (...a) => spawnSync('reg', a, { encoding: 'utf8' });
 
-const places = ['Wellness', 'wellness-desktop'].map((n) => join(process.env.LOCALAPPDATA, 'Programs', n, 'Wellness.exe'));
+const places = ['wellness'].map((n) => join(process.env.LOCALAPPDATA, 'Programs', n, 'Wellness.exe'));
 let exe;
 await step('Installs for you alone, without asking for an administrator', async () => {
   const r = spawnSync(resolve(process.argv[2]), ['/S'], { timeout: 240_000 }); assert.equal(r.status, 0);

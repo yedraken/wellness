@@ -8,7 +8,7 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 
 | Area | Decision |
 | --- | --- |
-| Platforms | Android app (Capacitor), and an installable web app for PC. One React and TypeScript codebase |
+| Platforms | Android app (Capacitor), a Windows app (Electron, with its own copy of everything) and a web page for anything else. One React and TypeScript codebase |
 | Data | On the device first (IndexedDB). No account and no server |
 | Sync | One file, `wellness-sync.json`, in Google Drive: the phone opens it with Android's file picker, the PC through the Drive folder. Or in a Dropbox or OneDrive folder, or a **private** GitHub repository. Plus a backup file |
 | Bands | Long loops, about 41 inches. Names, colours and order are yours to set |
@@ -109,15 +109,15 @@ Reminders are planned seven days ahead ("welcome back" up to 20), so they stop i
 
 #### Deep focus
 
-| | Phone | PC |
-| --- | --- | --- |
-| Holds back | Every app you haven't approved | Every website you haven't approved |
-| How | A service in the app checks what's on screen once a second and brings Wellness back | A small Chrome and Edge extension |
-| Always works | Calls, home screen, clock, Settings | Sign-in pages, local files, the app itself |
-| Other notifications | Do Not Disturb, put back afterwards | Windows' own Do not disturb, turned on by hand |
-| Can't do | Tell which website a browser is on | Hold back Windows programs |
+| | Phone | Windows app | In a browser |
+| --- | --- | --- | --- |
+| Holds back | Every app you haven't approved | Every program and website you haven't approved | Every website you haven't approved |
+| How | A service in the app checks what's on screen once a second and brings Wellness back | A small helper sees the front window and its address bar once a second. Programs are minimised, and for a website Wellness comes forward | A small Chrome and Edge extension |
+| Always works | Calls, home screen, clock, Settings | Windows and its own tools, sign-in pages, new tabs, files | Sign-in pages, local files, the app itself |
+| Other notifications | Do Not Disturb, put back afterwards | Windows' own Do not disturb, turned on by hand | The same |
+| Can't do | Tell which website a browser is on | Read an unusual browser's address bar, or minimise a program run as administrator | Hold back Windows programs |
 
-Both let you in for two minutes if you ask, open up for breaks, and can be ended at any time. A page that was already open is covered, not closed.
+All three let you in for two minutes if you ask, open up for breaks, and can be ended at any time. Nothing is ever closed.
 
 What shaped the music: a [2025 controlled study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11819607/) found music with a strong rhythm, simple harmony, energy up to about 6 kHz and moderate movement improved mood and speed on an attention task, where minimal "deep focus" music, pop and office noise didn't. A company behind the tracks part-funded it. No words, and nothing sudden.
 
@@ -130,7 +130,6 @@ What the app may claim about focus sounds: a [2024 review of 13 studies](https:/
 
 ## Next
 - Google Drive or Dropbox sign-in on the phone. Needs an app key that only you can register.
-- A Windows app that can remind you while closed, and hold back other programs in deep focus.
 
 ## Not planned
 Camera form checks, AR anchor overlay, smart scales and voice-only logging. Each is a project of its own and none helps you train this month.
