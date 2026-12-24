@@ -28,7 +28,7 @@ const start = async (args = []) => {
   return { a, p };
 };
 const shown = (a) => a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible()));
-const notes = (a) => a.evaluate(({ app }) => [...app.live.values()].map((n) => ({ title: n.data.title, route: n.data.route, actions: n.actions.map((x) => x.title) })));
+const notes = (a) => a.evaluate(({ app }) => [...app.live.values()].map((n) => ({ shown: n.shown, title: n.data.title, route: n.data.route, actions: n.actions.map((x) => x.title) })));
 let { a, p } = await start();
 
 await step('Opens in its own window, from its own files, with nothing shared with a browser', async () => {
@@ -53,7 +53,7 @@ await step('A reminder arrives on time with the window closed, and its button wo
   const at = new Date(Date.now() + 65_000), time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
   await p.evaluate(() => { location.hash = '/reminders'; }); await p.click('text=Add a reminder');
   await p.fill('dialog input:not([type=time])', 'Refill the bottle'); await p.fill('dialog input[type=time]', time); await p.click('dialog button:has-text("Add"), dialog button:has-text("Save")');
-  await until(async () => (await notes(a)).some((n) => /Refill the bottle/.test(n.title)), 'the reminder', 130_000);
+  await until(async () => (await notes(a)).some((n) => n.shown && /Refill the bottle/.test(n.title)), 'the reminder', 130_000);
   assert.equal(await shown(a), false);
   const buttons = (await notes(a)).find((n) => /Refill/.test(n.title)).actions; assert.ok(buttons.length, 'it has buttons');
   await a.evaluate(({ app }) => { [...app.live.values()].find((n) => /Refill/.test(n.data.title)).done(''); });

@@ -49,6 +49,9 @@ await step('Keeps a GitHub token encrypted', async () => {
   await p.evaluate(() => window.wellnessDesk.setSecret(null));
 });
 await step('Speaks with a Windows voice', async () => { assert.ok(await until(() => p.evaluate(() => speechSynthesis.getVoices().length), 'a voice')); });
+/*TEMP*/ await a.evaluate(({ app }) => { globalThis.x = 1; }); await p.evaluate(() => window.wellnessDesk.notify({ title: 'Full body A today', body: 'About 45 minutes. Squat, bench and a row.', type: 'workout', route: '/', key: 'z', actions: [{ id: 'start', title: 'Start' }, { id: 'snooze', title: 'Later' }] })); await nap(2500);
+writeFileSync(join(tmp, 's.ps1'), `Add-Type -A System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen(0,0,0,0,$i.Size);$m=New-Object IO.MemoryStream;$i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg);[Convert]::ToBase64String($m.ToArray()) -replace '(.{2000})',"PIC$1\`n"`);
+console.log(execFileSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', join(tmp, 's.ps1')], { encoding: 'utf8', maxBuffer: 1e8 }).split(/\r?\n/).map((l) => 'PIC' + l.replace(/^PIC/, '')).join('\n')); /*END*/
 await step('Lists the programs you have', async () => {
   const l = await p.evaluate(() => window.wellnessDesk.focusApps()); console.log('     ', l.length, l.slice(0, 8).map((x) => x.label).join(', '));
   assert.ok(l.length > 3); assert.ok(!l.some((x) => ['msedge.exe', 'explorer.exe', 'wellness.exe'].includes(x.id)));

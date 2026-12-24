@@ -73,8 +73,9 @@ else {
     const acts = (n.actions ?? []).slice(0, 3), x = new Notification({ title: String(n.title), body: String(n.body), icon: process.platform === 'win32' ? undefined : icon('icon.png'), actions: acts.map((a) => ({ type: 'button', text: String(a.title) })) });
     const data = { type: n.type, route: n.route, title: n.title, body: n.body }, done = (action) => { live.delete(n.key); if (!['snooze', 'water'].includes(action)) show(); send('notify', { action, data }); };
     x.on('click', () => done('')); x.on('action', (e, i) => done(acts[e.actionIndex ?? i]?.id ?? ''));
-    x.on('failed', (_e, why) => console.warn('notification failed', why));
-    live.get(n.key)?.x.close(); live.delete(n.key); live.set(n.key, { x, data, actions: acts, done });
+    live.get(n.key)?.x.close(); live.delete(n.key);
+    const it = { x, data, actions: acts, done, shown: false }; live.set(n.key, it);
+    x.on('show', () => { it.shown = true; }); x.on('failed', (_e, why) => console.warn('notification failed', why));
     if (live.size > 40) live.delete(live.keys().next().value);
     x.show(); return true;
   }
