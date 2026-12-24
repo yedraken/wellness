@@ -2,8 +2,8 @@ import { Trash2 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { exercise, midName } from '../core/exercises';
 import { dayKey, niceDay } from '../core/dates';
-import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, forgetFolder, githubRepo, importBackup, onSync, pickFolder, syncNow, syncOn, syncState } from '../app/sync';
-import { isPreview, local } from '../app/platform';
+import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, forgetFile, forgetFolder, githubRepo, importBackup, onSync, otherDevices, pickFile, pickFolder, placeOf, syncFile, syncNow, syncOn, syncState } from '../app/sync';
+import { isAndroid, isPreview, local } from '../app/platform';
 import { setSound, soundOn } from '../app/sound';
 import { endSample, eraseAll, isSample, setPref, setProfile, startSample, uid, useStore } from '../app/store';
 import { Choice, Page, Sheet, Switch, toast } from './bits';
@@ -50,26 +50,47 @@ export function Settings({ go }: { go: (r: string) => void }) {
       </div>
       {sheet === 'gym' && <Sheet title="What’s in your gym?" onClose={() => setSheet(null)}><div className="grid gap-6"><KitPicker /><GymSwitch /></div></Sheet>}
       {sheet === 'bands' && <Sheet title="Loop bands" onClose={() => setSheet(null)}><BandEditor /></Sheet>}
-      {sheet === 'erase' && <Sheet title="Erase this device?" onClose={() => setSheet(null)}><p className="mb-4">This deletes every workout, weigh-in and setting stored here, and it can’t be undone. {syncOn() ? 'Sync will be turned off first, so your synced copy stays as it is.' : 'You have no sync set up, so save a backup first if you might want any of it.'}</p><div className="grid gap-2"><button className="btn" onClick={() => void exportBackup()}>Save a backup first</button><button className="btn btn-bad" onClick={async () => { await disconnectGithub(); if (folderName()) await forgetFolder(); await eraseAll(); setSheet(null); go('/'); }}>Erase everything here</button></div></Sheet>}
+      {sheet === 'erase' && <Sheet title="Erase this device?" onClose={() => setSheet(null)}><p className="mb-4">This deletes every workout, weigh-in and setting stored here, and it can’t be undone. {syncOn() ? 'Sync will be turned off first, so your synced copy stays as it is.' : 'You have no sync set up, so save a backup first if you might want any of it.'}</p><div className="grid gap-2"><button className="btn" onClick={() => void exportBackup()}>Save a backup first</button><button className="btn btn-bad" onClick={async () => { await disconnectGithub(); if (folderName()) await forgetFolder(); if (syncFile()) await forgetFile(); await eraseAll(); setSheet(null); go('/'); }}>Erase everything here</button></div></Sheet>}
     </Page>
   );
 }
-function Sync() {
+const when = (t: number) => `${niceDay(dayKey(t)).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+const DRIVE_PC = 'https://support.google.com/drive/answer/10838124';
+/** Phone: one file from Android's picker. PC: the folder Google Drive keeps on it. Both end up at the same file. */
+function Drive({ joining, done }: { joining?: boolean; done: () => void }) {
+  const [busy, setBusy] = useState(false), f = syncFile(), folder = folderName();
+  const run = async (go: () => Promise<string | null>, on: () => boolean) => { setBusy(true); const m = await go(); setBusy(false); if (m) toast(m); else if (on()) toast('Connected and synced'); done(); };
+  if (isAndroid) {
+    if (f) { const at = placeOf(f.uri); return <div className="border-y border-line py-3"><div className="flex items-center justify-between gap-3"><span className="min-w-0"><span className="font-semibold block">{at.name}</span><span className="text-soft break-all">{f.name}</span></span><button className="btn btn-sm shrink-0" onClick={() => void forgetFile().then(done)}>Stop using</button></div>{at.here && <p className="mt-2">This file is on your phone, so nothing else can see it. To reach your PC, stop using it and choose Google Drive in the file picker.</p>}</div>; }
+    return (
+      <div className="border-y border-line py-3"><p className="font-semibold">Google Drive</p><p className="text-soft mb-3">One file in your Drive keeps your phone and PC the same. The app can see that file and nothing else.</p>
+        <div className="flex flex-wrap gap-2">{!joining && <button className="btn btn-sm btn-go" disabled={busy} onClick={() => void run(() => pickFile(true), () => !!syncFile())}>Make a sync file</button>}<button className={`btn btn-sm ${joining ? 'btn-go' : ''}`} disabled={busy} onClick={() => void run(() => pickFile(false), () => !!syncFile())}>Use one I’ve already made</button></div>
+        <p className="text-soft text-[0.9375rem] mt-3">Android’s file picker opens next. If it doesn’t show Google Drive, tap the menu (☰) at the top. The file is called wellness-sync.json.</p></div>
+    );
+  }
+  if (folder) return <div className="flex items-center justify-between gap-3 border-y border-line py-3"><span><span className="font-semibold block">Folder on this PC</span><span className="text-soft">{folder}</span></span><button className="btn btn-sm" onClick={() => void forgetFolder().then(done)}>Stop using</button></div>;
+  return (
+    <div className="border-y border-line py-3"><p className="font-semibold">Google Drive</p>
+      {canUseFolder ? <><p className="text-soft mb-3">Choose the folder in your Drive that holds wellness-sync.json. If there isn’t one yet, make a new folder and the file will be made for you.</p><button className="btn btn-sm btn-go" disabled={busy} onClick={() => void run(pickFolder, () => !!folderName())}>Choose the folder</button>
+        <p className="text-soft text-[0.9375rem] mt-3">This needs <a target="_blank" rel="noreferrer" href={DRIVE_PC}>Google Drive for desktop</a>, which puts your Drive in File Explorer. Dropbox and OneDrive folders work the same way.</p></> : <p className="text-soft">Open Wellness in Chrome or Edge on a computer to sync through a Drive folder.</p>}</div>
+  );
+}
+export function Sync({ joining }: { joining?: boolean }) {
   const s = useSyncExternalStore(onSync, syncState);
   const [repo, setRepo] = useState(''); const [token, setToken] = useState(''); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [, bump] = useState(0);
-  const r = githubRepo(), folder = folderName();
+  const r = githubRepo(), others = otherDevices(), again = () => bump((x) => x + 1);
   if (isSample()) return <section><h2 className="h-sec mb-2">Sync</h2><p className="text-soft">Sync is off while you look at sample data.</p></section>;
   return (
-    <section><h2 className="h-sec mb-2">Sync your phone and PC</h2>
-      {syncOn() && <div className="panel mb-4"><p>{s.busy ? 'Syncing…' : s.last ? `Last synced ${new Date(s.last).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Not synced yet'}</p>{s.note && <p className="mt-1">{s.note}</p>}{s.error && <p className="text-bad mt-1" role="alert">{s.error}</p>}<button className="btn btn-sm mt-3" disabled={s.busy} onClick={() => void syncNow(true)}>Sync now</button></div>}
-      {r ? <div className="flex items-center justify-between gap-3 border-y border-line py-3"><span><span className="font-semibold block">GitHub</span><span className="text-soft break-all">{r.owner}/{r.name}</span></span><button className="btn btn-sm" onClick={() => void disconnectGithub().then(() => bump((x) => x + 1))}>Disconnect</button></div>
-        : <details className="border-y border-line"><summary className="min-h-14 flex items-center font-semibold">Use a private GitHub repository</summary>
+    <section>{!joining && <h2 className="h-sec mb-2">Sync your phone and PC</h2>}
+      {syncOn() && <div className="panel mb-4"><p>{s.busy ? 'Syncing…' : s.last ? `Last synced ${when(s.last)}` : 'Not synced yet'}</p>{others.length > 0 ? <p className="text-soft mt-1">{others.map((d) => `${d.name}: ${when(d.at)}`).join('. ')}.</p> : !s.busy && !s.error && s.last && <p className="text-soft mt-1">No other device has joined yet. Set this up on your {isAndroid ? 'PC' : 'phone'} too.</p>}{s.note && <p className="mt-1">{s.note}</p>}{s.error && <p className="text-bad mt-1" role="alert">{s.error}</p>}<button className="btn btn-sm mt-3" disabled={s.busy} onClick={() => void syncNow(true)}>Sync now</button></div>}
+      <Drive joining={joining} done={again} />
+      {r ? <div className="flex items-center justify-between gap-3 border-b border-line py-3"><span><span className="font-semibold block">GitHub</span><span className="text-soft break-all">{r.owner}/{r.name}</span></span><button className="btn btn-sm" onClick={() => void disconnectGithub().then(again)}>Disconnect</button></div>
+        : <details className="border-b border-line"><summary className="min-h-14 flex items-center font-semibold">Use a private GitHub repository instead</summary>
           <ol className="list-decimal pl-5 grid gap-1.5 mb-4"><li>Make a new <b>private</b> repository, such as wellness-data. Not the one with the app’s code: that’s public.</li><li><a target="_blank" rel="noreferrer" href="https://github.com/settings/personal-access-tokens/new">Make a token</a> for that repository only, with “Contents: Read and write”.</li><li>Put both in here, on each device.</li></ol>
-          <form className="grid gap-3 pb-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(null); const m = await connectGithub(repo, token); setErr(m); setBusy(false); if (!m) { setToken(''); toast('Connected and synced'); } bump((x) => x + 1); }}>
+          <form className="grid gap-3 pb-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(null); const m = await connectGithub(repo, token); setErr(m); setBusy(false); if (!m) { setToken(''); toast('Connected and synced'); } again(); }}>
             <label>Repository<input className="field mt-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="yourname/wellness-data" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label><label>Token<input className="field mt-1" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>{err && <p className="text-bad" role="alert">{err}</p>}<button className="btn btn-go" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
             <p className="text-soft text-[0.9375rem]">The token stays on this device: encrypted on Android, in this browser’s storage on a PC. It’s never put in backups.</p></form></details>}
-      {canUseFolder && (folder ? <div className="flex items-center justify-between gap-3 border-b border-line py-3"><span><span className="font-semibold block">Folder on this PC</span><span className="text-soft">{folder}</span></span><button className="btn btn-sm" onClick={() => void forgetFolder().then(() => bump((x) => x + 1))}>Stop using</button></div>
-        : <div className="border-b border-line py-3"><p className="font-semibold">Folder on this PC</p><p className="text-soft mb-2">Pick one inside Google Drive, Dropbox or OneDrive and it syncs with the rest of your files.</p><button className="btn btn-sm" onClick={() => void pickFolder().then((m) => { if (m) toast(m); bump((x) => x + 1); })}>Choose a folder</button></div>)}
+      <p className="text-soft text-[0.9375rem] mt-3">Every entry merges by itself and the newest edit wins, so both devices can be used offline. The sync file isn’t encrypted: keep it somewhere only you can open.</p>
     </section>
   );
 }

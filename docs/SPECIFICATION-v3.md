@@ -1,6 +1,6 @@
 # Wellness: specification v3
 
-Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.3 does.
+Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.4 does.
 
 **In one line:** train with the kit you have, on the energy you have, and keep all of it on your own devices.
 
@@ -10,7 +10,7 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 | --- | --- |
 | Platforms | Android app (Capacitor), and an installable web app for PC. One React and TypeScript codebase |
 | Data | On the device first (IndexedDB). No account and no server |
-| Sync | One file, `wellness-sync.json`, in a **private** GitHub repository, or in a PC folder that Drive, Dropbox or OneDrive already syncs. Plus a backup file |
+| Sync | One file, `wellness-sync.json`, in Google Drive: the phone opens it with Android's file picker, the PC through the Drive folder. Or in a Dropbox or OneDrive folder, or a **private** GitHub repository. Plus a backup file |
 | Bands | Long loops, about 41 inches. Names, colours and order are yours to set |
 | Food | Copy two numbers from your food app, or switch to logging each food |
 

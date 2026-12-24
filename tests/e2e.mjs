@@ -45,7 +45,7 @@ const fakePhone = (exact) => {
   const FocusGuard = { status: async () => ({ usage: guard.usage, overlay: guard.overlay, dnd: true }), open: async (o) => { guard.opened.push(o.which); }, apps: async () => ({ apps: [{ id: 'com.social', label: 'Social' }, { id: 'com.anki', label: 'Anki' }] }), start: async (o) => { guard.started = o; }, stop: async () => { guard.started = null; }, allow: async (o) => { guard.passes.push(o); }, addListener: async (n, f) => { if (n === 'strayed') guard.strayed = f; return 'z'; } };
   const voice = (window.__voice = { said: [], hushed: 0 });
   const Voice = { speak: async (o) => { voice.said.push(o); return { ok: true }; }, hush: async () => { voice.hushed++; } };
-  const impl = { LocalNotifications, ForegroundService, FocusGuard, Voice, App: { addListener: async () => 'x', minimizeApp: async () => {} } };
+  const impl = { LocalNotifications, ForegroundService, FocusGuard, Voice, SyncFile: window.__files ?? {}, App: { addListener: async () => 'x', minimizeApp: async () => {} } };
   window.androidBridge = {};
   window.Capacitor = {
     PluginHeaders: Object.entries(impl).map(([name, m]) => ({ name, methods: [...Object.keys(m).map((k) => ({ name: k, rtype: k === 'addListener' ? 'callback' : 'promise' })), { name: 'removeListener', rtype: 'promise' }] })),
@@ -416,7 +416,7 @@ const github = async (c) => c.route('https://api.github.com/**', async (route) =
   if (repo.file && b.sha !== String(repo.sha)) return send(409, {});
   repo.file = b.content; repo.sha++; return send(200, {});
 });
-const connect = async (p) => { await p.goto(`${URL}#/settings`); await p.click('text=Use a private GitHub repository'); await p.getByLabel('Repository', { exact: true }).fill('me/data'); await p.getByLabel('Token', { exact: true }).fill('test-token'); await p.click('button:has-text("Connect")'); };
+const connect = async (p) => { await p.goto(`${URL}#/settings`); await p.click('text=Use a private GitHub repository instead'); await p.getByLabel('Repository', { exact: true }).fill('me/data'); await p.getByLabel('Token', { exact: true }).fill('test-token'); await p.click('button:has-text("Connect")'); };
 await step('Sync: refuses a public repository and uploads nothing', async () => {
   repo.private = false;
   const { c, p } = await open(); await github(c); await setup(p, false); await connect(p);
@@ -439,6 +439,71 @@ await step('Sync: two devices end up with both sets of data, even when they clas
   assert.equal(repo.puts, puts, 'uploaded again with nothing new');
   const saved = Buffer.from(repo.file, 'base64').toString(); assert.ok(!saved.includes('test-token'), 'the token leaked into the sync file');
   await A.c.close(); await B.c.close();
+});
+// Google Drive, as each device sees it: a phone gets one file through Android's picker, a PC gets a real folder.
+const drive = { file: null, fail: null, picked: null, writes: 0 };
+const phoneDrive = () => {
+  const no = (code) => Object.assign(new Error(code), { code });
+  const go = (f) => async (o) => { const r = await f(o); if (r?.fail) throw no(r.fail); return r ?? {}; };
+  window.__files = { pick: go((o) => window.__drive('pick', o)), read: go((o) => window.__drive('read', o)), write: go((o) => window.__drive('write', o)), forget: async () => ({}) };
+};
+const withDrive = async (c) => {
+  await c.exposeFunction('__drive', (what, o) => {
+    if (what === 'pick') { if (drive.picked === 'cancel') return { fail: 'CANCELLED' }; if (o.create) drive.file = ''; return { uri: drive.picked ?? 'content://com.google.android.apps.docs.storage/document/1', name: 'wellness-sync.json' }; }
+    if (drive.fail) return { fail: drive.fail };
+    if (what === 'read') return drive.file === null ? { fail: 'GONE' } : { text: drive.file };
+    drive.file = o.text; drive.writes++; return {};
+  });
+  await c.addInitScript(phoneDrive); await c.addInitScript(fakePhone, true);
+};
+const pcFolder = () => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('My Drive', { create: true }); };
+const pcFile = (p, name, text) => p.evaluate(async ([n, t]) => { const d = await window.showDirectoryPicker(), h = await d.getFileHandle(n, { create: true }); if (t !== undefined) { const w = await h.createWritable(); await w.write(t); await w.close(); } return (await h.getFile()).text(); }, [name, text]);
+const NAME = 'wellness-sync.json';
+await step('Google Drive: phone and PC share one file, whichever way round they start', async () => {
+  Object.assign(drive, { file: null, fail: null, picked: null, writes: 0 });
+  const A = await open(); await withDrive(A.c); await setup(A.p, false);
+  await A.p.goto(`${URL}#/train/plan`); await A.p.getByRole('button', { name: /Change plan|Choose|Other plans|Switch/ }).first().click(); await A.p.getByRole('radio', { name: /Push \/ pull/ }).click(); await A.p.goto(`${URL}#/`); await A.p.click('button:has-text("250 ml")');
+  // Backing out of the picker does nothing at all.
+  drive.picked = 'cancel'; await A.p.goto(`${URL}#/settings`); await A.p.click('text=Make a sync file'); await A.p.waitForTimeout(200); await A.p.waitForSelector('text=Make a sync file'); assert.equal(drive.writes, 0);
+  // Somebody else's file is refused and left exactly as it was.
+  drive.picked = null; drive.file = '{"shopping":["eggs"]}'; await A.p.click('text=Use one I’ve already made'); await A.p.waitForSelector('text=That isn’t a Wellness sync file'); assert.equal(drive.file, '{"shopping":["eggs"]}');
+  await A.p.click('text=Make a sync file'); await A.p.waitForSelector('text=Last synced today'); await A.p.waitForSelector('text=No other device has joined yet'); assert.equal(drive.writes, 1);
+
+  // The PC was set up later, on its own, with a different plan. Joining keeps the phone's plan and both sets of entries.
+  const B = await open({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false }, pcFolder); await setup(B.p, false);
+  await pcFile(B.p, NAME, drive.file); await B.p.goto(`${URL}#/settings`); await B.p.click('button:has-text("Choose the folder")'); await B.p.waitForSelector('text=Phone: today at');
+  await B.p.goto(`${URL}#/train/plan`); await B.p.waitForSelector('text=Push / pull / legs');
+  await B.p.goto(`${URL}#/`); await B.p.click('button:has-text("500 ml")'); await B.p.goto(`${URL}#/settings`); await B.p.click('text=Sync now'); await B.p.waitForTimeout(500);
+  drive.file = await pcFile(B.p, NAME); await A.p.click('text=Sync now'); await A.p.waitForSelector('text=PC: today at'); await A.p.goto(`${URL}#/food`); await A.p.waitForSelector('text=750 of 2000 ml');
+  // Nothing new, nothing written.
+  const n = drive.writes; await A.p.goto(`${URL}#/settings`); await A.p.click('text=Sync now'); await A.p.waitForTimeout(400); assert.equal(drive.writes, n);
+
+  // Both change it while apart, and Drive keeps a second copy. Everything still ends up on both.
+  await A.p.goto(`${URL}#/`); await A.p.click('button:has-text("250 ml")'); await A.p.goto(`${URL}#/settings`); await A.p.click('text=Sync now'); await A.p.waitForTimeout(400);
+  await B.p.goto(`${URL}#/`); await B.p.click('button:has-text("250 ml")'); await pcFile(B.p, 'wellness-sync (1).json', drive.file); await pcFile(B.p, 'wellness-sync-old.json', 'half a fi');
+  await B.p.goto(`${URL}#/settings`); await B.p.click('text=Sync now'); await B.p.waitForTimeout(600); await B.p.goto(`${URL}#/food`); await B.p.waitForSelector('text=1250 of 2000 ml');
+  const [one, two] = [await pcFile(B.p, NAME), await pcFile(B.p, 'wellness-sync (1).json')]; assert.deepEqual(JSON.parse(one).records, JSON.parse(two).records); assert.equal(await pcFile(B.p, 'wellness-sync-old.json'), 'half a fi');
+  drive.file = two; await A.p.click('text=Sync now'); await A.p.waitForTimeout(400); await A.p.goto(`${URL}#/food`); await A.p.waitForSelector('text=1250 of 2000 ml');
+
+  // A brand new device: straight from the first screen, no setting up.
+  const C = await open(); await withDrive(C.c); await C.p.goto(URL); await C.p.click('text=I already use it on another device'); assert.equal(await C.p.locator('text=Make a sync file').count(), 0);
+  await C.p.click('text=Use one I’ve already made'); await C.p.waitForSelector('text=Coming up'); await C.p.goto(`${URL}#/food`); await C.p.waitForSelector('text=1250 of 2000 ml');
+  await A.c.close(); await B.c.close(); await C.c.close();
+});
+await step('Google Drive: saves as you leave, recovers from a cut-off save, and says what’s wrong', async () => {
+  Object.assign(drive, { file: null, fail: null, picked: null, writes: 0 });
+  const { c, p } = await open(); await withDrive(c); await setup(p, false); await p.goto(`${URL}#/settings`); await p.click('text=Make a sync file'); await p.waitForSelector('text=Last synced today');
+  const hide = (v) => p.evaluate((x) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  let n = drive.writes; await p.goto(`${URL}#/`); await p.click('button:has-text("750 ml")'); await hide('hidden'); await p.waitForTimeout(400); assert.equal(drive.writes, n + 1); assert.ok(drive.file.includes('"water"'));
+  await hide('hidden'); await p.waitForTimeout(200); assert.equal(drive.writes, n + 1, 'saved twice'); await hide('visible');
+  // A file someone else damaged is never overwritten.
+  const good = drive.file; drive.file = good.slice(0, 80); await p.goto(`${URL}#/settings`); await p.click('text=Sync now'); await p.waitForSelector('[role=alert]:has-text("isn’t readable")'); assert.equal(drive.file, good.slice(0, 80));
+  // One this phone was cut off saving is put right.
+  await p.evaluate(() => localStorage.setItem('wellness.file.writing', 'true')); await p.click('text=Sync now'); await p.waitForSelector('[role=alert]', { state: 'detached' }); assert.ok(JSON.parse(drive.file).records.length > 1);
+  drive.fail = 'NO_ACCESS'; await p.click('text=Sync now'); await p.waitForSelector('text=lost access to the sync file'); drive.fail = 'FAILED'; await p.click('text=Sync now'); await p.waitForSelector('text=The sync file isn’t answering'); drive.fail = null;
+  await p.click('text=Stop using'); await p.waitForSelector('text=Make a sync file'); n = drive.writes; await p.goto(`${URL}#/`); await p.click('button:has-text("250 ml")'); await hide('hidden'); await p.waitForTimeout(300); assert.equal(drive.writes, n, 'still syncing after being told to stop');
+  await hide('visible'); drive.picked = 'content://com.android.providers.downloads.documents/document/5'; await p.goto(`${URL}#/settings`); await p.click('text=Use one I’ve already made'); await p.waitForSelector('text=This file is on your phone, so nothing else can see it');
+  await c.close();
 });
 await step('Backup: saves a file and reads it back on another device', async () => {
   const A = await open(); await setup(A.p, false); await A.p.click('button:has-text("750 ml")'); await A.p.goto(`${URL}#/settings`);

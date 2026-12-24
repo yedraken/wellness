@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: wellness-apk, path: wellness.apk }
   phone:
-    name: Deep focus, music and stretching on an Android emulator
+    name: Deep focus, music, stretching and sync on an Android emulator
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -64,9 +64,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash tests/android-smoke.sh wellness.apk && node tests/android-focus.mjs }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash tests/android-smoke.sh wellness.apk && node tests/android-focus.mjs && node tests/android-sync.mjs }
   release:
-    needs: android
+    needs: [android, phone] # nothing goes out until it has worked on a phone
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }

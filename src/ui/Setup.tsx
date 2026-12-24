@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { applyPreset, PRESETS, presetOf } from '../core/notify';
 import { turnOn } from '../app/notifier';
-import { canNotify, isAndroid } from '../app/platform';
+import { canNotify, isAndroid, isPreview } from '../app/platform';
 import { setNotify, setProfile, startSample, useStore } from '../app/store';
 import { WeekBar } from './art';
-import { DayPicker, toast } from './bits';
+import { DayPicker, Sheet, toast } from './bits';
 import { Dot, Time } from './Reminders';
 import { KitPicker } from './Kit';
-import { BandEditor } from './Settings';
+import { BandEditor, Sync } from './Settings';
 import { PlanList } from './Train';
 
 export function Setup() {
   const { profile, notify } = useStore();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(0), [join, setJoin] = useState(false);
   const finish = async (ask: boolean) => { if (ask) { const p = await turnOn(); if (p !== 'granted') toast('Reminders are off. You can turn them on later'); } setProfile({ setupDone: true }); };
   const next = () => { setStep(step + 1); window.scrollTo(0, 0); };
   if (step === 0) return (
     <div className="floor flecked min-h-dvh grid place-items-center p-6"><div className="w-full max-w-lg grid gap-7">
       <WeekBar done={2} target={3} />
       <div><h1 className="wide text-[2.25rem]">Train with the kit you’ve got</h1><p className="text-soft mt-3 text-[1.0625rem]">Plans that fit your gym, a band version of everything for when you’re away, and a 15-minute version for when you can’t be bothered.</p></div>
-      <div className="grid gap-2"><button className="btn btn-go" onClick={next}>Set it up</button><button className="btn" onClick={() => startSample()}>Look round with sample data</button></div>
+      <div className="grid gap-2"><button className="btn btn-go" onClick={next}>Set it up</button><button className="btn" onClick={() => startSample()}>Look round with sample data</button>{!isPreview && <button className="btn btn-quiet" onClick={() => setJoin(true)}>I already use it on another device</button>}</div>
+      {join && <Sheet title="Bring everything across" onClose={() => setJoin(false)}><p className="mb-4">Connect to the same sync file and your workouts, plan and settings come over. If you haven’t set up sync yet, do that first on the device you already use, under Settings.</p><Sync joining /></Sheet>}
     </div></div>
   );
   const steps = [

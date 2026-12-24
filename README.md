@@ -48,15 +48,19 @@ The extension asks to read and change all websites because it has to be able to 
 
 ## Sync
 
-Use a **private** repository, not this one, which is public. The app checks and refuses public ones.
+Your phone and PC share one file, `wellness-sync.json`, in your Google Drive. There's no sign-in and no token.
 
-1. Make a private repository, such as `wellness-data`.
-2. [Make a token](https://github.com/settings/personal-access-tokens/new) for that repository only, with "Contents: Read and write".
-3. In the app, open Settings > Sync and put both in. Do the same on each device.
+1. **On your phone:** Settings > **Make a sync file**. In Android's file picker, open the menu (☰), choose Google Drive, pick or make a folder, and save.
+2. **On your PC:** install [Google Drive for desktop](https://support.google.com/drive/answer/10838124) if you haven't. In Wellness (Chrome or Edge), Settings > **Choose the folder** and pick the same folder.
+3. **On any other device:** choose **I already use it on another device** on the first screen, and your workouts, plan and settings come across.
 
-On a PC you can choose a folder inside Google Drive, Dropbox or OneDrive instead.
+Every entry merges by itself and the newest edit wins, so both can be used offline and nothing is swapped out wholesale. The first time two devices meet, the one with more logged keeps its settings. It syncs when you open the app, soon after a change, and as you leave.
 
-The sync file and backups aren't encrypted. Your token is never put in either.
+Settings shows when each device last used the file. If one looks out of date, choose the file again on it.
+
+**Other ways:** a Dropbox or OneDrive folder works the same on a PC, and there's a private GitHub repository option for both. Use a **private** one, such as `wellness-data`, not this one, which is public: the app checks and refuses public ones. You'll need [a token](https://github.com/settings/personal-access-tokens/new) for that repository only, with "Contents: Read and write", on each device.
+
+The sync file and backups aren't encrypted. A GitHub token is never put in either.
 
 ## Working on it
 
@@ -68,7 +72,7 @@ npm run build && npm run e2e   # a real browser, with stand-ins for Android and 
 npm run e2e:extension          # the extension, against pretend websites
 ```
 
-`src/core` holds the rules and has no interface code. `src/app` is storage, reminders and sync. `src/ui` is the screens. `extension` is the PC helper, and `native/android/java` is deep focus and the spoken voice on the phone. To release, raise the version in `package.json` and push to `main`.
+`src/core` holds the rules and has no interface code. `src/app` is storage, reminders and sync. `src/ui` is the screens. `extension` is the PC helper, and `native/android/java` is deep focus, the spoken voice and the sync file on the phone. To release, raise the version in `package.json` and push to `main`.
 
 `native/android/wellness.keystore` is in this repository on purpose so every build can update the last. It isn't a secret, so only install APKs from your own releases page. Replace it before publishing on Google Play, and see the note about exact alarms in `scripts/patch-android.mjs`.
 

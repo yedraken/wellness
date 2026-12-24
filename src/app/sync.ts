@@ -1,8 +1,9 @@
+import { registerPlugin } from '@capacitor/core';
 import Dexie from 'dexie';
-import { parseDoc, prune, sameRecords, toDoc } from '../core/merge';
+import { mergeDevices, parseDoc, prune, sameRecords, settleSettings, toDoc, type Devices } from '../core/merge';
 import type { Rec } from '../core/types';
 import { isAndroid, local, saveFile } from './platform';
-import { allRecords, isSample, mergeIn, onWrite } from './store';
+import { allRecords, isSample, mergeIn, onWrite, uid } from './store';
 
 export const FILE = 'wellness-sync.json';
 export interface SyncState { busy: boolean; last: number | null; error: string | null; note: string | null }
@@ -12,6 +13,26 @@ export const syncState = () => st;
 export const onSync = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const set = (x: Partial<SyncState>) => { st = { ...st, ...x }; subs.forEach((f) => f()); };
 const ok = () => { const t = Date.now(); local.set('lastBackup', t); set({ last: t, error: null }); };
+
+// ── What every way of syncing shares
+const DAY = 86_400_000;
+function me(): string { let id = local.get<string | null>('device', null); if (!id) { id = uid(); local.set('device', id); } return id; }
+const known = () => local.get<Devices>('devices', {});
+/** The other devices using this file, most recent first. */
+export const otherDevices = () => Object.entries(known()).filter(([id]) => id !== me()).map(([, d]) => d).sort((a, b) => b.at - a.at);
+/** Takes in what the file holds. Until the first sync after connecting has worked, settings are settled by history. */
+async function takeIn(remote: Rec[], devices: Devices = {}) {
+  local.set('devices', mergeDevices(known(), devices));
+  const settled = local.get('joining', false) ? settleSettings(allRecords(), remote) : [];
+  await mergeIn(remote);
+  if (settled.length) await mergeIn(settled);
+}
+function outgoing(): { records: Rec[]; text: string } {
+  const now = Date.now(), records = prune(allRecords(), now), devices = Object.fromEntries(Object.entries(mergeDevices(known(), { [me()]: { name: isAndroid ? 'Phone' : 'PC', at: now } })).filter(([, d]) => now - d.at < 90 * DAY));
+  return { records, text: JSON.stringify(toDoc(records, now, devices)) };
+}
+/** Files are also rewritten twice a day with nothing new, so each device can show when it last saw the others. */
+const quiet = (d: Devices) => Date.now() - (d[me()]?.at ?? 0) > DAY / 2;
 
 // ── GitHub token: Android's encrypted keystore on the phone, this browser's storage on a PC. Never synced or exported.
 const TOKEN = 'github_token';
@@ -59,19 +80,19 @@ async function githubSync(token: string, r: Repo) {
   const path = `/repos/${r.owner}/${r.name}/contents/${FILE}`;
   for (let attempt = 0; attempt < 4; attempt++) {
     const got = await api<{ sha: string; content: string; size: number }>(token, path);
-    let remote: Rec[] = [];
+    let remote: Rec[] = [], devices: Devices = {};
     let sha: string | undefined;
     if (got.status === 200) {
       sha = got.body.sha;
       let text = got.body.content ? dec(got.body.content) : '';
       // Files over 1 MB come back without their contents.
       if (!text && got.body.size) { const b = await api<{ content: string }>(token, `/repos/${r.owner}/${r.name}/git/blobs/${sha}`); if (b.status !== 200) throw new SyncError('Couldn’t read the sync file. Nothing was changed.'); text = dec(b.body.content); }
-      remote = parseDoc(text).records;
+      ({ records: remote, devices = {} } = parseDoc(text));
     } else if (got.status !== 404) throw new SyncError(`GitHub returned an error (${got.status}). Nothing was changed.`);
-    await mergeIn(remote);
-    const mine = prune(allRecords(), Date.now());
-    if (sha && sameRecords(mine, remote)) return;
-    const put = await api(token, path, { method: 'PUT', body: JSON.stringify({ message: 'Sync training log', content: enc(JSON.stringify(toDoc(mine))), sha }) });
+    await takeIn(remote, devices);
+    const mine = outgoing();
+    if (sha && sameRecords(mine.records, remote)) return;
+    const put = await api(token, path, { method: 'PUT', body: JSON.stringify({ message: 'Sync training log', content: enc(mine.text), sha }) });
     if (put.status === 200 || put.status === 201) return;
     if (put.status !== 409 && put.status !== 422) throw new SyncError(put.status === 403 || put.status === 404 ? 'The token can’t write there. Give it “Contents: Read and write”.' : `GitHub returned an error (${put.status}).`);
     await new Promise((f) => setTimeout(f, 400 * (attempt + 1))); // another device got there first: read again and merge
@@ -83,11 +104,13 @@ export async function connectGithub(repoText: string, token: string): Promise<st
   if (!r) return 'Write the repository as owner/name, like yourname/wellness-data.';
   if (!token.trim()) return 'Paste a token first.';
   try { await assertPrivate(token.trim(), r); await setToken(token.trim()); } catch (e) { return e instanceof Error ? e.message : 'That didn’t work.'; }
-  local.set('github.repo', r);
+  local.set('github.repo', r); local.set('joining', true);
   await syncNow();
   return st.error;
 }
-export async function disconnectGithub() { await setToken(null).catch(() => {}); local.set('github.repo', null); set({ error: null }); }
+/** A device list from a file you've left would be misleading. */
+const left = () => { if (!syncOn()) { local.set('devices', null); local.set('joining', null); } set({ error: null, note: null }); };
+export async function disconnectGithub() { await setToken(null).catch(() => {}); local.set('github.repo', null); left(); }
 
 // ── A folder on a PC. If Google Drive, Dropbox or OneDrive already syncs that folder, this syncs with it.
 interface DirHandle extends FileSystemDirectoryHandle {
@@ -102,12 +125,12 @@ export async function pickFolder(): Promise<string | null> {
   try {
     const dir = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'wellness' });
     const db = new Handles(); await db.h.put({ id: 'dir', dir }); db.close();
-    local.set('folder', dir.name);
+    local.set('folder', dir.name); local.set('joining', true);
     await syncNow(true);
     return st.error;
   } catch (e) { return (e as Error).name === 'AbortError' ? null : 'Couldn’t open that folder.'; }
 }
-export async function forgetFolder() { const db = new Handles(); await db.h.clear(); db.close(); local.set('folder', null); set({ note: null }); }
+export async function forgetFolder() { const db = new Handles(); await db.h.clear(); db.close(); local.set('folder', null); left(); }
 async function folderSync(tapped: boolean) {
   const db = new Handles(); const dir = (await db.h.get('dir'))?.dir; db.close();
   if (!dir) throw new SyncError('Choose the sync folder again.');
@@ -115,42 +138,100 @@ async function folderSync(tapped: boolean) {
   if (perm !== 'granted' && tapped) perm = await dir.requestPermission({ mode: 'readwrite' });
   if (perm !== 'granted') { set({ note: 'Tap “Sync now” to let the browser use your folder again.' }); return false; }
   set({ note: null });
-  let main: Rec[] | null = null;
-  // Drive and Dropbox leave copies like "wellness-sync (1).json" when two devices save at once. Merge those too.
+  const seen: { f: FileSystemFileHandle; recs: Rec[]; devices: Devices }[] = [];
   for await (const f of dir.values()) {
     if (f.kind !== 'file' || !/^wellness-sync.*\.json$/i.test(f.name)) continue;
     const text = await (await (f as FileSystemFileHandle).getFile()).text();
-    if (!text.trim()) continue;
-    const recs = parseDoc(text).records;
-    if (f.name === FILE) main = recs;
-    await mergeIn(recs);
+    if (!text.trim()) { if (OURS.test(f.name)) seen.push({ f: f as FileSystemFileHandle, recs: [], devices: {} }); continue; }
+    try { const d = parseDoc(text); if (OURS.test(f.name)) seen.push({ f: f as FileSystemFileHandle, recs: d.records, devices: d.devices ?? {} }); await takeIn(d.records, d.devices); } catch (e) { if (f.name === FILE) throw e; } // a spare copy can't hold everything up
   }
-  const mine = prune(allRecords(), Date.now());
-  if (main && sameRecords(mine, main)) return true;
-  const w = await (await dir.getFileHandle(FILE, { create: true })).createWritable();
-  await w.write(JSON.stringify(toDoc(mine)));
-  await w.close();
+  if (!seen.some((x) => x.f.name === FILE)) seen.push({ f: await dir.getFileHandle(FILE, { create: true }), recs: [], devices: {} });
+  const mine = outgoing();
+  for (const x of seen) {
+    if (x.recs.length && sameRecords(mine.records, x.recs) && !quiet(x.devices)) continue;
+    const w = await x.f.createWritable();
+    await w.write(mine.text);
+    await w.close();
+  }
   return true;
+}
+/**
+ * Drive leaves copies like "wellness-sync (1).json" when two devices save at once, or when two files share a name.
+ * Your phone may be tied to any one of them, so they're all read and all kept up to date.
+ */
+const OURS = /^wellness-sync(?: ?\(\d+\))?\.json$/i;
+
+// ── One file on a phone, chosen in Android's file picker. Google Drive is in there, so there's no sign-in to do.
+interface Chosen { uri: string; name: string }
+const Files = registerPlugin<{ pick(o: { create: boolean; name: string }): Promise<Chosen>; read(o: { uri: string }): Promise<{ text: string }>; write(o: { uri: string; text: string }): Promise<void>; forget(o: { uri: string }): Promise<void> }>('SyncFile');
+export const syncFile = () => local.get<Chosen | null>('file', null);
+/** Where the file lives, in words. Only Android's own storage counts as "on this phone". */
+export function placeOf(uri: string): { name: string; here: boolean } {
+  const who = /^content:\/\/([^/]+)/.exec(uri)?.[1] ?? '';
+  if (who.startsWith('com.google.android.apps.docs')) return { name: 'Google Drive', here: false };
+  if (who.startsWith('com.android.') || who.startsWith('com.google.android.')) return { name: 'This phone', here: true };
+  return { name: who.includes('skydrive') ? 'OneDrive' : who.includes('dropbox') ? 'Dropbox' : 'Your storage app', here: false };
+}
+const why = (e: unknown): SyncError => {
+  const code = (e as { code?: string }).code;
+  if (!navigator.onLine) return new SyncError('You’re offline. Your data is safe here and will sync later.');
+  if (code === 'NO_ACCESS') return new SyncError('This phone has lost access to the sync file. Stop using it, then choose it again.');
+  if (code === 'GONE') return new SyncError('Couldn’t open the sync file. If it’s been moved or deleted, stop using it and choose it again.');
+  return new SyncError('The sync file isn’t answering. Your data is safe here and will sync later.');
+};
+export async function pickFile(create: boolean): Promise<string | null> {
+  let f: Chosen;
+  try { f = await Files.pick({ create, name: FILE }); } catch (e) {
+    const code = (e as { code?: string }).code;
+    return code === 'CANCELLED' ? null : code === 'NOT_KEPT' ? 'That app won’t let Wellness keep using the file. Choose one in Google Drive.' : 'Couldn’t open the file picker.';
+  }
+  // Someone else's file is never written to.
+  try { const { text } = await Files.read({ uri: f.uri }); if (text.trim()) parseDoc(text); } catch (e) {
+    if (!create) { await Files.forget(f).catch(() => {}); return (e as { code?: string }).code ? why(e).message : 'That isn’t a Wellness sync file. Look for wellness-sync.json, or make a new one.'; }
+  }
+  local.set('file', f); local.set('joining', true); local.set('file.writing', null);
+  await syncNow();
+  return st.error;
+}
+export async function forgetFile() { const f = syncFile(); local.set('file', null); left(); if (f) await Files.forget({ uri: f.uri }).catch(() => {}); }
+async function fileSync(f: Chosen) {
+  let text: string;
+  try { ({ text } = await Files.read({ uri: f.uri })); } catch (e) { throw why(e); }
+  let remote: Rec[] = [], devices: Devices = {};
+  if (text.trim()) try { ({ records: remote, devices = {} } = parseDoc(text)); } catch (e) {
+    // Unreadable because this phone was cut off while saving it: everything's still here, so save it again.
+    if (!local.get('file.writing', false)) throw e;
+  }
+  await takeIn(remote, devices);
+  const mine = outgoing();
+  if (remote.length && sameRecords(mine.records, remote) && !quiet(devices)) return;
+  local.set('file.writing', true);
+  try { await Files.write({ uri: f.uri, text: mine.text }); } catch (e) { throw why(e); }
+  local.set('file.writing', null);
 }
 
 // ── Running it
-let again = false;
-export const syncOn = () => !!githubRepo() || !!folderName();
+let again = false, unsaved = false;
+const usesFile = () => !!folderName() || !!syncFile();
+export const syncOn = () => !!githubRepo() || usesFile();
 export async function syncNow(tapped = false): Promise<void> {
   if (isSample() || !syncOn()) return;
   if (st.busy) { again = true; return; }
   set({ busy: true });
   try {
     let did = false;
-    const r = githubRepo();
+    unsaved = false;
+    const r = githubRepo(), f = syncFile();
+    if (f && isAndroid) { await fileSync(f); did = true; }
     if (folderName() && canUseFolder) did = (await folderSync(tapped)) || did;
     if (r) {
       const t = await getToken();
       if (!t) throw new SyncError('Connect GitHub again: the token isn’t on this device.');
       await githubSync(t, r); did = true;
     }
-    if (did) ok();
+    if (did) { local.set('joining', null); ok(); } else unsaved = true;
   } catch (e) {
+    unsaved = true;
     console.warn('sync failed', e);
     set({ error: e instanceof SyncError || (e instanceof Error && /Wellness backup|readable|newer version/.test(e.message)) ? e.message : 'Sync didn’t finish. Your data is safe on this device.' });
   }
@@ -159,8 +240,15 @@ export async function syncNow(tapped = false): Promise<void> {
 }
 export function startSync() {
   let t: ReturnType<typeof setTimeout> | undefined;
-  onWrite((mine) => { if (!mine) return; clearTimeout(t); t = setTimeout(() => void syncNow(), 90_000); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - (st.last ?? 0) > 10 * 60_000) void syncNow(); });
+  const old = () => Date.now() - (st.last ?? 0) > (usesFile() ? 60_000 : 10 * 60_000);
+  onWrite((mine) => { if (!mine) return; unsaved = true; clearTimeout(t); t = setTimeout(() => void syncNow(), usesFile() ? 20_000 : 90_000); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { if (old()) void syncNow(); return; }
+    // Closing the app straight after a workout is normal, so what's new goes out before the phone puts it to sleep.
+    if (unsaved && usesFile()) { clearTimeout(t); void syncNow(); }
+  });
+  // A PC can sit open all day while your phone does the logging.
+  setInterval(() => { if (document.visibilityState === 'visible' && usesFile() && Date.now() - (st.last ?? 0) > 5 * 60_000) void syncNow(); }, 60_000);
   window.addEventListener('online', () => void syncNow());
   void syncNow();
 }

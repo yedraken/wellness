@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FocusGuardPlugin.class);
         registerPlugin(VoicePlugin.class);
+        registerPlugin(SyncFilePlugin.class);
         super.onCreate(savedInstanceState);
     }
 

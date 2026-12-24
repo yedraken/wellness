@@ -1,6 +1,8 @@
 import type { Rec } from './types';
 
-export interface SyncDoc { app: 'wellness'; version: 1; savedAt: number; records: Rec[] }
+/** Which devices have written to the file, and when. Only for showing you that they're all using the same one. */
+export type Devices = Record<string, { name: string; at: number }>;
+export interface SyncDoc { app: 'wellness'; version: 1; savedAt: number; records: Rec[]; devices?: Devices }
 
 const newer = (a: Rec, b: Rec): Rec => {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
@@ -22,11 +24,35 @@ export function parseDoc(text: string): SyncDoc {
   if (doc.version !== 1) throw new Error('That backup is from a newer version of the app. Update this device first.');
   // Kinds this version doesn't know are kept, so an older app on another device can't lose what a newer one saved.
   const records = doc.records.filter((r) => r && typeof r.id === 'string' && typeof r.kind === 'string' && Number.isFinite(r.updatedAt) && r.data && typeof r.data === 'object');
-  return { ...doc, records };
+  const devices = Object.fromEntries(Object.entries(doc.devices && typeof doc.devices === 'object' ? doc.devices : {}).filter(([, d]) => d && typeof d.name === 'string' && Number.isFinite(d.at)).map(([id, d]) => [id, { name: d.name.slice(0, 40), at: d.at }]));
+  return { ...doc, records, devices };
 }
 /** Deleted entries are kept long enough for every device to hear about them. */
 export const prune = (r: Rec[], now: number) => r.filter((x) => !x.deleted || now - x.updatedAt < 180 * 86_400_000);
-export const toDoc = (records: Rec[], now = Date.now()): SyncDoc => ({ app: 'wellness', version: 1, savedAt: now, records: prune(records, now) });
+export const toDoc = (records: Rec[], now = Date.now(), devices?: Devices): SyncDoc => ({ app: 'wellness', version: 1, savedAt: now, ...(devices ? { devices } : {}), records: prune(records, now) });
+export const mergeDevices = (a: Devices, b: Devices): Devices => {
+  const out = { ...a };
+  for (const [id, d] of Object.entries(b)) if (!out[id] || out[id].at < d.at) out[id] = d;
+  return out;
+};
+const SETTINGS = ['profile', 'notify'];
+const history = (r: Rec[]) => r.filter((x) => !SETTINGS.includes(x.kind));
+/**
+ * The first time two devices meet, "newest wins" is wrong for settings: a PC set up a minute ago would replace the
+ * plan and kit you've built up on your phone. The side with more logged keeps its settings instead. Devices that
+ * already share entries have met before, so newest wins as usual. Returns the entries to merge on top, stamped so
+ * every device agrees from then on.
+ */
+export function settleSettings(mine: Rec[], theirs: Rec[]): Rec[] {
+  const A = history(mine), B = history(theirs), a = A.length, b = B.length, ids = new Set(A.map((r) => r.id));
+  if (a === b || B.some((r) => ids.has(r.id))) return [];
+  return SETTINGS.flatMap((k) => {
+    const m = mine.find((r) => r.id === k), t = theirs.find((r) => r.id === k);
+    if (!m || !t || m.deleted || t.deleted) return [];
+    const keep = a > b ? m : t, other = a > b ? t : m;
+    return keep.updatedAt > other.updatedAt ? [] : [{ ...keep, updatedAt: other.updatedAt + 1 }];
+  });
+}
 /** Compares contents, ignoring order and when it was saved. */
 export const sameRecords = (a: Rec[], b: Rec[]): boolean => {
   if (a.length !== b.length) return false;

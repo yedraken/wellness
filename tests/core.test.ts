@@ -3,7 +3,7 @@ import { addDays, daysBetween, weekStart } from '../src/core/dates';
 import { DEFAULT_BANDS, DEFAULT_GYM, GYM_PRESETS } from '../src/core/equipment';
 import { EXERCISES, exercise } from '../src/core/exercises';
 import { bandLadder, loadAtMost, nextLoad, platesFor, warmups } from '../src/core/loads';
-import { merge, parseDoc, toDoc } from '../src/core/merge';
+import { merge, mergeDevices, parseDoc, settleSettings, toDoc } from '../src/core/merge';
 import { PLANS } from '../src/core/plans';
 import { suggest, type Past } from '../src/core/progress';
 import { nextPlanDay, prs, streak, weightTrend } from '../src/core/stats';
@@ -162,6 +162,32 @@ describe('stats', () => {
   it('smooths weight', () => { const t = weightTrend([{ day: '2026-12-01', kg: 80 }, { day: '2026-12-02', kg: 82 }]); expect(t[1].trend).toBeCloseTo(80.3, 1); });
 });
 
+describe('two devices meeting for the first time', () => {
+  const rec = (id: string, kind: string, at: number, x = {}) => ({ id, kind, updatedAt: at, data: { x: id + at, ...x } }) as never;
+  const phone = [rec('profile', 'profile', 100), rec('notify', 'notify', 90), rec('s1', 'session', 50), rec('s2', 'session', 60)];
+  const pc = [rec('profile', 'profile', 900), rec('notify', 'notify', 901), rec('w1', 'water', 902)];
+  const meet = (mine: never[], theirs: never[]) => merge(merge(mine, theirs), settleSettings(mine, theirs));
+  it('keeps the settings of the one with more logged, whichever joins, and loses nothing', () => {
+    for (const m of [meet(phone, pc), meet(pc, phone)]) {
+      expect(m.map((r) => r.id)).toEqual(['notify', 'profile', 's1', 's2', 'w1']);
+      expect((m.find((r) => r.id === 'profile')!.data as unknown as { x: string }).x).toBe('profile100'); expect((m.find((r) => r.id === 'notify')!.data as unknown as { x: string }).x).toBe('notify90');
+    }
+    // Both sides stamp it the same, so they agree without another round.
+    expect(meet(phone, pc)).toEqual(meet(pc, phone));
+  });
+  it('leaves it at newest wins when they’ve met before, or when there’s nothing to choose between them', () => {
+    expect(settleSettings(phone, [...pc, rec('s1', 'session', 50)] as never)).toEqual([]);
+    expect(settleSettings([phone[0]], [pc[0]])).toEqual([]);
+    expect(settleSettings([], pc)).toEqual([]); // a new device just takes what's there
+    expect(settleSettings(phone.slice(1), pc)).toHaveLength(1);
+  });
+  it('remembers which devices use the file, and shrugs off a strange list', () => {
+    const d = parseDoc(JSON.stringify(toDoc([], 5, { a: { name: 'Phone', at: 5 } }))).devices!;
+    expect(mergeDevices(d, { a: { name: 'Phone', at: 3 }, b: { name: 'PC', at: 9 } })).toEqual({ a: { name: 'Phone', at: 5 }, b: { name: 'PC', at: 9 } });
+    expect(parseDoc('{"app":"wellness","version":1,"records":[],"devices":{"a":null,"b":{"name":4},"c":7}}').devices).toEqual({});
+    expect(parseDoc('{"app":"wellness","version":1,"records":[]}').devices).toEqual({});
+  });
+});
 describe('merge', () => {
   const r = (id: string, u: number, ml: number, x = {}): Rec => ({ id, kind: 'water', updatedAt: u, data: { day: T, ml }, ...x });
   it('keeps entries from both devices and the newest edit of each', () => {
