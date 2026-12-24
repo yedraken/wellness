@@ -14,6 +14,7 @@ import { DeepSetup } from './Deep';
 import { popOut, usePopped } from './PopOut';
 import { useNow } from './Session';
 import { MindTabs, SoundPicker, Volume } from './Sounds';
+import { BagWaiting } from './Rewards';
 
 export const useStudy = () => useSyncExternalStore(onStudy, getStudy);
 const COLOUR: Record<number, string> = { 5: '#F4F6F6', 15: '#F2B807', 25: '#C8322B', 50: '#1F55C4', 0: '#1E8A4C' };
@@ -117,6 +118,7 @@ function Running({ go }: { go: (r: string) => void }) {
       {(over || whole) && r.rec && r.task && <Finished task={r.task} />}
       <div className="grid gap-2">{over && secs >= 60 ? <><button className="btn btn-go" onClick={takeBreak}>Take a {r.brk}-minute break</button>{(!r.rounds || more_) && <button className="btn" onClick={again}>{r.rounds ? `Straight into round ${r.round + 1}` : 'Straight into another'}</button>}</> : whole ? null : <button className="btn btn-go" onClick={again}>{r.rounds && more_ && !over ? `Start round ${r.round + 1}` : r.mins ? `Start another ${r.mins} minutes` : 'Start another block'}</button>}
         <button className={`btn ${whole ? 'btn-go' : ''}`} onClick={quit}>Finish for now</button>{whole && <button className="btn" onClick={again}>Go round again</button>}{(whole || over) && secs >= 60 && <button className="btn btn-quiet" onClick={() => go('/breathe/cooldown')}>Breathe for three minutes</button>}</div>
+      <BagWaiting />
       <Thoughts />
     </div></div>
   );

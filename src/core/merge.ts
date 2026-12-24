@@ -36,7 +36,8 @@ export const mergeDevices = (a: Devices, b: Devices): Devices => {
   return out;
 };
 const SETTINGS = ['profile', 'notify'];
-const history = (r: Rec[]) => r.filter((x) => !SETTINGS.includes(x.kind));
+/** Opening the app is the same entry on every device, so it says nothing about whether two have met, or which has more on it. */
+const history = (r: Rec[]) => r.filter((x) => !SETTINGS.includes(x.kind) && x.kind !== 'visit' && x.kind !== 'bag');
 /**
  * The first time two devices meet, "newest wins" is wrong for settings: a PC set up a minute ago would replace the
  * plan and kit you've built up on your phone. The side with more logged keeps its settings instead. Devices that

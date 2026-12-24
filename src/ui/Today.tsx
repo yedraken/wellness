@@ -17,6 +17,7 @@ import { Thumb } from './Move';
 import { openPage } from './browse';
 import { StretchCard } from './Stretch';
 import { ReadyLine } from './Recovery';
+import { RewardStrip } from './Rewards';
 
 export function addWater(ml: number) {
   const id = uid();
@@ -48,9 +49,10 @@ export function Today({ go, query }: { go: (r: string) => void; query: URLSearch
         <div className="max-w-6xl pc:flex items-center gap-12">
           <div className="pc:w-72 shrink-0"><h1 className="h-page">{left > 0 ? `${left} to go this week` : wk.length > target ? 'Week done, and then some' : 'Week done'}</h1>
             <p className="text-soft mt-1.5">{k.weeks > 0 ? `${k.weeks} good week${k.weeks === 1 ? '' : 's'} in a row. ` : 'Every session puts a plate on the bar. '}{k.usedSpare ? 'Last week was quiet, so your spare week covered it.' : k.weeks > 0 && k.spare > 0 ? `You’ve ${k.spare} spare week${k.spare === 1 ? '' : 's'} if life gets in the way.` : ''}</p></div>
-          <div className="mt-4 pc:mt-0 pc:w-[32rem]"><WeekBar done={wk.length} target={target} /></div>
+          <div className="mt-4 pc:mt-0 pc:w-[32rem]"><WeekBar done={wk.length} target={target} look={st.profile} /></div>
         </div>
       </header>
+      <RewardStrip go={go} />
       <div className="px-4 pc:px-8 py-5 max-w-6xl grid pc:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-x-10 gap-y-7 items-start">
         <section>
           {st.active ? (

@@ -1,4 +1,4 @@
-import { Apple, Bell, Brain, ChartNoAxesColumn, Dumbbell, House, Settings as Gear } from 'lucide-react';
+import { Apple, Award, Bell, Brain, ChartNoAxesColumn, Dumbbell, House, Settings as Gear } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { startNotifier } from '../app/notifier';
 import { isAndroid, isPreview } from '../app/platform';
@@ -10,6 +10,7 @@ import { Toaster } from './bits';
 import { Food } from './Food';
 import { Progress } from './Progress';
 import { Reminders } from './Reminders';
+import { Cheers, Rewards, useRewards } from './Rewards';
 import { DoneScreen, RestBar, SessionScreen } from './Session';
 import { Settings } from './Settings';
 import { Setup } from './Setup';
@@ -33,6 +34,8 @@ const NAV = [['/', 'Today', House], ['/train', 'Train', Dumbbell], ['/breathe', 
 const read = () => decodeURI(location.hash.slice(1)) || '/';
 export const go = (r: string) => { if (read() === r) window.scrollTo(0, 0); else location.hash = r; };
 
+/** How many gym bags there are to open. */
+function Waiting({ cls }: { cls: string }) { const n = useRewards().ready.length; return n ? <span className={`absolute ${cls} grid place-items-center min-w-5 h-5 px-1 rounded-full bg-yellow text-rubber text-[0.75rem] font-bold pointer-events-none`}><span className="sr-only">Bags to open: </span>{n}</span> : null; }
 /** What's still going when you've moved to another screen. */
 function NowBar({ top }: { top: string }) {
   const r = useStudy(), a = useAmbient(), running = !!r && (r.phase === 'focus' || r.phase === 'break');
@@ -84,7 +87,7 @@ export function App() {
   }, []);
   if (!st.profile.setupDone) return <><Setup /><Toaster /></>;
   const top = `/${seg[0] ?? ''}`;
-  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/ex' ? <ExercisePage key={seg[1]} id={seg[1]} go={go} /> : top === '/pose' ? <PosePage key={seg[1]} id={seg[1]} go={go} /> : top === '/flow' ? <FlowPage key={path + (q ?? '')} id={seg[1]} query={new URLSearchParams(q)} go={go} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/build' ? <Build key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/edit' ? <EditWorkout key={seg[1]} id={seg[1] ?? 'new'} go={go} /> : top === '/plan' ? <PlanEditor id={seg[1] ?? ''} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} sub={seg[2]} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food go={go} /> : top === '/progress' ? <Progress go={go} /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
+  const screen = top === '/' ? <Today key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/ex' ? <ExercisePage key={seg[1]} id={seg[1]} go={go} /> : top === '/pose' ? <PosePage key={seg[1]} id={seg[1]} go={go} /> : top === '/flow' ? <FlowPage key={path + (q ?? '')} id={seg[1]} query={new URLSearchParams(q)} go={go} /> : top === '/session' ? <SessionScreen go={go} /> : top === '/done' ? <DoneScreen id={seg[1]} go={go} /> : top === '/build' ? <Build key={q ?? ''} go={go} query={new URLSearchParams(q)} /> : top === '/edit' ? <EditWorkout key={seg[1]} id={seg[1] ?? 'new'} go={go} /> : top === '/plan' ? <PlanEditor id={seg[1] ?? ''} go={go} /> : top === '/train' ? <Train tab={seg[1] ?? 'plan'} sub={seg[2]} go={go} /> : top === '/breathe' ? <Breathe id={seg[1]} go={go} /> : top === '/study' ? <Study go={go} /> : top === '/sounds' ? <Sounds go={go} /> : top === '/food' ? <Food go={go} /> : top === '/progress' ? <Progress go={go} /> : top === '/rewards' ? <Rewards go={go} query={new URLSearchParams(q)} /> : top === '/reminders' ? <Reminders /> : top === '/settings' ? <Settings go={go} /> : <Today go={go} query={new URLSearchParams()} />;
   const link = (to: string, name: string, I: typeof House, cls: string) => { const on = top === to || (to === '/' && (top === '/session' || top === '/done')) || (to === '/train' && ['/plan', '/edit', '/build', '/ex', '/pose', '/flow'].includes(top)) || (to === '/breathe' && (top === '/study' || top === '/sounds')); return <a key={to} href={`#${to}`} aria-current={on ? 'page' : undefined} className={`${cls} no-underline ${on ? 'text-yellow font-bold' : 'text-chalk'}`}><I size={22} strokeWidth={on ? 2.6 : 2} aria-hidden="true" /><span>{name}</span></a>; };
   return (
     <div className="pc:grid pc:grid-cols-[13.5rem_minmax(0,1fr)] min-h-dvh">
@@ -92,17 +95,18 @@ export function App() {
       <nav aria-label="Main" className="floor flecked hidden pc:flex flex-col gap-1 p-4 sticky top-0 h-dvh border-r border-line">
         <p className="wide text-[1.375rem] px-3 py-3 mb-2">Wellness</p>
         {NAV.map(([to, n, I]) => link(to, n, I, 'flex items-center gap-3 px-3 min-h-12 rounded-lg'))}
+        {!st.profile.noRewards && <span className="relative">{link('/rewards', 'Rewards', Award, 'flex items-center gap-3 px-3 min-h-12 rounded-lg')}<Waiting cls="right-3 top-3.5" /></span>}
         <div className="mt-auto grid gap-1">{link('/reminders', 'Reminders', Bell, 'flex items-center gap-3 px-3 min-h-12 rounded-lg')}{link('/settings', 'Settings', Gear, 'flex items-center gap-3 px-3 min-h-12 rounded-lg')}</div>
       </nav>
       <div className="flex flex-col min-h-dvh min-w-0">
-        <div className="floor flecked pc:hidden flex items-center justify-between pl-4 pr-1 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] min-h-14"><span className="wide text-[1.125rem]">Wellness</span><span className="flex"><a className="icon-btn text-chalk" href="#/reminders" aria-label="Reminders"><Bell size={22} /></a><a className="icon-btn text-chalk" href="#/settings" aria-label="Settings"><Gear size={22} /></a></span></div>
+        <div className="floor flecked pc:hidden flex items-center justify-between pl-4 pr-1 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] min-h-14"><span className="wide text-[1.125rem]">Wellness</span><span className="flex">{!st.profile.noRewards && <a className="icon-btn text-chalk relative" href="#/rewards" aria-label="Rewards"><Award size={22} /><Waiting cls="right-1 top-1.5" /></a>}<a className="icon-btn text-chalk" href="#/reminders" aria-label="Reminders"><Bell size={22} /></a><a className="icon-btn text-chalk" href="#/settings" aria-label="Settings"><Gear size={22} /></a></span></div>
         {isSample() && <div className="bg-yellow text-rubber px-4 py-1.5 flex items-center justify-between gap-3"><span className="font-medium py-1">{isPreview ? 'Preview with made-up data. Nothing you do here is kept.' : 'Sample data. Nothing you do here is kept.'}</span>{!isPreview && <button className="min-h-11 font-bold underline shrink-0" onClick={() => void endSample().then(() => go('/'))}>Leave</button>}</div>}
         {storageProblem && <p role="alert" className="bg-surface text-bad px-4 py-3 border-b border-line">{storageProblem}</p>}
         <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none [&>*]:min-h-full flex flex-col [&>*]:flex-1 [&>*]:w-full">{screen}</main>
         <div className="sticky bottom-0 z-20"><NowBar top={top} /><RestBar />
           <nav aria-label="Main" className="floor pc:hidden grid grid-cols-5 border-t border-line pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]">{NAV.map(([to, n, I]) => link(to, n, I, 'flex flex-col items-center justify-center gap-0.5 min-h-16 text-[0.8125rem]'))}</nav></div>
       </div>
-      <Toaster /><StudyExtras />
+      <Toaster /><StudyExtras /><Cheers top={top} sub={seg[1]} />
     </div>
   );
 }

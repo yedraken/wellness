@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPreset, hold, idFor, planNotifications, presetOf, type NotifyContext } from '../src/core/notify';
+import { applyPreset, catchUp, hold, idFor, planNotifications, presetOf, type NotifyContext } from '../src/core/notify';
 import { addDays, dayKey } from '../src/core/dates';
 import { profile, session, T } from './fixtures';
 
@@ -95,4 +95,32 @@ describe('reminders', () => { // T is a Wednesday, a training day
     expect(presetOf(b)).toBe('all');
   });
   it('makes ids Android accepts', () => ['a', 'water:2026-12-23:4', ''].forEach((k) => { const i = idFor(k); expect(Number.isInteger(i) && i >= 1000 && i < 2 ** 31).toBe(true); }));
+});
+
+describe('reward reminders', () => {
+  const rw = { days: 6, spares: 1, today: false, opened: [] as string[], left: 3, done: 0 };
+  const plan = (x: Partial<typeof rw> = {}, now = at('08:00')) => planNotifications(ctx({ now, settings: { ...applyPreset('all'), cap: 99 }, rewards: { ...rw, ...x } }));
+  it('says when each bag turns up, all by day, and drops the ones you’ve opened', () => {
+    expect(on(plan(), 'bag').map((n) => new Date(n.at).getHours())).toEqual([8, 12, 15, 18]);
+    expect(on(plan({ opened: ['morning', 'midday'] }), 'bag')).toHaveLength(2);
+    expect(on(plan(), 'bag')[0].route).toBe('/rewards?open=1');
+    const s = { ...applyPreset('all'), cap: 99, quiet: { on: true, from: '18:00', to: '09:00' } };
+    expect(on(planNotifications(ctx({ settings: s, rewards: rw })), 'bag')).toHaveLength(2);
+  });
+  it('offers to keep a run going only while it’s true, and never guilt-trips', () => {
+    expect(on(plan(), 'streak')[0].title).toBe('Day 7 is waiting'); expect(on(plan(), 'streak')[0].body).toMatch(/spare covers you/);
+    const l = plan({ today: true, days: 7 }); expect(on(l, 'streak')).toHaveLength(0); expect(on(l, 'streak', addDays(T, 1))[0].title).toBe('Day 8 is waiting');
+    expect(l.filter((n) => n.type === 'streak')).toHaveLength(1); expect(plan({ days: 0 }).filter((n) => n.type === 'streak')).toHaveLength(0);
+    for (const n of plan()) expect(`${n.title} ${n.body}`).not.toMatch(/lose|losing|last chance|don’t break/i);
+  });
+  it('nudges you to finish challenges only once you’ve started them', () => {
+    expect(on(plan(), 'challenge')).toHaveLength(0); expect(on(plan({ done: 2, left: 1 }), 'challenge')[0].title).toBe('One challenge to go'); expect(on(plan({ done: 3, left: 0 }), 'challenge')).toHaveLength(0);
+  });
+  it('sends none of them with rewards off', () => { expect(planNotifications(ctx({ rewards: null })).filter((n) => ['bag', 'streak', 'challenge'].includes(n.type))).toEqual([]); });
+  it('switches them on for people who already had reminders, to match what they’d picked', () => {
+    const old = (p: 'few' | 'plenty' | 'all', cap: number) => { const s = applyPreset(p), types = { ...s.types } as Record<string, unknown>; ['bag', 'streak', 'challenge'].forEach((k) => delete types[k]); return { ...s, cap, types } as never as typeof s; };
+    expect(presetOf(catchUp(old('plenty', 9)))).toBe('plenty'); expect(catchUp(old('plenty', 9)).cap).toBe(13); expect(catchUp(old('plenty', 5)).cap).toBe(5);
+    expect(catchUp(old('few', 3)).types.bag.on).toBe(false); expect(presetOf(catchUp(old('all', 16)))).toBe('all');
+    const mix = old('plenty', 9); mix.types.water = { ...mix.types.water, on: false }; expect(catchUp(mix).types.bag.on).toBe(true); expect(catchUp(mix).types.water.on).toBe(false);
+  });
 });

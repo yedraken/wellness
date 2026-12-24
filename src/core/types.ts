@@ -181,6 +181,11 @@ export interface Profile {
   /** Websites that stay open during deep focus. */
   sites?: string[];
   setupDone: boolean;
+  /** Plates you've found and put on your bar, in order, and which bar. */
+  plates?: string[];
+  bar?: string;
+  /** Levels, bags, streaks and challenges are switched off. */
+  noRewards?: boolean;
 }
 
 export interface Body { day: string; kg?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number }
@@ -215,6 +220,8 @@ export interface KindMap {
   stretch: import('./stretch').StretchLog;
   flex: import('./stretch').FlexLog;
   routine: import('./stretch').Routine;
+  visit: import('./rewards').Visit;
+  bag: import('./rewards').Bag;
 }
 export type Kind = keyof KindMap;
 

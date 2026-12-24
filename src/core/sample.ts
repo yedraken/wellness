@@ -2,6 +2,7 @@ import { addDays, at, dayKey, fromKey, weekStart } from './dates';
 import { DEFAULT_BANDS, DEFAULT_GYM } from './equipment';
 import { exercise } from './exercises';
 import { nextLoad } from './loads';
+import { item } from './plates';
 import { plan } from './plans';
 import { buildDay } from './swap';
 import type { Profile, Rec, SetLog } from './types';
@@ -11,7 +12,7 @@ export function sampleRecords(now: number): Rec[] {
   const today = dayKey(now);
   const out: Rec[] = [];
   const add = (id: string, kind: Rec['kind'], day: string, data: unknown) => out.push({ id, kind, updatedAt: at(day, '20:00').getTime(), data } as Rec);
-  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
+  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, plates: ['donut', 'vinyl', 'galaxy', 'orange', 'lava'], bar: 'barcopper', tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
   add('profile', 'profile', today, p);
   const start: Record<string, number> = { squat: 60, bench: 45, cablerow: 40, legcurlm: 25, dblateral: 6, rdl: 60, dbohp: 14, pulldown: 40, legpress: 90, dbcurl: 8, pushdown: 15, bss: 10, incdb: 16, dbrow: 18, hipthrust: 60, facepull: 15, calfm: 40 };
   const load: Record<string, { kg: number; r: number }> = {};
@@ -60,6 +61,10 @@ export function sampleRecords(now: number): Rec[] {
   [[42, 14], [28, 11.5], [14, 9], [2, 7]].forEach(([ago, cm]) => add(`sample-fx${ago}`, 'flex', addDays(today, -ago), { day: addDays(today, -ago), test: 'toes', cm }));
   [[42, 6], [2, 8]].forEach(([ago, cm]) => add(`sample-fw${ago}`, 'flex', addDays(today, -ago), { day: addDays(today, -ago), test: 'wall', cm }));
   add('sample-th1', 'thought', today, { day: today, text: 'Text Sam back about Saturday' });
+  // Nine days in a row, a few finds on the bar, and a bag or two still to open.
+  for (let i = 0; i < 9; i++) { const d = addDays(today, -i); if (i) add(`visit:${d}`, 'visit', d, { day: d, at: at(d, '08:10').getTime() }); }
+  ['donut', 'mint', 'vinyl', 'lava', 'stripes', 'orange', 'wood', 'lilac', 'galaxy', 'flower', 'barcopper', 'iron'].forEach((id, i) => { const it = item(id)!, d = addDays(today, -1 - Math.floor(i / 2)); add(i ? `bag:${d}:${i % 2 ? 'midday' : 'evening'}` : 'bag:welcome', 'bag', d, { day: d, at: at(d, i % 2 ? '12:20' : '18:40').getTime(), item: id, chalk: 5, tier: it.tier }); });
+  for (let i = 1; i < 9; i++) for (const x of ['workout', 'study', 'stretch', 'sweep']) { const d = addDays(today, -i); add(`bag:${d}:${x}`, 'bag', d, { day: d, at: at(d, '20:00').getTime(), chalk: 15, tier: 'common' }); }
   add('sample-w1', 'water', today, { day: today, ml: 500 });
   add('sample-w2', 'water', today, { day: today, ml: 250 });
   return out;

@@ -1,4 +1,6 @@
+import { item } from '../core/plates';
 import type { Band, BandLoad } from '../core/types';
+import { BarArt, PlateEdge } from './Plate';
 
 export const PLATE: Record<number, { c: string; h: number; w: number; ink?: string }> = {
   25: { c: '#C8322B', h: 96, w: 17 }, 20: { c: '#1F55C4', h: 96, w: 15 }, 15: { c: '#F2B807', h: 86, w: 13 }, 10: { c: '#1E8A4C', h: 74, w: 12 },
@@ -7,20 +9,21 @@ export const PLATE: Record<number, { c: string; h: number; w: number; ink?: stri
 const plateLook = (kg: number) => PLATE[kg] ?? { c: '#7B868D', h: Math.min(96, 30 + kg * 3), w: 11 };
 const WEEK = [PLATE[25], PLATE[20], PLATE[15], PLATE[10], PLATE[5], PLATE[2.5], PLATE[1.25]];
 
-/** The week as a barbell: each session slides a plate on to both ends. Dashed outlines are what's left. */
-export function WeekBar({ done, target }: { done: number; target: number }) {
+/** The week as a barbell: each session slides a plate on to both ends. Dashed outlines are what's left. Plates and a bar you've found can stand in for the usual ones. */
+export function WeekBar({ done, target, look }: { done: number; target: number; look?: { plates?: string[]; bar?: string } }) {
+  const mine = (look?.plates ?? []).filter((x) => item(x)), bar = look?.bar ? item(look.bar) : undefined;
   const n = Math.min(7, Math.max(done, target));
   const W = 360, cy = 56;
   const sleeve = 118; // inner end of the sleeve, from the centre: W/2 - sleeve
   let x = 0;
-  const plates = WEEK.slice(0, n).map((p, i) => { const w = p.w + 3; const o = { ...p, w, x, on: i < done }; x += w + 3.5; return o; });
+  const plates = WEEK.slice(0, n).map((p, i) => { const w = p.w + 3; const o = { ...p, w, x, on: i < done }; x += w + (n > 6 ? 1.2 : 3.5); return o; });
   const side = (dir: 1 | -1) => {
     const start = W / 2 + dir * (W / 2 - sleeve);
     return plates.map((p, i) => {
       const px = dir === 1 ? start + p.x : start - p.x - p.w;
       return p.on
         ? <g key={i} className="plate-on" style={{ ['--from' as string]: `${dir * 46}px` }}>
-            <rect x={px} y={cy - p.h / 2} width={p.w} height={p.h} rx="3.5" fill={p.c} />
+            {mine.length ? <PlateEdge id={mine[i % mine.length]} x={px} y={cy - p.h / 2} w={p.w} h={p.h} /> : <rect x={px} y={cy - p.h / 2} width={p.w} height={p.h} rx="3.5" fill={p.c} />}
             <rect x={dir === 1 ? px + p.w - 3 : px + 1} y={cy - p.h / 2 + 5} width="2" height={p.h - 10} rx="1" fill="#fff" opacity=".28" />
           </g>
         : <rect key={i} x={px + 0.75} y={cy - p.h / 2 + 0.75} width={p.w - 1.5} height={p.h - 1.5} rx="3.5" fill="#23282C" stroke="#8A959C" strokeWidth="1.5" strokeDasharray="4 4" />;
@@ -29,9 +32,9 @@ export function WeekBar({ done, target }: { done: number; target: number }) {
   return (
     <svg viewBox={`0 0 ${W} 112`} className="w-full max-w-[34rem] block" role="img" aria-label={`${done} of ${target} sessions done this week`}>
       <defs><pattern id="knurl" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#A9B3B9" /><path d="M0 0H4M0 0V4" stroke="#6B767D" strokeWidth="1" /></pattern></defs>
-      <rect x="6" y={cy - 5.5} width={W - 12} height="11" rx="2" fill="#C3CBD0" />
+      {bar ? <BarArt it={bar} id="weekbar" x={6} y={cy - 5.5} w={W - 12} h={11} /> : <><rect x="6" y={cy - 5.5} width={W - 12} height="11" rx="2" fill="#C3CBD0" />
       <rect x={sleeve + 6} y={cy - 3.5} width={W - 2 * sleeve - 12} height="7" fill="#A9B3B9" />
-      <rect x={sleeve + 14} y={cy - 3.5} width="38" height="7" fill="url(#knurl)" /><rect x={W - sleeve - 52} y={cy - 3.5} width="38" height="7" fill="url(#knurl)" />
+      <rect x={sleeve + 14} y={cy - 3.5} width="38" height="7" fill="url(#knurl)" /><rect x={W - sleeve - 52} y={cy - 3.5} width="38" height="7" fill="url(#knurl)" /></>}
       <rect x={sleeve} y={cy - 10} width="6" height="20" rx="1.5" fill="#D9DFE2" /><rect x={W - sleeve - 6} y={cy - 10} width="6" height="20" rx="1.5" fill="#D9DFE2" />
       {side(-1)}{side(1)}
     </svg>

@@ -12,7 +12,7 @@ interface Desk {
 }
 export const desk = (typeof window === 'undefined' ? null : (window as unknown as { wellnessDesk?: Desk }).wellnessDesk) ?? null;
 
-let look: Look = { shown: true, focused: true };
+let look: Look = { shown: !desk, focused: !desk }; // the Windows app can start hidden, so it says when it's seen
 const subs = new Set<() => void>();
 if (desk) { const take = (l: Look) => { look = l; subs.forEach((f) => f()); }; desk.onLook(take); void desk.look().then(take); }
 /** Is anyone looking at the app? In the Windows app that means it's the window you're using, not one behind it. */

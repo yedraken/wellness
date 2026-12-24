@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_BANDS, DEFAULT_GYM, readGym } from '../core/equipment';
 import { setOwnExercises } from '../core/exercises';
 import { merge, sameRecords } from '../core/merge';
-import { applyPreset, TYPE_INFO, type NotifySettings } from '../core/notify';
+import { applyPreset, catchUp, type NotifySettings } from '../core/notify';
 import { setOwnPlans, type Plan } from '../core/plans';
 import { sampleRecords } from '../core/sample';
 import { withCardio } from '../core/stats';
@@ -130,8 +130,7 @@ export function state(): State {
   const profile = { ...DEFAULT_PROFILE, ...raw, gym: readGym(raw?.gym), gyms: (raw?.gyms ?? []).map((g) => ({ ...g, gym: readGym(g.gym) })) };
   return (cached = {
     profile, training: withCardio(sessions, list('cardio'), profile),
-    // Fill in any reminder types added since these settings were saved.
-    notify: n ? { ...base, ...n, types: Object.fromEntries(TYPE_INFO.map((t) => [t.id, { ...base.types[t.id], ...(n.types[t.id] ?? { on: false }) }])) as NotifySettings['types'] } : base,
+    notify: n ? catchUp(n) : base,
     sessions, active: sessions.find((s) => s.status === 'active') ?? null, list,
     get: (k, id) => { const r = recs.get(id); return r && !r.deleted && r.kind === k ? (r.data as never) : undefined; },
   });

@@ -9,6 +9,7 @@ import { prs } from '../core/stats';
 import { MUSCLES, muscleName } from '../core/types';
 import { desk, looking, onLook } from './desk';
 import { canNotify, isAndroid, local } from './platform';
+import { myRewards } from './rewards';
 import { isSample, onWrite, state } from './store';
 
 export type Permission = 'granted' | 'denied' | 'ask' | 'unsupported';
@@ -71,8 +72,9 @@ function compute(): Planned[] {
   const st = state(), now = Date.now(), today = dayKey(now);
   if (!st.profile.setupDone) return [];
   const water = st.list('water').filter((w) => w.day === today);
+  const rw = st.profile.noRewards ? null : myRewards(now), prefix = `bag:${today}:`;
   const p = planNotifications({
-    now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now),
+    now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now), rewards: rw && { days: rw.run.days, spares: rw.run.spares, today: rw.run.today, opened: st.list('bag').filter((b) => b.id.startsWith(prefix)).map((b) => b.id.slice(prefix.length)), left: rw.challenges.filter((c) => !c.done).length, done: rw.challenges.filter((c) => c.done).length },
     fuelDays: new Set([...st.list('fuel').map((f) => f.day), ...st.list('meal').map((m) => m.day)]), bodyDays: new Set(st.list('body').filter((b) => b.kg).map((b) => b.day)),
     mindDays: new Set(st.list('mind').map((m) => m.day)), waterToday: water.reduce((a, w) => a + w.ml, 0),
     studyDays: new Set(st.list('study').map((m) => m.day)), stretchDays: new Set(st.list('stretch').map((m) => m.day)), tight: neediest(st.profile.tight ?? [], weekly(st.list('stretch'), addDays(today, -6))).map((a) => yours([a])), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
@@ -82,7 +84,7 @@ function compute(): Planned[] {
   return [...quiet, ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
 }
 
-const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio', 'stretch'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : t === 'custom' ? 'own' : 'gentle');
+const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio', 'stretch'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : ['bag', 'streak', 'challenge'].includes(t) ? 'rewards' : t === 'custom' ? 'own' : 'gentle');
 const native = (n: Omit<Planned, 'type'> & { type: string }) => ({
   id: n.id, title: n.title, body: n.body, channelId: channelOf(n.type), actionTypeId: n.type, extra: { type: n.type, route: n.route },
   smallIcon: 'ic_stat_wellness', iconColor: '#1F55C4', autoCancel: true,
@@ -205,6 +207,7 @@ export async function startNotifier(h: Handler): Promise<void> {
         ln.createChannel({ id: 'rest', name: 'Timers', description: 'Rest between sets, study blocks and breaks', importance: 5, vibration: true, visibility: 1 }),
         ln.createChannel({ id: 'training', name: 'Training', description: 'Training days, kit and new bests', importance: 4, vibration: true }),
         ln.createChannel({ id: 'habits', name: 'Food, water and movement', importance: 3 }),
+        ln.createChannel({ id: 'rewards', name: 'Gym bags, streaks and challenges', importance: 3 }),
         ln.createChannel({ id: 'gentle', name: 'Breathing, recaps and backups', importance: 2 }),
         ln.createChannel({ id: 'own', name: 'Your own reminders', importance: 4, vibration: true }),
       ]);

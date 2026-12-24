@@ -3,6 +3,7 @@ import './index.css';
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isAndroid, isDesktop } from './app/platform';
+import { startRewards } from './app/rewards';
 import { openStore } from './app/store';
 import { startStudyClock } from './app/study';
 import { exportBackup, startSync } from './app/sync';
@@ -21,6 +22,7 @@ applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 void openStore().then(() => {
   createRoot(document.getElementById('root')!).render(<StrictMode><Catch><App /></Catch></StrictMode>);
+  startRewards();
   startStudyClock(go);
   startSync();
 });

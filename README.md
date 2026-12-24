@@ -27,6 +27,17 @@ No account, no server and no adverts. Your data stays on your devices.
 
 The exercise list is `src/core/exercises.ts`, the figures are poses in `src/core/moves.ts`, and the coaching is `src/core/steps.ts` and `src/core/technique.ts`. Stretches and routines are `src/core/stretch.ts`, drawn from `src/core/poses.ts`.
 
+## Rewards
+
+Opening the app is enough to get something.
+
+- **Gym bags** turn up four times a day, between 5am and 10pm. You earn extra ones for a workout, 25 minutes of studying, 8 minutes of stretching, finishing the day's challenges, and each new level. Inside is chalk or something new for your bar.
+- **46 plates and bars** to collect, from old iron to a galaxy, in four rarities. Whatever you put on your bar is what fills up on Today as you train. At least every third bag has something new, and you never get the same one twice.
+- **Chalk and levels** for everything you do, including training from before this existed.
+- **Three small challenges** a day, **days in a row** (with spare days that cover a miss), and **21 trophies**.
+
+There are daily limits so there's nothing to grind, food and weight never earn anything, and the odds are shown in the app. Switch it all off under **Settings > Rewards**, or just its reminders under **Reminders**.
+
 ## Reminders
 
 On Android they arrive with the app closed. If they're late or missing:

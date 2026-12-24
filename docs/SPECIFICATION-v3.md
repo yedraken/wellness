@@ -123,6 +123,16 @@ What shaped the music: a [2025 controlled study](https://pmc.ncbi.nlm.nih.gov/ar
 
 What the app may claim about focus sounds: a [2024 review of 13 studies](https://pubmed.ncbi.nlm.nih.gov/38428577/) found a small benefit from white and pink noise for people with ADHD, slightly worse results for people without it, and no studies of brown noise. The pulse follows [another 2024 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11499863/), where 16 times a second at medium strength did best for people with more ADHD-like traits. It was small, and its lead author works for Brain.fm, whose music it used. These tracks haven't been tested. Nothing here is described as treatment.
 
+### Rewards
+The aim is to make opening the app feel good, many times a day, without pushing anyone to overtrain, undereat or stay up.
+
+- **Turning up:** each day you open the app counts, for 5 chalk rising to 30 by day six. Seven days in a row earns a spare (two at most), which covers a missed day by itself. After three or more days away there's a welcome-back bag.
+- **Chalk per day:** workout 60 (once), cardio 1 a minute to 40, stretching 2 a minute to 30, breathing 5 a minute to 20, studying 1 a minute to 120, water 2 per 250 ml up to your target. Challenges are 15 each. Levels cost 60 chalk, then 30 more each time up to 600.
+- **Bags:** four timed ones a day, none from 10pm to 5am. Earned ones wait two weeks. Odds: common 60%, rare 27%, epic 10%, legendary 3%. A new item 45% of the time, and always by the third bag until everything's found. Nothing is for sale.
+- **Never rewarded:** eating less, weighing in, weight lost, more water than your target, or a second workout in a day.
+- **Well-dones** wait until you've finished a set of anything: none appear during a workout, stretch, breathing exercise or focus block.
+- Everything except the days opened and the bags is worked out from the log, so it syncs, can't drift, and follows an undo.
+
 ### Food and progress
 - Calories, protein and water against your own targets.
 - **What you burn in a day:** average intake, minus what your weight trend says you stored, at 7,700 kcal a kilo over up to six weeks. It needs 14 days, 4 weigh-ins and 10 days of food before it says anything, always gives a range, and says so when the numbers can't be right. [Research on this method](https://pmc.ncbi.nlm.nih.gov/articles/PMC3127505/) needed over 28 days of daily weigh-ins to get within 300 kcal, so earlier results are marked rough. Goals are gentle (15% under or 10% over, with limits), it won't suggest a deficit below 1,500, and it can be hidden.

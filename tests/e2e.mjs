@@ -169,7 +169,8 @@ await step('Study: runs a block and a break, parks thoughts, survives a reload, 
   await c.close();
 });
 await step('Pomodoro: moves through every round by itself and logs each one', async () => {
-  const { c, p } = await open(); await p.clock.install({ time: new Date('2026-12-23T09:00:00Z') }); await setup(p, false); await p.goto(`${URL}#/study`);
+  const { c, p } = await open({}, () => { Math.random = () => 0.3; }); // the same finds every time
+  await p.clock.install({ time: new Date('2026-12-23T09:00:00Z') }); await setup(p, false); await p.goto(`${URL}#/study`);
   await p.getByRole('radio', { name: 'Pomodoro' }).click(); await p.waitForSelector('text=4 rounds of 25 minutes'); await p.waitForSelector('text=done by 11:10');
   await p.click('text=Change the numbers'); await p.getByLabel('Rounds').fill('2'); await p.getByLabel('Rounds').blur(); await p.click('button:has-text("Start studying")'); await p.waitForSelector('text=Round 1 of 2');
   await p.clock.runFor(25 * 60_000 + 500); await p.waitForSelector('text=Break after round 1'); await p.clock.runFor(5 * 60_000); await p.waitForSelector('text=Round 2 of 2');
@@ -356,6 +357,28 @@ await step('Nothing is lost if the app dies before a change finishes saving', as
   await p.waitForTimeout(300); assert.equal(await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k.includes('pending')))), '[]', 'and it’s tidied up once it’s safe');
   await p.reload(); await p.waitForSelector('text=Copy the two numbers'); assert.equal(await p.getByRole('textbox', { name: 'Calories' }).first().inputValue(), '2222');
   await c.close();
+});
+await step('Rewards: turning up counts, bags open, finds go on the bar, and it all survives a reload', async () => {
+  const { c, p } = await open({}, () => { Math.random = () => 0.3; }); // the same finds every time
+  await p.clock.install({ time: new Date('2026-12-23T09:00:00Z') }); await setup(p, false);
+  await p.waitForSelector('text=Day 1'); await p.waitForSelector('text=Open your welcome bag'); await p.clock.runFor(4000);
+  await p.click('text=Open your welcome bag'); await p.click('dialog >> text=Unzip it >> nth=-1'); await p.clock.runFor(900); await p.waitForSelector('text=/(Rare|Epic|Legendary), and new/');
+  const name = await p.locator('dialog h2').textContent(); await p.click('text=/Put it on your bar|Use this bar/'); await p.click('text=Next bag (1 left)');
+  await p.waitForSelector('dialog >> text=Morning bag'); await p.locator('dialog button:has-text("Unzip it")').click(); await p.clock.runFor(900); await p.waitForSelector('text=Next one in 2 h'); await p.click('dialog >> text=Done');
+  await p.waitForSelector('text=/Next bag in (2 h|1 h 59)/'); await p.clock.runFor(9000); await p.click('button:has-text("250 ml")'); await p.waitForSelector('text=+2 chalk');
+  await p.reload(); await p.goto(`${URL}#/rewards`); await p.waitForSelector(`button[aria-pressed=true][aria-label="${name}"]`); await p.waitForSelector('text=1 day in a row'); assert.equal(await p.locator('text=Open 1').count(), 0);
+  // The next day, at midday: a longer run and a new bag. The day after that is missed, and a spare covers it.
+  await p.clock.setSystemTime(new Date('2026-12-24T12:00:00Z')); await p.goto(`${URL}#/`); await p.reload(); await p.waitForSelector('text=Day 2 in a row'); await p.waitForSelector('text=Open your midday bag');
+  await p.clock.setSystemTime(new Date('2026-12-26T23:00:00Z')); await p.reload(); await p.waitForSelector('text=A spare day covered you'); await p.waitForSelector('text=/Next bag in 6 h/');
+  // Off means off.
+  await p.goto(`${URL}#/settings`); await p.click('[role=switch][aria-label=Rewards]'); await p.goto(`${URL}#/`); await p.waitForSelector('text=Coming up'); assert.equal(await p.locator('text=in a row').count(), 0); assert.equal(await p.locator('[aria-label=Rewards]').count(), 0);
+  await c.close();
+});
+await step('Rewards: a finished workout earns a bag, and nothing pops up in the middle of one', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.click('button:has-text("Lazy")'); await p.click('button:has-text("Start ")');
+  await p.locator('.tick').first().click(); await p.waitForTimeout(600); assert.equal(await p.locator('.cheer').count(), 0);
+  await p.click('text=Finish'); await p.locator('dialog button:has-text("Finish"), dialog button:has-text("Save")').first().click({ timeout: 4000 }).catch(() => {}); await p.waitForSelector('text=How do you feel now?');
+  await p.waitForSelector('text=/Open (\\d+ gym bags|your)/'); await p.waitForSelector('.cheer'); await c.close();
 });
 await step('Not here: swapping something your gym lacks takes it off your kit', async () => {
   const { c, p } = await open();

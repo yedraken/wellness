@@ -20,6 +20,7 @@ import { Choice, Sheet, Stepper, toast } from './bits';
 import { Stage, Technique } from './Move';
 import { PickSheet } from './Picker';
 import { SlotFields } from './Plans';
+import { BagWaiting } from './Rewards';
 
 export function useNow(ms: number, on = true) {
   const [, f] = useState(0);
@@ -267,7 +268,8 @@ export function DoneScreen({ id, go }: { id: string; go: (r: string) => void }) 
     <div className="floor min-h-full"><div className="max-w-2xl mx-auto px-4 py-6 grid gap-6">
       <div><h1 className="h-page">{wk > target ? 'That’s one extra' : wk === target ? 'That’s your week done' : 'That’s one more on the bar'}</h1>
         <p className="text-soft mt-1">{many(Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60_000)), 'minute')}, {many(s.slots.reduce((a, l) => a + working(l).length, 0), 'set')}. {wk} of {target} this week{k.weeks > 1 ? `, and ${k.weeks} good weeks in a row` : ''}.</p></div>
-      <WeekBar done={wk} target={target} />
+      <WeekBar done={wk} target={target} look={st.profile} />
+      <BagWaiting />
       {best.length > 0 && <section><h2 className="h-sec mb-2">New bests</h2><ul className="rows border-y border-line">{best.map((b) => <li key={b.exercise} className="py-3"><b>{exercise(b.exercise).name}</b><span className="block text-soft">{b.text}</span></li>)}</ul></section>}
       <section><h2 className="h-sec mb-2">How do you feel now?</h2><Mood value={s.moodAfter} onChange={(v) => setMood('moodAfter', v, id)} />
         {up !== null && <p className="mt-2">{up > 0 ? `Better than when you started. Remember that next time you can’t be bothered.` : up === 0 ? 'About the same as when you started.' : 'Some days take more than they give. Eat, sleep and go easy tomorrow.'}</p>}</section>
