@@ -4,16 +4,28 @@ import { applyPreset, PRESETS, presetOf, TYPE_INFO, whenText, type NotifySetting
 import { trainingCalendar } from '../core/ics';
 import { estMinutes, plan } from '../core/plans';
 import { askExact, exactAllowed, isOn, onPlan, permission, sendTest, turnOff, turnOn, upcoming, type Permission } from '../app/notifier';
-import { canNotify, isAndroid, saveFile } from '../app/platform';
+import { desk, looking, onLook } from '../app/desk';
+import { canNotify, isAndroid, isDesktop, saveFile } from '../app/platform';
 import { isSample, setNotify, uid, useStore } from '../app/store';
 import { DayPicker, Page, Sheet, Switch, toast } from './bits';
 
+/** The Windows app only: a reminder needs something running to send it. */
+function Running() {
+  const [s, setS] = useState<{ keep: boolean; login: boolean } | null>(null);
+  useEffect(() => { void desk!.settings().then(setS); }, []);
+  const flip = (x: { keep?: boolean; login?: boolean }) => void desk!.setSettings(x).then(setS);
+  if (!s) return null;
+  return <div className="mt-4 pt-2 border-t border-line">
+    <label className="flex items-center justify-between gap-4 py-2"><span><span className="font-medium">Start with Windows</span><span className="block text-soft text-[0.9375rem]">Otherwise there are no reminders after a restart until you open it. It starts by the clock, without a window.</span></span><Switch label="Start with Windows" on={s.login} onChange={(login) => flip({ login })} /></label>
+    <label className="flex items-center justify-between gap-4 py-2"><span><span className="font-medium">Keep running when I close the window</span><span className="block text-soft text-[0.9375rem]">Quit it from its icon by the clock.</span></span><Switch label="Keep running when I close the window" on={s.keep} onChange={(keep) => flip({ keep })} /></label>
+  </div>;
+}
 export function Reminders() {
   const { notify: s, profile } = useStore();
   const [perm, setPerm] = useState<Permission>('ask'); const [exact, setExact] = useState(true); const [adding, setAdding] = useState(false); const [all, setAll] = useState(false);
   const list = useSyncExternalStore(onPlan, upcoming);
   const check = () => { void permission().then(setPerm); void exactAllowed().then(setExact); };
-  useEffect(() => { check(); const f = () => document.visibilityState === 'visible' && check(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  useEffect(() => { check(); return onLook(() => { if (looking()) check(); }); }, []);
   const on = isOn() && perm === 'granted';
   const set = (id: NotifyType, x: Partial<TypeSetting>) => setNotify({ ...s, types: { ...s.types, [id]: { ...s.types[id], ...x } } });
   const cur = presetOf(s);
@@ -23,10 +35,11 @@ export function Reminders() {
       <div className="grid pc:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-x-12 gap-y-8 items-start">
         <div className="grid gap-7">
           <section className="panel">
-            <div className="flex items-center justify-between gap-4"><div><h2 className="h-sec">Reminders on this device</h2><p className="text-soft mt-1">{!canNotify ? 'This preview can’t send reminders. Install the app to use them.' : perm === 'denied' ? `Blocked. Allow notifications for Wellness in your ${isAndroid ? 'phone’s app settings' : 'browser’s site settings'}, then come back.` : isAndroid ? 'They arrive even when the app is closed.' : 'In a browser they only arrive while Wellness is open. Minimised is fine.'}</p></div>
+            <div className="flex items-center justify-between gap-4"><div><h2 className="h-sec">Reminders on this device</h2><p className="text-soft mt-1">{!canNotify ? 'This preview can’t send reminders. Install the app to use them.' : perm === 'denied' ? `Blocked. Allow notifications for Wellness in your ${isAndroid ? 'phone’s app settings' : 'browser’s site settings'}, then come back.` : isAndroid ? 'They arrive even when the app is closed.' : isDesktop ? 'They arrive while Wellness is running, even with its window closed.' : 'In a browser they only arrive while Wellness is open. Minimised is fine. The Windows app sends them with its window closed.'}</p></div>
               {canNotify && perm !== 'denied' && <Switch label="Reminders on this device" on={on} onChange={async (v) => { if (v) { const p = await turnOn(); setPerm(p); if (p === 'denied') toast('Notifications are blocked for this app'); } else { await turnOff(); check(); } }} />}</div>
             {on && <button className="btn btn-sm mt-3" onClick={async () => { const ok = await sendTest(); toast(ok ? (isAndroid ? 'Test on its way in five seconds' : 'Test sent') : 'That didn’t work. Check notifications are allowed'); }}>Send a test</button>}
             {on && isAndroid && !exact && <div className="mt-4 pt-4 border-t border-line"><p className="mb-2">Android may deliver these a few minutes late, which matters for the rest timer. Allow “Alarms and reminders” to make them exact.</p><button className="btn btn-sm" onClick={() => void askExact().then(check)}>Allow exact timing</button></div>}
+            {isDesktop && <Running />}
             {isSample() && <p className="mt-3 text-soft">You’re looking at sample data, so nothing is sent.</p>}
           </section>
           <section><h2 className="h-sec mb-2">How many would you like?</h2>

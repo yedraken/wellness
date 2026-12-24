@@ -2,6 +2,7 @@ import { registerPlugin } from '@capacitor/core';
 import Dexie from 'dexie';
 import { mergeDevices, parseDoc, prune, sameRecords, settleSettings, toDoc, type Devices } from '../core/merge';
 import type { Rec } from '../core/types';
+import { desk, looking, onLook } from './desk';
 import { isAndroid, local, saveFile } from './platform';
 import { allRecords, isSample, mergeIn, onWrite, uid } from './store';
 
@@ -34,9 +35,10 @@ function outgoing(): { records: Rec[]; text: string } {
 /** Files are also rewritten twice a day with nothing new, so each device can show when it last saw the others. */
 const quiet = (d: Devices) => Date.now() - (d[me()]?.at ?? 0) > DAY / 2;
 
-// ── GitHub token: Android's encrypted keystore on the phone, this browser's storage on a PC. Never synced or exported.
+// ── GitHub token: encrypted by Android on the phone and by Windows in the PC app, or in this browser's storage. Never synced or exported.
 const TOKEN = 'github_token';
 async function getToken(): Promise<string | null> {
+  if (desk) return desk.getSecret();
   if (!isAndroid) return local.get<string | null>(TOKEN, null);
   const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
   // A phone restored from a backup can hold a token it can no longer decrypt. Treat that as signed out.
@@ -44,6 +46,7 @@ async function getToken(): Promise<string | null> {
   return typeof v === 'string' ? v : null;
 }
 async function setToken(t: string | null) {
+  if (desk) return desk.setSecret(t);
   if (!isAndroid) return local.set(TOKEN, t);
   const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
   if (t) await SecureStorage.set(TOKEN, t, false, false); else await SecureStorage.remove(TOKEN);
@@ -119,10 +122,11 @@ interface DirHandle extends FileSystemDirectoryHandle {
   values(): AsyncIterable<FileSystemHandle>;
 }
 class Handles extends Dexie { h!: Dexie.Table<{ id: string; dir: DirHandle }, string>; constructor() { super('wellness-folder'); this.version(1).stores({ h: 'id' }); } }
-export const canUseFolder = !isAndroid && typeof window !== 'undefined' && 'showDirectoryPicker' in window && window.top === window.self;
+export const canUseFolder = !!desk || !isAndroid && typeof window !== 'undefined' && 'showDirectoryPicker' in window && window.top === window.self;
 export const folderName = () => local.get<string | null>('folder', null);
 export async function pickFolder(): Promise<string | null> {
   try {
+    if (desk) { const name = await desk.pickFolder(); if (!name) return null; local.set('folder', name); local.set('joining', true); await syncNow(true); return st.error; }
     const dir = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'wellness' });
     const db = new Handles(); await db.h.put({ id: 'dir', dir }); db.close();
     local.set('folder', dir.name); local.set('joining', true);
@@ -130,29 +134,36 @@ export async function pickFolder(): Promise<string | null> {
     return st.error;
   } catch (e) { return (e as Error).name === 'AbortError' ? null : 'Couldn’t open that folder.'; }
 }
-export async function forgetFolder() { const db = new Handles(); await db.h.clear(); db.close(); local.set('folder', null); left(); }
-async function folderSync(tapped: boolean) {
+export async function forgetFolder() { if (desk) { await desk.forgetFolder(); local.set('folder', null); left(); return; } const db = new Handles(); await db.h.clear(); db.close(); local.set('folder', null); left(); }
+/** The files in the folder that are ours, and a way to write one. Null when a browser wants to be asked again first. */
+interface Folder { files: { name: string; text: string }[]; write(name: string, text: string): Promise<void> }
+async function openFolder(tapped: boolean): Promise<Folder | null> {
+  if (desk) {
+    const files = await desk.readFolder().catch(() => null);
+    if (!files) throw new SyncError('Couldn’t open the sync folder. Check Google Drive is running. If the folder’s been moved, stop using it and choose it again.');
+    return { files, write: (name, text) => desk!.writeFolder(name, text) };
+  }
   const db = new Handles(); const dir = (await db.h.get('dir'))?.dir; db.close();
   if (!dir) throw new SyncError('Choose the sync folder again.');
   let perm = await dir.queryPermission({ mode: 'readwrite' });
   if (perm !== 'granted' && tapped) perm = await dir.requestPermission({ mode: 'readwrite' });
-  if (perm !== 'granted') { set({ note: 'Tap “Sync now” to let the browser use your folder again.' }); return false; }
+  if (perm !== 'granted') { set({ note: 'Tap “Sync now” to let the browser use your folder again.' }); return null; }
+  const files: Folder['files'] = [];
+  for await (const f of dir.values()) if (f.kind === 'file' && /^wellness-sync.*\.json$/i.test(f.name)) files.push({ name: f.name, text: await (await (f as FileSystemFileHandle).getFile()).text() });
+  return { files, write: async (name, text) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); } };
+}
+async function folderSync(tapped: boolean) {
+  const folder = await openFolder(tapped);
+  if (!folder) return false;
   set({ note: null });
-  const seen: { f: FileSystemFileHandle; recs: Rec[]; devices: Devices }[] = [];
-  for await (const f of dir.values()) {
-    if (f.kind !== 'file' || !/^wellness-sync.*\.json$/i.test(f.name)) continue;
-    const text = await (await (f as FileSystemFileHandle).getFile()).text();
-    if (!text.trim()) { if (OURS.test(f.name)) seen.push({ f: f as FileSystemFileHandle, recs: [], devices: {} }); continue; }
-    try { const d = parseDoc(text); if (OURS.test(f.name)) seen.push({ f: f as FileSystemFileHandle, recs: d.records, devices: d.devices ?? {} }); await takeIn(d.records, d.devices); } catch (e) { if (f.name === FILE) throw e; } // a spare copy can't hold everything up
+  const seen: { name: string; recs: Rec[]; devices: Devices }[] = [];
+  for (const { name, text } of folder.files) {
+    if (!text.trim()) { if (OURS.test(name)) seen.push({ name, recs: [], devices: {} }); continue; }
+    try { const d = parseDoc(text); if (OURS.test(name)) seen.push({ name, recs: d.records, devices: d.devices ?? {} }); await takeIn(d.records, d.devices); } catch (e) { if (name === FILE) throw e; } // a spare copy can't hold everything up
   }
-  if (!seen.some((x) => x.f.name === FILE)) seen.push({ f: await dir.getFileHandle(FILE, { create: true }), recs: [], devices: {} });
+  if (!seen.some((x) => x.name === FILE)) seen.push({ name: FILE, recs: [], devices: {} });
   const mine = outgoing();
-  for (const x of seen) {
-    if (x.recs.length && sameRecords(mine.records, x.recs) && !quiet(x.devices)) continue;
-    const w = await x.f.createWritable();
-    await w.write(mine.text);
-    await w.close();
-  }
+  for (const x of seen) if (!x.recs.length || !sameRecords(mine.records, x.recs) || quiet(x.devices)) await folder.write(x.name, mine.text);
   return true;
 }
 /**
@@ -245,11 +256,12 @@ export function startSync() {
   const back = () => { if (old()) void syncNow(); };
   // Closing the app straight after a workout is normal, so what's new goes out before the phone puts it to sleep.
   const leaving = () => { if (unsaved && usesFile()) { clearTimeout(t); void syncNow(); } };
-  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? back() : leaving()));
+  onLook(() => (looking() ? back() : leaving()));
+  desk?.onWake(() => void syncNow());
   // The phone says so itself, sooner and more dependably than the page inside it does.
   if (isAndroid) void import('@capacitor/app').then(({ App }) => { void App.addListener('pause', leaving); void App.addListener('resume', back); });
   // A PC can sit open all day while your phone does the logging.
-  setInterval(() => { if (document.visibilityState === 'visible' && usesFile() && Date.now() - (st.last ?? 0) > 5 * 60_000) void syncNow(); }, 60_000);
+  setInterval(() => { if ((desk || looking()) && usesFile() && Date.now() - (st.last ?? 0) > 5 * 60_000) void syncNow(); }, 60_000);
   window.addEventListener('online', () => void syncNow());
   void syncNow();
 }

@@ -1,6 +1,7 @@
 import { dayKey } from '../core/dates';
 import { next, schedule, type Phase, type Rounds } from '../core/pomodoro';
 import { ambient, play, stayAwake, stop } from './ambient';
+import { desk, looking, onLook } from './desk';
 import { DEFAULT_SITES, hold, startGuard, type Stray } from './guard';
 import { replan, studyAlarms, studyOver } from './notifier';
 import { local } from './platform';
@@ -92,7 +93,7 @@ function log(r: StudyRun, secs: number): StudyRun {
 /** A phase has run its full length. `at` is when it was due, so late timers don't push everything back. */
 function turnOver(at: number, closed = false) {
   if (!going(run)) return;
-  const seen = document.visibilityState === 'visible', was = run.phase as 'focus' | 'break';
+  const seen = looking(), was = run.phase as 'focus' | 'break';
   let r = was === 'focus' ? log(run, run.total) : run;
   const n = r.rounds ? next(was, r.round, r.rounds) : null;
   if (was === 'focus' && ambient().on && ambient().slot === 'study') stop(4);
@@ -129,4 +130,5 @@ export function startStudyClock(go: (r: string) => void) {
   });
   if (run?.ends && Date.now() >= run.ends) turnOver(run.ends, Date.now() - run.ends > 90_000); else if (run) set(run); else void hold(null, true);
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
+onLook(() => { if (looking()) tick(); });
+desk?.onWake(() => tick());

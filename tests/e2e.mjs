@@ -211,7 +211,7 @@ await step('Android: deep focus asks for what it needs, hands over the timetable
 });
 await step('PC: deep focus is honest when the extension isn’t there', async () => {
   const { c, p } = await open({ viewport: { width: 1280, height: 900 }, isMobile: false }); await setup(p, false); await p.goto(`${URL}#/study`);
-  await p.getByRole('radio', { name: 'Deep focus' }).click(); await p.waitForSelector('text=Add the browser extension first'); await p.click('button:has-text("Start studying")'); await p.waitForSelector('text=One thing at a time'); assert.ok(!(await p.locator('text=Only your approved websites').count()));
+  await p.getByRole('radio', { name: 'Deep focus' }).click(); await p.waitForSelector('text=Or stay in the browser and add the extension'); await p.waitForSelector('text=Get it here'); await p.click('button:has-text("Start studying")'); await p.waitForSelector('text=One thing at a time'); assert.ok(!(await p.locator('text=Only your approved websites').count()));
   await c.close();
 });
 await step('Meditation: plays its own background sound, and stops with you', async () => {

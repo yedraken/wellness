@@ -1,0 +1,29 @@
+{
+  "name": "wellness",
+  "productName": "Wellness",
+  "description": "Train with the kit you have. Breathe, eat and keep track.",
+  "author": "yedraken",
+  "private": true,
+  "version": "0.0.0",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "helper": "node build-helper.mjs",
+    "dist": "node build-helper.mjs && node dist.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.yedraken.wellness",
+    "productName": "Wellness",
+    "files": ["main.mjs", "focus.mjs", "rules.mjs", "preload.cjs", "tray.png", "tray@2x.png", "icon.png", { "from": "../dist", "to": "web", "filter": ["**/*", "!sw.js", "!workbox-*.js", "!notify-sw.js", "!manifest.webmanifest"] }],
+    "extraResources": [{ "from": "build/wellness-watch.exe", "to": "wellness-watch.exe" }],
+    "electronLanguages": ["en-GB", "en-US"],
+    "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "onlyLoadAppFromAsar": true, "enableCookieEncryption": true },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Wellness-Setup.exe", "shortcutName": "Wellness", "deleteAppDataOnUninstall": false, "differentialPackage": false, "include": "installer.nsh" },
+    "publish": null
+  }
+}

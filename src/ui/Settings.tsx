@@ -3,7 +3,7 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import { exercise, midName } from '../core/exercises';
 import { dayKey, niceDay } from '../core/dates';
 import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, forgetFile, forgetFolder, githubRepo, importBackup, onSync, otherDevices, pickFile, pickFolder, placeOf, syncFile, syncNow, syncOn, syncState } from '../app/sync';
-import { isAndroid, isPreview, local } from '../app/platform';
+import { isAndroid, isDesktop, isPreview, local } from '../app/platform';
 import { setSound, soundOn } from '../app/sound';
 import { endSample, eraseAll, isSample, setPref, setProfile, startSample, uid, useStore } from '../app/store';
 import { Choice, Page, Sheet, Switch, toast } from './bits';
@@ -45,6 +45,7 @@ export function Settings({ go }: { go: (r: string) => void }) {
           <section><h2 className="h-sec mb-2">Backup file</h2><p className="text-soft mb-3">One file with everything in it. It isn’t encrypted, so treat it like any private document.</p><div className="flex flex-wrap gap-2"><button className="btn btn-sm" onClick={() => void exportBackup().catch(() => toast(isPreview ? 'The preview can’t save files. The real app can' : 'The backup wasn’t saved'))}>Save a backup</button><button className="btn btn-sm" disabled={isSample()} onClick={() => file.current?.click()}>Add from a backup</button><input ref={file} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importBackup(f).then((m) => toast(m), (err: Error) => toast(err.message)); }} /></div></section>
           {!isPreview && <section><h2 className="h-sec mb-2">Sample data</h2>{isSample() ? <button className="btn btn-sm" onClick={() => void endSample().then(() => go('/'))}>Leave the sample</button> : <><p className="text-soft mb-3">Look round with eight weeks of made-up training. Yours is kept apart and untouched.</p><button className="btn btn-sm" onClick={() => { startSample(); go('/'); }}>Look round with sample data</button></>}</section>}
           {!isSample() && <section><h2 className="h-sec mb-2">Start again</h2><button className="btn btn-sm btn-bad" onClick={() => setSheet('erase')}>Erase this device</button></section>}
+          {!isPreview && <NewVersion />}
           <p className="text-soft text-[0.9375rem]">Version {__APP_VERSION__}. Wellness gives general fitness information, not medical advice. If you have a health condition, an injury or you’re pregnant, check with a professional before starting.</p>
         </div>
       </div>
@@ -54,7 +55,24 @@ export function Settings({ go }: { go: (r: string) => void }) {
     </Page>
   );
 }
+/** Only looks when you ask it to. A browser gets new versions by itself. */
+function NewVersion() {
+  const [m, setM] = useState<{ text: string; url?: string } | null>(null), [busy, setBusy] = useState(false);
+  if (!isAndroid && !isDesktop) return null;
+  const look = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch('https://api.github.com/repos/yedraken/wellness/releases/latest', { cache: 'no-store' }), v = String((await r.json()).tag_name ?? '').replace(/^v/, '');
+      if (!r.ok || !v) throw new Error();
+      setM(newer(v, __APP_VERSION__) ? { text: `Version ${v} is out. It installs over this one and keeps your data.`, url: RELEASES } : { text: 'You have the newest version.' });
+    } catch { setM({ text: 'Couldn’t reach GitHub to check. Try again when you’re online.' }); }
+    setBusy(false);
+  };
+  return <section><h2 className="h-sec mb-2">New versions</h2>{m && <p className="mb-3" role="status">{m.text}</p>}{m?.url ? <a className="btn btn-sm btn-go inline-flex no-underline" target="_blank" rel="noreferrer" href={m.url}>Download it</a> : <button className="btn btn-sm" disabled={busy} onClick={() => void look()}>{busy ? 'Checking…' : 'Check for a new version'}</button>}</section>;
+}
+const newer = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 const when = (t: number) => `${niceDay(dayKey(t)).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+const RELEASES = 'https://github.com/yedraken/wellness/releases/latest';
 const DRIVE_PC = 'https://support.google.com/drive/answer/10838124';
 /** Phone: one file from Android's picker. PC: the folder Google Drive keeps on it. Both end up at the same file. */
 function Drive({ joining, done }: { joining?: boolean; done: () => void }) {
@@ -72,7 +90,7 @@ function Drive({ joining, done }: { joining?: boolean; done: () => void }) {
   return (
     <div className="border-y border-line py-3"><p className="font-semibold">Google Drive</p>
       {canUseFolder ? <><p className="text-soft mb-3">Choose the folder in your Drive that holds wellness-sync.json. If there isn’t one yet, make a new folder and the file will be made for you.</p><button className="btn btn-sm btn-go" disabled={busy} onClick={() => void run(pickFolder, () => !!folderName())}>Choose the folder</button>
-        <p className="text-soft text-[0.9375rem] mt-3">This needs <a target="_blank" rel="noreferrer" href={DRIVE_PC}>Google Drive for desktop</a>, which puts your Drive in File Explorer. Dropbox and OneDrive folders work the same way.</p></> : <p className="text-soft">Open Wellness in Chrome or Edge on a computer to sync through a Drive folder.</p>}</div>
+        <p className="text-soft text-[0.9375rem] mt-3">This needs <a target="_blank" rel="noreferrer" href={DRIVE_PC}>Google Drive for desktop</a>, which puts your Drive in File Explorer. Dropbox and OneDrive folders work the same way.</p></> : <p className="text-soft">This browser can’t open folders. The <a target="_blank" rel="noreferrer" href={RELEASES}>Windows app</a> can.</p>}</div>
   );
 }
 export function Sync({ joining }: { joining?: boolean }) {
@@ -89,7 +107,7 @@ export function Sync({ joining }: { joining?: boolean }) {
           <ol className="list-decimal pl-5 grid gap-1.5 mb-4"><li>Make a new <b>private</b> repository, such as wellness-data. Not the one with the app’s code: that’s public.</li><li><a target="_blank" rel="noreferrer" href="https://github.com/settings/personal-access-tokens/new">Make a token</a> for that repository only, with “Contents: Read and write”.</li><li>Put both in here, on each device.</li></ol>
           <form className="grid gap-3 pb-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(null); const m = await connectGithub(repo, token); setErr(m); setBusy(false); if (!m) { setToken(''); toast('Connected and synced'); } again(); }}>
             <label>Repository<input className="field mt-1" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="yourname/wellness-data" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label><label>Token<input className="field mt-1" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>{err && <p className="text-bad" role="alert">{err}</p>}<button className="btn btn-go" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
-            <p className="text-soft text-[0.9375rem]">The token stays on this device: encrypted on Android, in this browser’s storage on a PC. It’s never put in backups.</p></form></details>}
+            <p className="text-soft text-[0.9375rem]">The token stays on this device: {isAndroid || isDesktop ? 'encrypted' : 'in this browser’s storage'}. It’s never put in backups.</p></form></details>}
       <p className="text-soft text-[0.9375rem] mt-3">Every entry merges by itself and the newest edit wins, so both devices can be used offline. The sync file isn’t encrypted: keep it somewhere only you can open.</p>
     </section>
   );
