@@ -82,6 +82,7 @@ jobs:
           $n = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
           & "$n\csc.exe" /nologo /out:dump.exe "/r:$n\WPF\UIAutomationClient.dll" "/r:$n\WPF\UIAutomationTypes.dll" "/r:$n\WPF\WindowsBase.dll" tests\dump.cs
           mkdir C:\ff | Out-Null
+          Set-Content C:\ff\user.js 'user_pref("browser.preonboarding.enabled", false); user_pref("termsofuse.bypassNotification", true); user_pref("browser.aboutwelcome.enabled", false); user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);'
           Start-Process "$env:ProgramFiles\Mozilla Firefox\firefox.exe" -ArgumentList '-no-remote','-profile','C:\ff','https://en.wikipedia.org/wiki/Squat_(exercise)'
           Start-Sleep 15
           (Get-Item "$env:ProgramFiles\Mozilla Firefox\firefox.exe").VersionInfo.ProductVersion
