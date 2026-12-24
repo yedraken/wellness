@@ -145,7 +145,7 @@ static class Program {
       for (var c = walk.GetFirstChild(e); c != null; c = walk.GetNextSibling(c)) {
         try {
           var i = c.Current; var type = i.ControlType;
-          if (type == ControlType.Document) continue;
+          if (type == ControlType.Document || type == ControlType.Menu || type == ControlType.TitleBar) continue;
           object p;
           if ((type == ControlType.Edit || type == ControlType.ComboBox) && (i.ClassName.EndsWith("OmniboxViewViews") || i.AutomationId == "urlbar-input") && c.TryGetCurrentPattern(ValuePattern.Pattern, out p)) return c;
           next.Enqueue(c);

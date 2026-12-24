@@ -66,11 +66,13 @@ const B = [['Edge', 'msedge.exe', [`${process.env['ProgramFiles(x86)']}\\Microso
 for (const [name, file, at] of B) {
   const path = at.find(existsSync); if (!path) { console.log(`     (${name} isn’t on this machine)`); continue; }
   await step(`${name}: an approved site is left alone, another brings Wellness forward, with time to close it`, async () => {
-    kill(file); await nap(1000); const dir = join(tmp, name); mkdirSync(dir);
+    kill(file); await nap(1000); const dir = join(tmp, name), other = `${dir}2`;
+    // A brand-new Firefox covers itself with a welcome screen, which nobody who uses it has.
+    for (const d of [dir, other]) { mkdirSync(d); writeFileSync(join(d, 'user.js'), 'user_pref("browser.preonboarding.enabled", false); user_pref("termsofuse.bypassNotification", true); user_pref("browser.aboutwelcome.enabled", false); user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);'); }
     const go = (u) => run(path, name === 'Firefox' ? ['-no-remote', '-profile', dir, u] : [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', u]);
     go('https://en.wikipedia.org/wiki/Squat_(exercise)'); await until(() => isFront(file) && /wikipedia/.test(front.address), `${name}’s address bar being read`, 60_000); await nap(3000);
     assert.equal(await p.locator('#stray').count(), 0); assert.ok(isFront(file));
-    kill(file); await nap(1500); if (name === 'Firefox') { mkdirSync(`${dir}2`); run(path, ['-no-remote', '-profile', `${dir}2`, 'https://example.com/']); } else go('https://example.com/');
+    kill(file); await nap(1500); if (name === 'Firefox') run(path, ['-no-remote', '-profile', other, 'https://example.com/']); else go('https://example.com/');
     await p.waitForSelector('text=example.com isn’t on your list', { timeout: 60_000 }); await until(() => isFront('wellness.exe'), 'Wellness being in front');
     kill(file); await p.click('text=Back to it');
   });
