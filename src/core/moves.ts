@@ -321,9 +321,11 @@ export const movePeriod = (id: string) => find(id)?.secs ?? 3;
 /** Where one joint is, for the ring that says "watch this". */
 export function jointAt(id: string, t: number, j: Joint, not?: Partial<Move>): P { const g = figure({ ...find(id)!, ...not }, t), v = g[j]; return (typeof v[0] === 'number' ? v : v[0]) as P; }
 
+/** Places people feel tight that aren't on the list of muscles you train. */
+export type Lit = Muscle | 'hipflexors' | 'neck' | 'outer' | 'shins' | 'feet';
 export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Move>): Shape[] {
   const m: Move = { ...(find(id) ?? MOVES.squat), ...not }, g = figure(m, t), front = !!m.v, out: Shape[] = [];
-  const hot = new Set<Muscle | 'hipflexors'>(e.primary);
+  const hot = new Set<Lit>(e.primary);
   const line = (a: P, b: P, w: number, c: Ink, far?: boolean) => out.push({ k: 'line', x1: a[0], y1: a[1], x2: b[0], y2: b[1], w, c, far });
   const dot = (p: P, r: number, c: Ink, far?: boolean, ring?: number) => out.push({ k: 'dot', x: p[0], y: p[1], r, c, far, ring });
   const fill = (pts: P[], c: Ink, far?: boolean, tight = 0.5) => out.push({ k: 'path', d: smooth(pts, tight), pts, c, far });
@@ -333,7 +335,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   if (!m.top) { const xs = [...g.foot, ...g.hip, g.head].map((q) => q[0]), lo = Math.min(...xs) - 6, hi = Math.max(...xs) + 6; fill(oval([(lo + hi) / 2, FLOOR + 1], (hi - lo) / 2, 1.9, 0), 'shade'); }
   for (const p of m.props ?? []) {
     if (p[0] === 'box') line([p[1] + p[4] / 2, p[2] + p[4] / 2], [p[1] + p[3] - p[4] / 2, p[2] + p[4] / 2], p[4], 'kit');
-    else if (p[0] === 'line') line([p[1], p[2]], [p[3], p[4]], p[5] ?? 3.5, 'kit'); else dot([p[1], p[2]], p[3], 'kit');
+    else if (p[0] === 'line') line([p[1], p[2]], [p[3], p[4]], p[5] ?? 3.5, 'kit'); else dot([p[1], p[2]], p[3], p[3] < 6 ? 'band' : 'steel');
   }
   if (m.v === 'e') { line([78, g.sh[0][1] + 13], [122, g.sh[0][1] + 13], 7, 'kit'); line([100, g.sh[0][1] + 13], [100, FLOOR], 5, 'kit'); }
   if (m.seat) { line([84, 119], [116, 119], 7, 'kit'); line([100, 119], [100, FLOOR], 4, 'kit'); }
@@ -366,10 +368,13 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
     if (!far && hot.has('hamstrings')) flesh(at(T, K, 0.12, -side, front ? 0 : 3), at(T, K, 0.95, -side, front ? 0 : 1.4), front ? 9 : 7);
     if (!far && hot.has('adductors')) flesh(at(T, K, 0.08, -side, front ? 3.4 : 0), at(T, K, 0.8, -side, front ? 2 : 0), 6.5, 0.35);
     if (!far && hot.has('calves') && !m.seat) flesh(at(K, A, 0.06, -side, front ? 0 : 1.8), at(K, A, 0.66, -side, front ? 0 : 0.8), front ? 7.6 : 6.4, 0.4);
+    if (!far && hot.has('shins')) flesh(at(K, A, 0.1, side, front ? 0 : 2), at(K, A, 0.86, side, front ? 0 : 1.4), front ? 6.4 : 5, 0.4);
+    if (!far && hot.has('feet')) { if (front) fill(oval([A[0] + s * 1.4, A[1] + 1.4], 4.2, 3, s * 0.12, 8), 'hot'); else fill(shoe(A, g.toe[i]), 'hot', false, 0.42); }
     if (!m.seat) fill(outline([T, at(T, K, 0.52)], SHAPE.shorts.map(([t, x, y]) => [t / 0.52, x, y] as [number, number, number]), side, [0.9, 0.12]), 'cloth', far);
     // Glutes and hips sit under the shorts, so the light goes on top of them.
     if (!far && hot.has('quads')) flesh(at(T, K, 0.2, side, front ? 0.8 : 3), at(T, K, 0.95, side, front ? 0 : 1.6), front ? 8 : 5.6);
     if (!far && hot.has('hamstrings')) flesh(at(T, K, 0.2, -side, front ? 0 : 3), at(T, K, 0.95, -side, front ? 0 : 1.4), front ? 7 : 5.2);
+    if (!far && hot.has('outer')) flesh(at(T, K, -0.02, side, front ? 4.4 : 0), at(T, K, 0.84, side, front ? 3.4 : 0), front ? 6 : 6.6, 0.3);
     if (!far && hot.has('adductors')) flesh(at(T, K, 0.1, -side, front ? 3.4 : 0), at(T, K, 0.8, -side, front ? 2 : 0), 5, 0.35);
   };
   const arm = (i: 0 | 1) => {
@@ -395,6 +400,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
     fill([X(-0.12, -9), X(0.02, -12.6), X(0.2, -11.4), X(0.42, -10.4), X(0.66, -13), [...at(g.sh[1], g.el[1], 0.12)] as P, [g.sh[1][0] - 1.5, g.sh[1][1] - 4.4], X(1.06 * up, -5.5), X(1.12, 0), X(1.06 * up, 5.5), [g.sh[0][0] + 1.5, g.sh[0][1] - 4.4], [...at(g.sh[0], g.el[0], 0.12)] as P, X(0.66, 13), X(0.42, 10.4), X(0.2, 11.4), X(0.02, 12.6), X(-0.12, 9)], 'cloth');
     fill(outline([at(S0, g.head, 0.02), at(S0, g.head, 0.6)], [[0, 4.4, 4.4], [1, 3.6, 3.6]], 1), 'body');
     { const u = at(S0, g.head, 1), tilt = Math.atan2(g.head[0] - S0[0], S0[1] - g.head[1]); fill(oval([u[0], u[1] - 1], 7.7, 9.3, tilt), 'hair'); fill(oval([u[0] - Math.sin(tilt) * -1.4, u[1] + 1.4], 6.9, 7.9, tilt), 'body'); }
+    if (hot.has('neck')) flesh(at(S0, g.head, 0.05), at(S0, g.head, 0.62), 7);
     const pair = (a: P, b: P, c: P, d_: P, w: number, k?: number) => { flesh(a, b, w, k); flesh(c, d_, w, k); }, u = (y: number, o: number) => at(T0, S0, y, 1, o);
     if (hot.has('chest')) pair(u(0.8, 1.2), u(0.86, 12), u(0.8, -1.2), u(0.86, -12), 10.5, 0.5);
     if (hot.has('upperback')) pair(u(0.66, 2.4), u(0.96, 9), u(0.66, -2.4), u(0.96, -9), 9, 0.55);
@@ -408,6 +414,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
     limb(0);
     const nk = at(S0, g.head, 0.62), tilt = Math.atan2(g.head[0] - S0[0], S0[1] - g.head[1]), h = g.head;
     fill(outline([S0, nk], SHAPE.neck, 1, [0.4, 0.8]), 'body');
+    if (hot.has('neck')) flesh(at(S0, h, 0.12), at(S0, h, 0.7), 7);
     fill(outline([T0, g.mid, S0], SHAPE.trunk, 1, [0.75, 0.62]), 'cloth');
     // A head with a face, so you can see which way someone's looking.
     fill(oval([h[0] - Math.cos(tilt) * 0.9, h[1] - Math.sin(tilt) * 0.9 - 0.6], 8, 9.2, tilt), 'hair');

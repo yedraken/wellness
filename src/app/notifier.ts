@@ -1,3 +1,5 @@
+import { totalOf } from '../core/loosen';
+import { activeGoal } from './stretch';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { activeMinutes } from '../core/cardio';
 import { addDays, dayKey, weekStart } from '../core/dates';
@@ -73,7 +75,9 @@ function compute(): Planned[] {
   if (!st.profile.setupDone) return [];
   const water = st.list('water').filter((w) => w.day === today);
   const rw = st.profile.noRewards ? null : myRewards(now), prefix = `bag:${today}:`;
+  const fg = activeGoal(), goal = fg && fg.week < fg.goal.perWeek && fg.done < totalOf(fg.goal) ? { name: fg.goal.name, n: fg.done + 1, of: totalOf(fg.goal) } : undefined;
   const p = planNotifications({
+    goal,
     now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now), rewards: rw && { days: rw.run.days, spares: rw.run.spares, today: rw.run.today, opened: st.list('bag').filter((b) => b.id.startsWith(prefix)).map((b) => b.id.slice(prefix.length)), left: rw.challenges.filter((c) => !c.done).length, done: rw.challenges.filter((c) => c.done).length },
     fuelDays: new Set([...st.list('fuel').map((f) => f.day), ...st.list('meal').map((m) => m.day)]), bodyDays: new Set(st.list('body').filter((b) => b.kg).map((b) => b.day)),
     mindDays: new Set(st.list('mind').map((m) => m.day)), waterToday: water.reduce((a, w) => a + w.ml, 0),

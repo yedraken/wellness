@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Pause, Pencil, Play, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, clock, dayKey, daysBetween, niceDay } from '../core/dates';
-import { AREAS, areaName, areaTime, asPicture, findStretch, minutesOf, mirrored, routineSecs, ROUTINES, SORTS, stepsOf, stretch, STRETCHES, TESTS, WEEKLY, yours, type Area, type FlexTest, type Item, type Routine, type Sort, type Stretch } from '../core/stretch';
+import { beatAt, PUSH, totalOf } from '../core/loosen';
+import { lengthOf } from '../core/types';
+import { AREAS, areaName, areaTime, asPicture, findStretch, minutesOf, mirrored, routineSecs, ROUTINES, SORTS, stepsOf, stretch, STRETCHES, TESTS, WEEKLY, yours, type Area, type FlexTest, type Item, type Routine, type Sort, type Stretch, type StretchLog } from '../core/stretch';
 import { ambient, play, stop, useAmbient } from '../app/ambient';
 import { bell, buzz, keepAwake, tick, wakeSound } from '../app/sound';
-import { addToRoutine, copyRoutine, logStretch, ownRoutines, routineFor, saveRoutine, setTight, thisWeek } from '../app/stretch';
+import { activeGoal, addToRoutine, copyRoutine, logStretch, ownRoutines, routineFor, saveRoutine, setTight, thisWeek } from '../app/stretch';
 import { isOn } from '../app/notifier';
 import { put, remove, restore, setNotify, setProfile, uid, useStore } from '../app/store';
 import { hush, speak } from '../app/voice';
@@ -12,14 +14,15 @@ import { Choice, NumField, Page, Sheet, Switch, toast } from './bits';
 import { AREA_BACK, AREA_FRONT, BodySide } from './BodyMap';
 import { openPage, step } from './browse';
 import { LineChart } from './charts';
+import { AfterRating, GoalCard, GoalDone, Goals, LenChoice, Muscles } from './Loosen';
 import { Pager, usePager } from './Exercise';
 import { Mistakes, Section, Stage, Thumb, videoLink } from './Move';
 import { useNow } from './Session';
 import { SoundPicker } from './Sounds';
 
 const pics = new Map<string, ReturnType<typeof asPicture>>();
-const pic = (id: string) => { let p = pics.get(id); if (!p) pics.set(id, (p = asPicture(stretch(id)))); return p; };
-const mins = (s: number) => (s < 100 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+export const pic = (id: string) => { let p = pics.get(id); if (!p) pics.set(id, (p = asPicture(stretch(id)))); return p; };
+export const mins = (s: number) => (s < 100 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 
 /** Tap the bits that feel tight, on the body or by name. */
 export function TightPicker({ value, onChange }: { value: Area[]; onChange: (a: Area[]) => void }) {
@@ -32,14 +35,14 @@ export function TightPicker({ value, onChange }: { value: Area[]; onChange: (a: 
   );
 }
 
-const TABS = [{ id: 'you', name: 'For you' }, { id: 'routines', name: 'Routines' }, { id: 'all', name: 'All' }, { id: 'checks', name: 'Checks' }] as const;
+const TABS = [{ id: 'you', name: 'For you' }, { id: 'muscles', name: 'Muscles' }, { id: 'goals', name: 'Goals' }, { id: 'routines', name: 'Routines' }, { id: 'all', name: 'All' }] as const;
 type Tab = (typeof TABS)[number]['id'];
 export function StretchTab({ tab, go }: { tab?: string; go: (r: string) => void }) {
-  const cur = TABS.find((t) => t.id === tab)?.id ?? 'you';
+  const cur = tab === 'checks' ? 'goals' : TABS.find((t) => t.id === tab)?.id ?? 'you';
   return (
     <div>
-      <div className="max-w-xl mb-5"><Choice<Tab> label="Stretching" value={cur} onChange={(t) => go(`/train/stretch/${t}`)} options={TABS.map((t) => ({ ...t }))} /></div>
-      {cur === 'routines' ? <Routines go={go} /> : cur === 'all' ? <Library /> : cur === 'checks' ? <Checks /> : <ForYou go={go} />}
+      <div className="max-w-xl mb-5"><Choice<Tab> label="Flexibility" value={cur} onChange={(t) => go(`/train/stretch/${t}`)} options={TABS.map((t) => ({ ...t }))} /></div>
+      {cur === 'routines' ? <Routines go={go} /> : cur === 'all' ? <Library /> : cur === 'muscles' ? <Muscles go={go} /> : cur === 'goals' ? <Goals go={go} /> : <ForYou go={go} />}
     </div>
   );
 }
@@ -55,6 +58,8 @@ function ForYou({ go }: { go: (r: string) => void }) {
   return (
     <div className="grid pc:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-10 gap-y-8 items-start">
       <section>
+        <GoalCard go={go} small />
+        <button className="w-full text-left panel mb-7 flex items-center gap-3" onClick={() => go('/train/stretch/muscles')}><span className="flex-1"><span className="h-sec block">One muscle bothering you?</span><span className="text-soft">Loosen it four ways, in 3 to 15 minutes.</span></span><ChevronRight aria-hidden="true" /></button>
         {!tight.length ? <>
           <h2 className="wide text-[1.5rem]">Where do you feel tight?</h2><p className="text-soft mt-1 mb-4">Tap as many as you like. The app builds a routine for them and keeps count of the time each one gets.</p>
           <TightPicker value={pick} onChange={setPick} /><button className="btn btn-go w-full max-w-sm mt-4" disabled={!pick.length} onClick={() => { setTight(pick); toast('Saved. Your routine’s ready'); }}>Build my routine</button>
@@ -80,7 +85,7 @@ function ForYou({ go }: { go: (r: string) => void }) {
   );
 }
 /** The first few pictures of a routine, in order. */
-function Peek({ items }: { items: Item[] }) {
+export function Peek({ items }: { items: Item[] }) {
   const ids = [...new Set(items.map((x) => x.id))];
   return <ul className="flex gap-1.5 mt-3 overflow-hidden" aria-label="What’s in it">{ids.slice(0, 5).map((id) => <li key={id} className="flex-1 min-w-0" title={stretch(id).name}><span className="sr-only">{stretch(id).name}</span><Thumb e={pic(id)} fill /></li>)}</ul>;
 }
@@ -128,7 +133,7 @@ export function PosePage({ id, go }: { id: string; go: (r: string) => void }) {
     <article className="px-4 pc:px-8 py-3 pc:py-5 max-w-6xl">
       <Pager kind="pose" id={id} all={all} fallback="/train/stretch/all" backTo="All stretches" nameOf={(x) => stretch(x).name} />
       <h1 className="h-page">{s.name}</h1>
-      <p className="text-soft mt-1 mb-4">{s.areas.length ? `For ${yours(s.areas)}.` : 'For all of you.'}</p>
+      <p className="text-soft mt-1 mb-4">{s.areas.length ? `For ${yours(s.areas)}.` : 'For all of you.'}{s.areas[0] && <> <button className="underline text-link min-h-11" onClick={() => go(`/loosen/${s.areas[0]}`)}>Loosen {yours(s.areas.slice(0, 1))}</button></>}</p>
       <div className="grid pc:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] gap-x-10 items-start">
         <div className="pc:sticky pc:top-5 min-w-0">
           <div className="floor rounded-md overflow-hidden border border-line" onTouchStart={(ev) => { from.current = [ev.touches[0].clientX, ev.touches[0].clientY]; }} onTouchEnd={(ev) => { const a = from.current, b = ev.changedTouches[0]; if (a && Math.abs(b.clientX - a[0]) > 60 && Math.abs(b.clientY - a[1]) < 50) to(b.clientX < a[0] ? 1 : -1); }}>
@@ -139,8 +144,9 @@ export function PosePage({ id, go }: { id: string; go: (r: string) => void }) {
           <div className="grid grid-cols-2 gap-2 mt-3"><button className="btn btn-go" onClick={() => go(`/flow/one?p=${id}`)}>Do it now</button><button className="btn" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />Add to routine</button></div>
         </div>
         <div className="min-w-0 mt-6 pc:mt-0">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1"><dt className="text-soft">{s.sort === 'stretch' || s.sort === 'yoga' ? 'Hold' : 'Do it for'}</dt><dd className="font-semibold">{s.secs} seconds{s.sides ? ' each side' : ''}, twice</dd><dt className="text-soft">Kind</dt><dd className="font-semibold">{sort.id === 'stretch' ? 'Hold and relax' : sort.id === 'yoga' ? 'Yoga' : sort.id === 'move' ? 'Keep moving' : 'Foam roller'}</dd><dt className="text-soft">Kit</dt><dd className="font-semibold">{s.kit ?? 'Nothing'}</dd></dl>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1"><dt className="text-soft">{s.sort === 'stretch' || s.sort === 'yoga' ? 'Hold' : 'Do it for'}</dt><dd className="font-semibold">{s.secs} seconds{s.sides ? ' each side' : ''}, twice</dd><dt className="text-soft">Kind</dt><dd className="font-semibold">{sort.id === 'stretch' ? 'Hold and relax' : sort.id === 'yoga' ? 'Yoga' : sort.id === 'move' ? 'Keep moving' : sort.id === 'strong' ? 'Strength at full stretch' : s.kit?.includes('roller') ? 'Foam roller' : s.kit?.includes('ball') ? 'Ball' : 'With your hands'}</dd><dt className="text-soft">Kit</dt><dd className="font-semibold">{s.kit ?? 'Nothing'}</dd></dl>
           <Section title="How to do it"><ol className="grid gap-2 list-decimal pl-6 marker:font-bold">{s.how.map((x) => <li key={x} className="pl-1">{x}.</li>)}</ol></Section>
+          {PUSH[id] && <Section title="Go further: push, then relax"><p>Hold the stretch for about 15 seconds. {PUSH[id]}, using about a quarter of your strength, for 6 seconds. Then let go, breathe out and sink a little further. Do that two or three times.</p></Section>}
           <Mistakes e={e} faults={s.slips.map((x) => ({ t: x.t, fix: `${x.fix}.`, not: x.not }))} />
           <Section title="Too much, or not enough?"><p><b>Easier:</b> {s.easier}</p><p className="mt-1.5"><b>Deeper:</b> {s.deeper}</p></Section>
           {more.length > 0 && <Section title={`More for ${yours(s.areas.slice(0, 1))}`}><ul className="rows border-y border-line">{more.map((x) => <li key={x.id}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => step('pose', x.id)}><Thumb e={pic(x.id)} size={64} /><span className="font-medium">{x.name}</span></button></li>)}</ul></Section>}
@@ -156,12 +162,12 @@ export function PosePage({ id, go }: { id: string; go: (r: string) => void }) {
 const SCALE = [{ id: 0.67, name: 'Shorter' }, { id: 1, name: 'Normal' }, { id: 1.5, name: 'Longer' }];
 export function FlowPage({ id, query, go }: { id: string; query: URLSearchParams; go: (r: string) => void }) {
   const st = useStore(), am = useAmbient();
-  const [turn, setTurn] = useState(Number(query.get('turn')) || 0), [scale, setScale] = useState(1), [edit, setEdit] = useState(query.get('edit') === '1'), [run, setRun] = useState(false);
+  const [turn, setTurn] = useState(Number(query.get('turn')) || 0), [scale, setScale] = useState(1), [edit, setEdit] = useState(query.get('edit') === '1'), [run, setRun] = useState(false), [len, setLen] = useState<1 | 2 | 3>(lengthOf(Number(query.get('len')) || st.profile.flexLen));
   // Built once: finishing it changes what's needed most, and the screen shouldn't shuffle under you.
-  const built = useMemo(() => { const q = new URLSearchParams(query); if (turn) q.set('turn', String(turn)); return routineFor(id, q); }, [id, query.toString(), turn, id === 'mine' || id === 'after' || id === 'one' ? null : st.list('routine')]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!built) return <div className="p-6"><p className="mb-4">{id === 'mine' ? 'Say where you’re tight first, and there’ll be a routine here.' : id === 'after' ? 'Finish a workout and there’ll be one here.' : 'That routine isn’t here any more.'}</p><button className="btn btn-go" onClick={() => go('/train/stretch')}>Go to stretching</button></div>;
+  const built = useMemo(() => { const q = new URLSearchParams(query); if (turn) q.set('turn', String(turn)); q.set('len', String(len)); return routineFor(id, q); }, [id, query.toString(), turn, len, id === 'mine' || id === 'after' || id === 'one' || id === 'goal' ? null : st.list('routine')]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!built) return <div className="p-6"><p className="mb-4">{id === 'mine' ? 'Say where you’re tight first, and there’ll be a routine here.' : id === 'after' ? 'Finish a workout and there’ll be one here.' : id === 'goal' ? 'Pick a goal first.' : 'That routine isn’t here any more.'}</p><button className="btn btn-go" onClick={() => go(id === 'goal' ? '/train/stretch/goals' : '/train/stretch')}>{id === 'goal' ? 'See the goals' : 'Go to stretching'}</button></div>;
   const items = built.items.map((x) => ({ ...x, secs: Math.max(10, Math.round((x.secs * scale) / 5) * 5) }));
-  if (run) return <Player name={built.name} items={items} go={go} onStop={() => setRun(false)} />;
+  if (run) return <Player name={built.name} items={items} go={go} onStop={() => setRun(false)} about={id === 'goal' ? { goal: st.profile.flexGoal?.id } : undefined} />;
   if (edit && built.own) return <Editor r={built} onDone={() => setEdit(false)} go={go} />;
   const music = Object.keys(am.mixes.calm).length > 0, kit = [...new Set(items.map((x) => stretch(x.id).kit).filter(Boolean))];
   return (
@@ -171,13 +177,14 @@ export function FlowPage({ id, query, go }: { id: string; query: URLSearchParams
       <div className="grid pc:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] gap-x-10 gap-y-6 mt-5 items-start">
         <div className="pc:order-2 grid gap-4">
           <button className="btn btn-go" disabled={!items.length} onClick={() => { wakeSound(); if (music) play('calm', 4); setRun(true); }}>Start, {minutesOf(items)} minutes</button>
-          <Choice label="How long to hold" value={scale} onChange={setScale} options={SCALE} />
+          {id === 'goal' ? <LenChoice value={len} onChange={setLen} mins={(l) => minutesOf(routineFor('goal', new URLSearchParams({ len: String(l) }))?.items ?? [])} /> : <Choice label="How long to hold" value={scale} onChange={setScale} options={SCALE} />}
+          {items.some((x) => x.pr) && <p className="text-soft"><b className="text-ink">Push and relax</b> is in this one: a gentle push against the stretch, then you sink further. It tells you when.</p>}
           {kit.length > 0 && <p><b>You’ll need:</b> {kit.join(', ').toLowerCase()}.</p>}
           <label className="flex items-center justify-between gap-3">Read it out as you go<Switch label="Read it out as you go" on={!st.profile.noVoice} onChange={(v) => setProfile({ noVoice: v ? undefined : true })} /></label>
           <SoundPicker slot="calm" title="Background sound" />
         </div>
         <div className="min-w-0">
-          <ol className="rows border-y border-line">{items.map((x, i) => { const s = stretch(x.id); return <li key={i}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => openPage('pose', x.id, [...new Set(items.map((y) => y.id))], built.name)}><Thumb e={pic(x.id)} size={76} /><span className="flex-1 min-w-0"><span className="block font-semibold">{s.name}</span><span className="block text-soft text-[0.9375rem]">{s.areas.map(areaName).join(', ') || 'All of you'}</span></span><span className="text-soft shrink-0 text-right">{x.secs} s{s.sides && <span className="block text-[0.9375rem]">each side</span>}</span></button></li>; })}</ol>
+          <ol className="rows border-y border-line">{items.map((x, i) => { const s = stretch(x.id); return <li key={i}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => openPage('pose', x.id, [...new Set(items.map((y) => y.id))], built.name)}><Thumb e={pic(x.id)} size={76} /><span className="flex-1 min-w-0"><span className="block font-semibold">{s.name}</span><span className="block text-soft text-[0.9375rem]">{s.areas.map(areaName).join(', ') || 'All of you'}</span></span><span className="text-soft shrink-0 text-right">{x.secs} s{s.sides && <span className="block text-[0.9375rem]">each side</span>}{x.pr && <span className="block text-[0.9375rem]">push and relax</span>}</span></button></li>; })}</ol>
           {!items.length && <p className="py-3">Nothing in it yet.</p>}
           <div className="flex flex-wrap gap-2 mt-3">
             {(id === 'mine' || id === 'after') && <button className="btn btn-sm" onClick={() => setTurn(turn + 1)}><RefreshCw size={17} aria-hidden="true" />Different ones</button>}
@@ -211,13 +218,13 @@ function Editor({ r, onDone, go }: { r: Routine; onDone: () => void; go: (r: str
 
 const other = (s: 'left' | 'right') => (s === 'left' ? 'Left side' : 'Right side');
 /** Follow along: it counts, tells you what's next and swaps your sides, so you can leave the phone on the floor. */
-function Player({ name, items, go, onStop }: { name: string; items: Item[]; go: (r: string) => void; onStop: () => void }) {
+export function Player({ name, items, go, onStop, about }: { name: string; items: Item[]; go: (r: string) => void; onStop: () => void; about?: Pick<StretchLog, 'area' | 'before' | 'goal'> }) {
   const st = useStore(), voice = !st.profile.noVoice, steps = useMemo(() => stepsOf(items), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0), [on, setOn] = useState(true), [done, setDone] = useState<{ id: string | null; held: number; items: Item[] } | null>(null);
   const base = useRef({ got: 0, at: Date.now() }), began = useRef(Date.now()), held = useRef<number[]>(steps.map(() => 0)), told = useRef('');
   const now = useNow(200, on && !done);
   const s = steps[i], x = stretch(s.id), t = base.current.got + (on ? (now - base.current.at) / 1000 : 0), prep = t < s.prep, left = Math.max(0, prep ? s.prep - t : s.prep + s.secs - t);
-  const still = x.sort === 'stretch' || x.sort === 'yoga';
+  const still = x.sort === 'stretch' || x.sort === 'yoga', pr = !!items[s.n]?.pr, beat = pr && !prep ? beatAt(t - s.prep, s.secs) : null;
   const keep = () => { held.current[i] = Math.max(held.current[i], Math.min(s.secs, Math.max(0, base.current.got + (on ? (Date.now() - base.current.at) / 1000 : 0) - s.prep))); };
   const move = (n: number) => { keep(); hush(); if (n >= steps.length) return finish(); base.current = { got: 0, at: Date.now() }; told.current = ''; setI(Math.max(0, n)); };
   const finish = () => {
@@ -226,25 +233,26 @@ function Player({ name, items, go, onStop }: { name: string; items: Item[]; go: 
     const got = items.map((it, n) => ({ id: it.id, secs: Math.round(Math.min(...steps.flatMap((q, k) => (q.n === n ? [held.current[k]] : [])))) })).filter((it) => it.secs >= 5);
     const total = held.current.reduce((a, b) => a + b, 0);
     if (total >= 20) { bell(); buzz([80, 80, 80]); }
-    setDone({ id: total >= 20 ? logStretch(name, got, began.current, total) : null, held: total, items: got });
+    setDone({ id: total >= 20 ? logStretch(name, got, began.current, total, about) : null, held: total, items: got });
   };
   const toggle = () => { if (on) { base.current.got += (Date.now() - base.current.at) / 1000; hush(); } else base.current.at = Date.now(); setOn(!on); };
   useEffect(() => { keepAwake(true); return () => { keepAwake(false); hush(); if (ambient().on && ambient().slot === 'calm') stop(2); }; }, []);
   useEffect(() => {
     if (done || !on) return;
     if (t >= s.prep + s.secs) { move(i + 1); return; }
-    const k = `${i}:${prep ? 'p' : 'h'}`;
+    const k = `${i}:${prep ? 'p' : beat ? `${beat.beat}${beat.n}` : 'h'}`;
     if (told.current === k) return;
     told.current = k;
     const swap = s.side === 'right';
     if (prep) { if (i) tick(); if (voice) speak(swap ? 'Other side.' : `${i ? '' : 'First, '}${x.name}${s.side ? `, ${other(s.side).toLowerCase()} first` : ''}. ${x.how.slice(0, 2).join('. ')}.`); buzz(40); }
+    else if (beat && beat.beat !== 'settle') { if (beat.beat === 'push') { tick(); buzz(90); if (voice) speak(beat.n === 1 ? `Now push gently. ${PUSH[x.id]}.` : 'Push.'); } else { buzz(40); if (voice) speak(beat.n === 1 ? 'And relax. Breathe out and sink a little further.' : 'Relax, and sink.'); } }
     else { if (still) bell(); else tick(); buzz(60); }
   });
   if (done) return <Finished name={name} done={done} go={go} />;
   // Breathing in for four and out for six; the picture settles a little deeper on each breath out.
   const b = prep ? 0 : (t - s.prep) % 10, breath = b < 4 ? 'Breathe in' : 'Breathe out', wave = b < 4 ? 1 - b / 4 : (b - 4) / 6;
   const ease = (u: number) => u * u * (3 - 2 * u);
-  const show = still ? (prep ? (s.side === 'right' ? 0.5 + 0.5 * ease(Math.min(1, t / s.prep)) : ease(Math.min(1, t / s.prep))) : 0.86 + 0.14 * ease(wave)) : undefined;
+  const show = still ? (prep ? (s.side === 'right' ? 0.5 + 0.5 * ease(Math.min(1, t / s.prep)) : ease(Math.min(1, t / s.prep))) : beat && beat.beat !== 'settle' ? (beat.beat === 'push' ? 0.84 : Math.min(1, 0.9 + 0.03 * beat.n)) : 0.86 + 0.14 * ease(wave)) : undefined;
   const nextUp = steps.slice(i + 1).find((q) => q.id !== s.id || q.n !== s.n), totalLeft = steps.slice(i).reduce((a, q) => a + q.prep + q.secs, 0) - t;
   return (
     <div className="floor min-h-full flex flex-col">
@@ -257,8 +265,8 @@ function Player({ name, items, go, onStop }: { name: string; items: Item[]; go: 
         <div className="mt-3 pc:mt-0">
           <h1 className="wide text-[1.5rem] pc:text-[2rem]">{x.name}</h1>
           <p className="text-soft min-h-6">{s.side ? other(s.side) : ''}</p>
-          <div className="flex items-center justify-between gap-4 my-1"><p className="wide text-[3.75rem] pc:text-[5rem] leading-none tabular-nums" role="timer" aria-label={prep ? 'Starting in' : 'Time left'}>{Math.ceil(left)}</p><p className="text-right text-[1.125rem] font-semibold">{prep ? (s.side === 'right' ? 'Swap sides' : 'Get into it') : still ? breath : 'Keep moving'}</p></div>
-          <p className="min-h-[4.5rem] pc:min-h-24 mb-3 pc:text-[1.0625rem] leading-snug">{prep || t - s.prep < 6 ? x.how.join('. ') + '.' : Math.floor((t - s.prep - 6) / 10) % 2 ? `Feel it: ${x.feel.toLowerCase()}.` : `${x.slips[0].t}? ${x.slips[0].fix}.`}</p>
+          <div className="flex items-center justify-between gap-4 my-1"><p className="wide text-[3.75rem] pc:text-[5rem] leading-none tabular-nums" role="timer" aria-label={prep ? 'Starting in' : 'Time left'}>{Math.ceil(left)}</p><p className="text-right text-[1.125rem] font-semibold">{prep ? (s.side === 'right' ? 'Swap sides' : 'Get into it') : beat?.beat === 'push' ? 'Push gently' : beat?.beat === 'sink' ? 'Relax and sink' : still ? breath : x.sort === 'strong' ? 'Slow and strong' : x.sort === 'roll' ? 'Slowly' : 'Keep moving'}</p></div>
+          <p className="min-h-[4.5rem] pc:min-h-24 mb-3 pc:text-[1.0625rem] leading-snug">{beat?.beat === 'push' ? `${PUSH[x.id]}. About a quarter of your strength.` : beat?.beat === 'sink' ? 'Breathe out and go a little further. Never into pain.' : prep || t - s.prep < 6 ? x.how.join('. ') + '.' : Math.floor((t - s.prep - 6) / 10) % 2 ? `Feel it: ${x.feel.toLowerCase()}.` : `${x.slips[0].t}? ${x.slips[0].fix}.`}</p>
           <div className="grid grid-cols-[3.25rem_1fr_3.25rem] gap-2"><button className="btn !px-0" aria-label="Previous" disabled={!i} onClick={() => move(i - 1)}><ChevronLeft /></button><button className="btn btn-go" onClick={toggle}>{on ? <><Pause size={19} aria-hidden="true" />Pause</> : <><Play size={19} aria-hidden="true" />Carry on</>}</button><button className="btn !px-0" aria-label="Skip" onClick={() => move(i + 1)}><ChevronRight /></button></div>
           <div className="flex items-center justify-between gap-3 mt-2"><p className="text-soft min-w-0 truncate">{nextUp ? `Next: ${stretch(nextUp.id).name}` : 'Last one'}</p><button className="btn btn-quiet btn-sm shrink-0" onClick={() => { keep(); if (held.current.reduce((a, c) => a + c, 0) < 20) { onStop(); toast('Stopped. Nothing to save yet'); } else finish(); }}>Finish now</button></div>
           <p className="sr-only" aria-live="polite">{prep ? `${s.side === 'right' ? 'Other side' : x.name}` : ''}</p>
@@ -273,24 +281,26 @@ function Finished({ name, done, go }: { name: string; done: { id: string | null;
     <div className="floor min-h-full"><div className="max-w-xl mx-auto px-4 py-8 grid gap-6">
       <div><h1 className="h-page">{log ? `${mins(done.held)} done` : 'That was a short one'}</h1><p className="text-soft mt-1">{log ? `${name}, saved.` : 'Under 20 seconds, so it isn’t saved.'}</p></div>
       {log && area.length > 0 && <section><h2 className="h-sec mb-1">What got it</h2><ul className="rows border-y border-line">{area.sort((a, b) => b[1] - a[1]).map(([a, s]) => <li key={a} className="py-2 flex justify-between gap-3"><span className="font-medium">{areaName(a)}</span><span className="text-soft">{mins(s)} now, {mins(wk[a] ?? s)} this week</span></li>)}</ul></section>}
-      {log && <section><h2 className="h-sec mb-2">How do you feel?</h2><Choice label="How you feel" value={log.feel} onChange={(feel) => { const { ...x } = log; delete (x as { id?: string }).id; delete (x as { updatedAt?: number }).updatedAt; put(done.id!, 'stretch', { ...x, feel }); }} options={[{ id: 1 as const, name: 'Tighter' }, { id: 2 as const, name: 'The same' }, { id: 3 as const, name: 'Looser' }]} />{log.feel === 1 && <p className="mt-2">Ease off next time. Go to a gentle pull and breathe out into it.</p>}</section>}
+      {log?.area ? <AfterRating log={log} id={done.id!} go={go} /> : null}
+      {log?.goal && <GoalDone />}
+      {log && !log.area && <section><h2 className="h-sec mb-2">How do you feel?</h2><Choice label="How you feel" value={log.feel} onChange={(feel) => { const { ...x } = log; delete (x as { id?: string }).id; delete (x as { updatedAt?: number }).updatedAt; put(done.id!, 'stretch', { ...x, feel }); }} options={[{ id: 1 as const, name: 'Tighter' }, { id: 2 as const, name: 'The same' }, { id: 3 as const, name: 'Looser' }]} />{log.feel === 1 && <p className="mt-2">Ease off next time. Go to a gentle pull and breathe out into it.</p>}</section>}
       <div className="grid gap-2"><button className="btn btn-go" onClick={() => go('/')}>Done</button><button className="btn" onClick={() => go('/train/stretch')}>More stretching</button></div>
     </div></div>
   );
 }
 
 // ───────────── Is it working?
-function Checks() {
+export function Checks() {
   const st = useStore(), logs = st.list('flex').sort((a, b) => (a.day < b.day ? -1 : 1));
   const [open, setOpen] = useState<FlexTest | null>(null), [cm, setCm] = useState<number>();
   return (
     <div className="max-w-3xl">
-      <p className="mb-4 max-w-[60ch]">Four quick measurements. Do them every couple of weeks, warm and at the same time of day, and you’ll see what’s changing.</p>
+      <p className="mb-4 max-w-[60ch]">Nothing here is compulsory. Measure the ones you care about every couple of weeks, warm and at the same time of day, and you’ll see what’s changing.</p>
       <ul className="rows border-y border-line">{TESTS.map((t) => {
         const mine = logs.filter((l) => l.test === t.id), a = mine[0], z = mine[mine.length - 1], d = a && z ? Math.round((z.cm - a.cm) * 10) / 10 : 0, better = t.less ? d < 0 : d > 0;
         const e = { ...pic('child'), id: `t:${t.id}`, move: t.pose, primary: asPicture({ ...stretch('child'), areas: t.areas }).primary };
         return (
-          <li key={t.id} className="py-4"><div className="flex items-center gap-3"><Thumb e={e} size={84} /><span className="flex-1 min-w-0"><span className="h-sec block">{t.name}</span><span className="block text-soft">{t.areas.map(areaName).join(', ')}</span></span>
+          <li key={t.id} id={`check-${t.id}`} className="py-4"><div className="flex items-center gap-3"><Thumb e={e} size={84} /><span className="flex-1 min-w-0"><span className="h-sec block">{t.name}</span><span className="block text-soft">{t.areas.map(areaName).join(', ')}</span></span>
             <span className="text-right shrink-0">{z ? <><span className="num text-[1.25rem]">{z.cm} cm</span><span className={`block text-[0.9375rem] ${better ? 'text-good font-semibold' : 'text-soft'}`}>{mine.length < 2 ? niceDay(z.day) : d === 0 ? 'No change yet' : `${Math.abs(d)} cm ${better ? 'better' : 'stiffer'}`}</span></> : null}</span></div>
             {mine.length > 1 && <div className="mt-3"><LineChart pts={mine.map((l) => ({ day: l.day, y: l.cm }))} unit="cm" label={t.less ? 'Lower is better' : 'Higher is better'} /></div>}
             <button className="btn btn-sm mt-3" onClick={() => { setCm(undefined); setOpen(t); }}>{z ? 'Measure again' : 'Measure it'}</button></li>); })}</ul>
@@ -305,12 +315,12 @@ function Checks() {
 }
 /** For the Today screen. */
 export function StretchCard({ go }: { go: (r: string) => void }) {
-  const st = useStore(), tight = st.profile.tight ?? [], today = dayKey(), did = st.list('stretch').filter((l) => l.day === today).reduce((t, l) => t + l.secs, 0);
+  const st = useStore(), g = activeGoal(), due = g && g.week < g.goal.perWeek && g.done < totalOf(g.goal), tight = st.profile.tight ?? [], today = dayKey(), did = st.list('stretch').filter((l) => l.day === today).reduce((t, l) => t + l.secs, 0);
   const r = tight.length ? routineFor('mine', new URLSearchParams({ mins: '10' })) : null, last = st.sessions.find((s) => s.status === 'done' && s.day === today);
   return (
-    <section><div className="flex items-center justify-between"><h2 className="h-sec">Stretching</h2><button className="btn btn-quiet btn-sm -mr-3" onClick={() => go('/train/stretch')}>{tight.length ? 'See your week' : 'Set it up'}</button></div>
-      <p className="mb-3">{did ? `${mins(did)} done today.` : last ? 'You’re warm from training, so now’s the easiest time.' : r ? r.about.split('. ')[0] + '.' : 'Say where you’re tight and get a routine for it.'}</p>
-      {!did && <button className="btn btn-sm" onClick={() => go(last ? `/flow/after?s=${last.id}` : r ? '/flow/mine?mins=10' : '/flow/full')}>{last ? 'Stretch what you trained' : r ? 'Do 10 minutes' : `Whole body, ${minutesOf(ROUTINES.find((x) => x.id === 'full')!.items)} min`}</button>}
+    <section><div className="flex items-center justify-between"><h2 className="h-sec">Flexibility</h2><button className="btn btn-quiet btn-sm -mr-3" onClick={() => go('/train/stretch')}>{tight.length || g ? 'See your week' : 'Set it up'}</button></div>
+      <p className="mb-3">{did ? `${mins(did)} done today.` : due ? `${g.goal.name}: session ${g.done + 1} of ${totalOf(g.goal)}. ${g.week} of ${g.goal.perWeek} done this week.` : last ? 'You’re warm from training, so now’s the easiest time.' : r ? r.about.split('. ')[0] + '.' : 'Say where you’re tight and get a routine for it.'}</p>
+      {!did && <button className="btn btn-sm" onClick={() => go(due ? '/flow/goal' : last ? `/flow/after?s=${last.id}` : r ? '/flow/mine?mins=10' : '/flow/full')}>{due ? 'Do today’s session' : last ? 'Stretch what you trained' : r ? 'Do 10 minutes' : `Whole body, ${minutesOf(ROUTINES.find((x) => x.id === 'full')!.items)} min`}</button>}
     </section>
   );
 }

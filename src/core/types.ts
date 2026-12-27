@@ -188,6 +188,10 @@ export interface Profile {
   level?: 1 | 2 | 3;
   /** How long you usually go for: 1 quick, 2 normal, 3 long. */
   length?: 1 | 2 | 3;
+  /** What you've got for loosening muscles, and the flexibility goal you're working on. */
+  flexGear?: ('roller' | 'ball' | 'bar')[];
+  flexLen?: 1 | 2 | 3;
+  flexGoal?: { id: string; start: string };
   /** The gym you're using now. */
   gym: Gym;
   gymId: string;

@@ -30,7 +30,7 @@ describe('stretches', () => {
       if (q.c === 'floor' || q.c === 'shade' || q.k === 'line' || q.k === 'dot') continue;
       for (const [x, y] of q.pts) if (!(x > -2 && x < 202 && y > -26 && y < (not ? 160 : 157))) bad.push(`${s.id}${not ? ' wrong' : ''} ${q.c} ${Math.round(x)},${Math.round(y)}`);
     }
-    expect([...new Set(bad)].slice(0, 20)).toEqual([]);
+    expect([...new Set(bad)].slice(0, 40)).toEqual([]);
   }, 40_000);
   it('counts both sides, and time to get into place', () => {
     const st = stepsOf([{ id: 'pigeon', secs: 60 }, { id: 'child', secs: 45 }]);
@@ -59,7 +59,7 @@ describe('stretches', () => {
     const done = (n: number) => Array.from({ length: n }, () => ({ done: true, kg: 20, reps: 8 })), one = session('2026-03-02', 'squat', done(3));
     const s = { ...one, slots: [...one.slots, ...session('2026-03-02', 'dbcurl', done(1)).slots] };
     const a = areasWorked(s, exercise);
-    expect(a.slice(0, 2)).toEqual(['quads', 'glutes']); expect(a).toContain('hipflexors'); expect(a.at(-1)).toBe('chest');
+    expect(a.slice(0, 2)).toEqual(['quads', 'glutes']); expect(a).toContain('hipflexors'); expect(a.at(-1)).toBe('biceps');
     expect(areasWorked({ slots: [] }, exercise)).toEqual([]);
   });
   it('adds up the week and puts the most neglected spot first', () => {

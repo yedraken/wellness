@@ -43,6 +43,17 @@ Pick a length as well. The time shows on each, and you can make one your usual:
 
 With light kit, each exercise says how to make it hard enough, such as pausing, one and a half reps, or dropping to an easier version on the last set.
 
+## Flexibility
+
+Under **Train > Flexibility**:
+
+- **Muscles:** tap anything that feels tight, from neck to feet (20 areas). You get a session that eases it, moves it, stretches it and then strengthens it at full stretch: quick (about 3 to 5 minutes), normal or long. Swap any part. Rate how tight it is before and after, and the app tries different exercises, then leans on the ones that helped you most. Say if you've got a foam roller, tennis ball or pull-up bar; none is fine.
+- **Goals:** loosen up all over, touch your toes, front splits, side splits, a deep squat, arms straight overhead, or undo the desk. Three or four sessions a week that get longer and deeper, with nine measurements to see what's changing.
+- **Push and relax:** for the bigger stretches, the app tells you when to push gently against the stretch and when to let go and sink further.
+- **Routines and all 139 exercises:** each with a moving picture, how it should feel, common mistakes, and easier and deeper versions.
+
+It isn't medical advice. Each muscle's page says when to get it looked at.
+
 ## Is it working?
 
 Tick sets as you do them, with the weight, reps and how many you had left. **Progress > Lifting** then shows:

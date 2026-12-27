@@ -123,6 +123,12 @@ What shaped the music: a [2025 controlled study](https://pmc.ncbi.nlm.nih.gov/ar
 
 What the app may claim about focus sounds: a [2024 review of 13 studies](https://pubmed.ncbi.nlm.nih.gov/38428577/) found a small benefit from white and pink noise for people with ADHD, slightly worse results for people without it, and no studies of brown noise. The pulse follows [another 2024 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11499863/), where 16 times a second at medium strength did best for people with more ADHD-like traits. It was small, and its lead author works for Brain.fm, whose music it used. These tracks haven't been tested. Nothing here is described as treatment.
 
+### Flexibility
+- **One muscle:** `src/core/loosen.ts` lists what eases, moves, stretches and strengthens each of 20 areas. `order` picks anything untried first, then the best average drop in your before and after ratings, never the same one twice running.
+- **Why four ways:** [rolling and stretching](https://pubmed.ncbi.nlm.nih.gov/35298696/) loosen you about equally straight after, [strength training](https://pmc.ncbi.nlm.nih.gov/articles/PMC9935664) adds about as much range as stretching over weeks, and [feeling tight doesn't always mean you've lost movement](https://newsnetwork.mayoclinic.org/?p=293944).
+- **Push and relax:** 14 seconds settling, then 6 pushing and 14 sinking, repeated. A [2025 expert consensus](https://pubmed.ncbi.nlm.nih.gov/40513717/) recommends holding or push-and-relax stretches for lasting gains. It suggests about three sets of two minutes for each muscle; the app's ten minutes a week is a smaller, easier target.
+- **Goals:** a goal is a list of days in order of importance, so a quick session keeps what matters. Three stages: longer holds, then push and relax, then longer again. Progress is counted from saved sessions, at most one a day.
+
 ### Plans and kit
 - **Coverage:** `tests/plans.test.ts` builds every plan with nine kinds of kit and fails if any muscle falls short. For plans of three days or more: 7.5 sets a week for big muscles, 4.5 for arms, rear delts, calves and abs, 1.5 for the rest. An exercise that only helps counts as half. Two-day plans need about two thirds of that.
 - **Choosing exercises:** a plan names a gym exercise. Without that kit, `src/core/ladder.ts` picks the best stand-in for the same movement from a hand-written list, at your strength level. Your own swaps always win.

@@ -117,6 +117,8 @@ export interface NotifyContext {
   stretchDays?: Set<string>;
   /** The tight spots that have had the least time this week, by name. */
   tight?: string[];
+  /** The flexibility goal you're on, if there's a session left to do this week. */
+  goal?: { name: string; n: number; of: number };
   /** Active minutes so far this week. */
   active?: number;
   /** When the muscles from your last workout will all have recovered, and what to call them. */
@@ -223,7 +225,8 @@ export function planNotifications(c: NotifyContext): Planned[] {
     if (T.cardio.on && (T.cardio.days ?? []).includes(fromKey(d).getDay()) && !(weekStart(d) === weekStart(today) && (c.active ?? 0) >= 150)) add('cardio', T.cardio.time!, 'Get your heart going', weekStart(d) === weekStart(today) && c.active ? `${Math.round(c.active)} of 150 active minutes so far. A brisk walk counts.` : 'Twenty minutes of anything. A brisk walk counts.', '/train/cardio');
     if (T.stretch.on && !c.stretchDays?.has(d) && (T.stretch.days ?? []).includes(fromKey(d).getDay())) {
       const t = c.tight ?? [];
-      add('stretch', T.stretch.time!, t.length ? 'Ten minutes to loosen up' : 'Stretch before bed?', t.length ? `Least time this week: ${t.slice(0, 2).join(' and ')}.` : 'Five minutes on the floor while the telly’s on counts.', t.length ? '/flow/mine' : '/flow/bed');
+      if (c.goal) add('stretch', T.stretch.time!, c.goal.name, `Session ${c.goal.n} of ${c.goal.of}. The quick one’s about five minutes.`, '/flow/goal');
+      else add('stretch', T.stretch.time!, t.length ? 'Ten minutes to loosen up' : 'Stretch before bed?', t.length ? `Least time this week: ${t.slice(0, 2).join(' and ')}.` : 'Five minutes on the floor while the telly’s on counts.', t.length ? '/flow/mine' : '/flow/bed');
     }
     if (T.ready.on && c.ready && !did) {
       // In the small hours is no use to anyone, so it waits for the morning.

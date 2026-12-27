@@ -27,6 +27,7 @@ describe('reminders', () => { // T is a Wednesday, a training day
     const n = on(planNotifications(ctx({ tight: ['your calves', 'the front of your hips', 'your chest'] })), 'stretch')[0];
     expect(n.body).toBe('Least time this week: your calves and the front of your hips.'); expect(n.route).toBe('/flow/mine');
     expect(on(planNotifications(ctx()), 'stretch')[0].route).toBe('/flow/bed');
+    expect(on(planNotifications(ctx({ tight: ['your calves'], goal: { name: 'Touch your toes', n: 5, of: 18 } })), 'stretch')[0]).toMatchObject({ title: 'Touch your toes', body: 'Session 5 of 18. The quick one’s about five minutes.', route: '/flow/goal' });
     expect(on(planNotifications(ctx({ stretchDays: new Set([T]) })), 'stretch')).toHaveLength(0);
   });
   it('stops water at the target and just after a drink', () => {

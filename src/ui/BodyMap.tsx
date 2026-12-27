@@ -17,9 +17,10 @@ const SHELL = 'M60 7 Q70.5 7 70.5 19 Q70 27 66.5 29 L67 32.5 L80 39.5 Q95 40 97 
 
 
 const from = (l: [Muscle, string][], m: Partial<Record<Muscle, Area>>) => l.flatMap(([k, d]): [Area, string][] => (m[k] ? [[m[k], d]] : []));
+const NECK: [Area, string] = ['neck', 'M60 25 L66.5 27 L67 31.5 L71 35 Q66 34 60 34.5 Z'], OUTER: [Area, string] = ['outer', 'M83.5 107 Q92.5 126 87.5 150 L84.8 152 Q89 130 83.5 107 Z'], FEET: [Area, string] = ['feet', 'M72.5 209.5 L82.5 209.5 L86.5 216.5 L72.5 216.5 Z'];
 /** The same body, split into the places people feel tight. */
-export const AREA_FRONT: [Area, string][] = [...from(FRONT, { traps: 'neck', shoulders: 'shoulders', chest: 'chest', obliques: 'sides', quads: 'quads', adductors: 'inner', calves: 'calves', forearms: 'wrists' }), ['hipflexors', 'M65.5 109 Q74 107.5 80.5 101 L84 109 Q75.5 106.5 67 114.5 L62 114 Z']];
-export const AREA_BACK: [Area, string][] = from(BACK, { traps: 'neck', reardelts: 'shoulders', upperback: 'upperback', lats: 'sides', lowerback: 'lowerback', glutes: 'glutes', hamstrings: 'hamstrings', calves: 'calves', forearms: 'wrists' });
+export const AREA_FRONT: [Area, string][] = [...from(FRONT, { traps: 'traps', shoulders: 'shoulders', chest: 'chest', biceps: 'biceps', abs: 'stomach', obliques: 'sides', quads: 'quads', adductors: 'inner', calves: 'shins', forearms: 'wrists' }), NECK, OUTER, FEET, ['hipflexors', 'M65.5 109 Q74 107.5 80.5 101 L84 109 Q75.5 106.5 67 114.5 L62 114 Z']];
+export const AREA_BACK: [Area, string][] = [...from(BACK, { traps: 'traps', reardelts: 'shoulders', triceps: 'triceps', upperback: 'upperback', lats: 'sides', lowerback: 'lowerback', glutes: 'glutes', hamstrings: 'hamstrings', calves: 'calves', forearms: 'wrists' }), NECK, OUTER, FEET];
 
 /** The front and back of a body, each part coloured however you like. With `onPick` the parts are buttons. */
 export function BodySide<T extends string>({ side, parts, fill, name, label, hatch, pick, onPick, className = 'max-h-[26rem]', caption = true }: { side: 'front' | 'back'; parts: [T, string][]; fill: (p: T) => string | null; name: (p: T) => string; label: string; hatch?: (p: T) => boolean; pick?: (p: T) => boolean; onPick?: (p: T) => void; className?: string; caption?: boolean }) {

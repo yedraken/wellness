@@ -361,6 +361,21 @@ await step('Entries from a newer version on another device: every screen still o
   for (const r of ['', 'session', 'train/plan', 'train/exercises', 'train/history', 'train/cardio', 'train/recovery', 'train/stretch', 'train/swaps', 'breathe', 'study', 'sounds', 'build', 'food', 'progress', 'progress/lifting', 'rewards', 'reminders', 'settings', 'edit/s1', 'done/s1', 'ex/newthing', 'ex/e1', 'pose/none', 'plan/later']) { await p.goto(`${URL}#/${r}`); await p.waitForTimeout(120); await p.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true))); await p.waitForTimeout(40); const t = await p.evaluate(() => document.querySelector('main').innerText); assert.ok(t.trim().length > 20 && !/stopped working|undefined|NaN/.test(t), `#/${r}: ${t.slice(0, 200)}`); }
   await c.close();
 });
+await step('Flexibility: loosens one muscle four ways, rates it, learns, and runs a goal over weeks', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.clock.install();
+  await p.goto(`${URL}#/train/stretch/muscles`); await p.getByRole('button', { name: 'Hamstrings, on the body' }).click(); await p.waitForSelector('h1:has-text("Loosen your hamstrings")');
+  const names = () => p.locator('ol .font-semibold').allInnerTexts(); await p.getByRole('radio', { name: /^Normal/ }).click(); assert.equal((await names()).length, 5); assert.ok((await names()).includes('Push down your thighs'), 'no roller, so hands');
+  await p.locator('button.chip:has-text("Foam roller")').click(); assert.ok((await names()).includes('Roll your hamstrings')); const was = (await names())[2]; await p.getByLabel(`Swap ${was}`).click(); assert.notEqual((await names())[2], was);
+  await p.getByRole('radio', { name: /^Quick/ }).click(); assert.equal((await names()).length, 3); await p.getByRole('radio', { name: /^Normal/ }).click();
+  await p.getByRole('slider').fill('8'); await p.click('button:has-text("Start, ")'); 
+  let pushed = false; for (let i = 0; i < 200 && !(await p.locator('button:has-text("Back to your hamstrings")').count()); i++) { await p.clock.runFor(3000); if (await p.locator('text=Push gently').count()) pushed = true; } assert.ok(pushed, 'tells you when to push');
+  await p.getByRole('slider').fill('3'); await p.waitForSelector('text=5 looser than when you started'); await p.click('button:has-text("Back to your hamstrings")'); await p.waitForSelector('text=8 to 3');
+  await p.goto(`${URL}#/train/stretch/checks`); await p.getByLabel('Start Loosen up all over').click(); await p.waitForSelector('text=0 of 4 done this week'); await p.click('button:has-text("Next session")'); await p.getByRole('radio', { name: /^Quick/ }).click(); await p.click('button:has-text("Start, ")');
+  for (let i = 0; i < 250 && !(await p.locator('text=/Session 1 of 24 done/').count()); i++) await p.clock.runFor(3000); await p.waitForSelector('text=/Session 1 of 24 done. 3 more this week/');
+  await p.goto(`${URL}#/train/stretch/goals`); await p.waitForSelector('text=Today’s is done'); await p.waitForSelector('button:has-text("back, sides and stomach")'); await p.click('text=Time to measure: toe touch'); await p.waitForSelector('text=Measure yourself');
+  await p.goto(`${URL}#/pose/hamstrap`); await p.waitForSelector('text=Go further: push, then relax'); await p.goto(`${URL}#/loosen/nothere`); await p.waitForSelector('text=That muscle isn’t here');
+  await c.close();
+});
 await step('Flexible: a blank workout with your own exercise, changed as you go, then fixed afterwards', async () => {
   const { c, p } = await open();
   await setup(p, false);
@@ -483,7 +498,7 @@ await step('Every screen fits a small phone and a large one, light and dark', as
   for (const [width, colorScheme] of [[320, 'light'], [412, 'dark'], [768, 'light'], [1280, 'dark']]) {
     const { c, p } = await open({ viewport: { width, height: 800 }, colorScheme });
     await p.goto(URL); await p.click('text=Look round with sample data');
-    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/train/stretch', '/train/stretch/routines', '/train/stretch/all', '/train/stretch/checks', '/ex/bss', '/ex/plank', '/pose/pigeon', '/flow/mine', '/flow/after', '/flow/sun', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/progress/lifting', '/progress/studying', '/rewards', '/reminders', '/settings']) {
+    for (const r of ['/', '/train', '/train/swaps', '/train/exercises', '/train/history', '/train/recovery', '/train/cardio', '/train/stretch', '/train/stretch/routines', '/train/stretch/all', '/train/stretch/checks', '/train/stretch/muscles', '/loosen/lowerback', '/ex/bss', '/ex/plank', '/pose/pigeon', '/flow/mine', '/flow/after', '/flow/sun', '/build', '/edit/new', '/breathe', '/breathe/box', '/study', '/sounds', '/food', '/progress', '/progress/lifting', '/progress/studying', '/rewards', '/reminders', '/settings']) {
       await p.goto(`${URL}#${r}`); await p.waitForTimeout(60);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(over <= 0, `${r} is ${over}px too wide at ${width}`);
