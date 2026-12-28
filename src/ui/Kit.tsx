@@ -14,7 +14,7 @@ export const kitSummary = (missing: number) => (missing === 0 ? 'Has everything'
 export function kitLine(place: Place, p: Profile): string {
   const house = HOUSE.filter((h) => (p.house ?? HOUSE_USUAL).includes(h.id)).map((h) => ({ pack: 'a rucksack', table: 'a table', chair: 'a chair', bottles: 'bottles', pullupbar: 'a pull-up bar' })[h.id]!);
   const bands = p.bands.length ? `${p.bands.length} band${p.bands.length === 1 ? '' : 's'}${p.hasAnchor ? ' and an anchor' : ''}` : 'no bands yet', gym = p.gymName || 'My gym';
-  return place === 'gym' ? gym : place === 'mix' ? `${gym}, with ${bands}` : place === 'bands' ? [bands, ...house].join(', ') : place === 'none' ? (house.length ? `Your body, ${house.join(', ')}` : 'Only your body') : 'Nothing to set up';
+  return place === 'gym' ? gym : place === 'mix' ? `${gym}, with ${bands}` : place === 'bands' ? [bands, ...house].join(', ') : place === 'body' ? 'Only your body, and a bit of floor' : place === 'none' ? (house.length ? `Your body, ${house.join(', ')}` : 'Only your body') : 'Nothing to set up';
 }
 /** What's in the house, and how strong you are without weights. */
 export function HomeKit() {
@@ -44,7 +44,7 @@ export function GymSwitch() {
 
 export function KitPicker() {
   const { profile } = useStore(), g = profile.gym;
-  const [own, setOwn] = useState('');
+  const [own, setOwn] = useState(''), [q, setQ] = useState(''), hit = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
   const has = (id: string) => !g.missing.includes(id);
   const flip = (id: string) => setGym({ missing: has(id) ? [...g.missing, id] : g.missing.filter((x) => x !== id) });
   const can = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', profile)).length, all = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', { ...profile, gym: { ...g, missing: [] } })).length;
@@ -56,11 +56,12 @@ export function KitPicker() {
         <div className="flex flex-wrap gap-2">{GYM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={same(p.missing)} onClick={() => setGym({ missing: p.missing })}>{p.name}</button>)}</div>
         <p className="mt-3" aria-live="polite"><span className="num">{can}</span> of {all} gym exercises fit your kit.</p>
       </div>
-      {EQUIPMENT.map((x) => {
+      <label><span className="sr-only">Find a piece of kit</span><input className="field" type="search" placeholder="Find a piece of kit" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} /></label>
+      {EQUIPMENT.filter((x) => !q.trim() || x.items.some((i) => hit(i.name))).map((x) => {
         const n = x.items.filter((i) => has(i.id)).length;
         return (
           <fieldset key={x.group} className="min-w-0"><legend className="w-full flex items-center justify-between gap-3 mb-1"><span className="font-semibold">{x.group}</span><button type="button" className="btn btn-quiet btn-sm -mr-3" onClick={() => setGym({ missing: n ? [...new Set([...g.missing, ...x.items.map((i) => i.id)])] : g.missing.filter((m) => !x.items.some((i) => i.id === m)) })}>{n ? 'Has none' : 'Has all'}</button></legend>
-            <div className="flex flex-wrap gap-2">{x.items.map((i) => <button key={i.id} type="button" className="chip" aria-pressed={has(i.id)} onClick={() => flip(i.id)}>{has(i.id) && <Check size={16} aria-hidden="true" />}{i.name}</button>)}</div></fieldset>
+            <div className="flex flex-wrap gap-2">{x.items.filter((i) => !q.trim() || hit(i.name)).map((i) => <button key={i.id} type="button" className="chip" aria-pressed={has(i.id)} onClick={() => flip(i.id)}>{has(i.id) && <Check size={16} aria-hidden="true" />}{i.name}</button>)}</div></fieldset>
         );
       })}
       <fieldset className="min-w-0"><legend className="font-semibold mb-1">Something else</legend><p className="text-soft mb-2">Add it here, then use it in exercises you make yourself.</p>

@@ -4,15 +4,18 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { activeMinutes } from '../core/cardio';
 import { addDays, dayKey, weekStart } from '../core/dates';
 import { exercise } from '../core/exercises';
-import { ACTION_NAMES, ACTIONS, hold, planNotifications, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, type ActionId, type Planned } from '../core/notify';
+import { ACTION_NAMES, ACTIONS, holdDuring, planNotifications, MINDS, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, type ActionId, type Planned } from '../core/notify';
+import { focusRounds, type Running } from '../core/pomodoro';
 import { recovery } from '../core/recover';
 import { neediest, weekly, yours } from '../core/stretch';
 import { prs } from '../core/stats';
 import { MUSCLES, muscleName } from '../core/types';
 import { desk, looking, onLook } from './desk';
 import { canNotify, isAndroid, local } from './platform';
+import { mindContext } from './mind';
 import { myRewards } from './rewards';
 import { isSample, onWrite, state } from './store';
+import { lastSafe } from './sync';
 
 export type Permission = 'granted' | 'denied' | 'ask' | 'unsupported';
 type Snooze = Omit<Planned, 'route'> & { route: string };
@@ -70,26 +73,41 @@ function ready(now: number) {
   const at = Math.max(0, ...ms.map((m) => r[m].readyAt ?? 0));
   return at > now ? { at, names: ms.map((m) => muscleName(m).toLowerCase()) } : null;
 }
+/**
+ * What's already gone off today, worked out from the plan that was in place when it was due. The phone doesn't say, and without
+ * this each new plan would think the day's allowance was untouched.
+ */
+type Sent = { key: string; at: number; type: Planned['type'] };
+const gone = (now: number) => local.get<Sent[]>('due', []).filter((n) => n.at <= now && dayKey(n.at) === dayKey(now));
+function remember(next: Planned[], now: number) {
+  const on = enabledHere() && !isSample(), day = dayKey(now), was = gone(now);
+  local.set('due', on || was.length ? [...was, ...(on ? next.filter((n) => dayKey(n.at) === day && !String(n.key).startsWith('snooze:')).map(({ key, at, type }) => ({ key, at, type })) : [])] : null);
+}
+/** The words that leave the app. Without details, nothing in them says what you're studying, how you slept or what you weigh. */
+const worded = <T extends { title: string; body: string; plain?: Planned['plain'] }>(n: T): T => (state().notify.details || !n.plain ? n : { ...n, ...n.plain });
 function compute(): Planned[] {
   const st = state(), now = Date.now(), today = dayKey(now);
   if (!st.profile.setupDone) return [];
   const water = st.list('water').filter((w) => w.day === today);
   const rw = st.profile.noRewards ? null : myRewards(now), prefix = `bag:${today}:`;
   const fg = activeGoal(), goal = fg && fg.week < fg.goal.perWeek && fg.done < totalOf(fg.goal) ? { name: fg.goal.name, n: fg.done + 1, of: totalOf(fg.goal) } : undefined;
+  const mind = mindContext(now);
   const p = planNotifications({
-    goal,
+    goal, mind, breaths: mind.breaths, meditations: mind.meditations, sent: gone(now),
     now, profile: st.profile, settings: st.notify, sessions: st.training, active: activeMinutes(st.list('cardio'), weekStart(today)), ready: ready(now), rewards: rw && { days: rw.run.days, spares: rw.run.spares, today: rw.run.today, opened: st.list('bag').filter((b) => b.id.startsWith(prefix)).map((b) => b.id.slice(prefix.length)), left: rw.challenges.filter((c) => !c.done).length, done: rw.challenges.filter((c) => c.done).length },
     fuelDays: new Set([...st.list('fuel').map((f) => f.day), ...st.list('meal').map((m) => m.day)]), bodyDays: new Set(st.list('body').filter((b) => b.kg).map((b) => b.day)),
     mindDays: new Set(st.list('mind').map((m) => m.day)), waterToday: water.reduce((a, w) => a + w.ml, 0),
-    studyDays: new Set(st.list('study').map((m) => m.day)), stretchDays: new Set(st.list('stretch').map((m) => m.day)), tight: neediest(st.profile.tight ?? [], weekly(st.list('stretch'), addDays(today, -6))).map((a) => yours([a])), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: local.get<number | null>('lastBackup', null),
+    studyDays: new Set(st.list('study').map((m) => m.day)), stretchDays: new Set(st.list('stretch').map((m) => m.day)), tight: neediest(st.profile.tight ?? [], weekly(st.list('stretch'), addDays(today, -6))).map((a) => yours([a])), lastDrink: water.length ? Math.max(...water.map((w) => w.updatedAt)) : undefined, bests: bests(), lastBackup: lastSafe(),
   });
-  const s = local.get<{ phase: string; hold: boolean; ends: number | null } | null>('study', null);
-  // While you're locked in, nothing tempting rings, whatever you've chosen to let through.
-  const until = s?.ends ?? now + 3 * 3_600_000, quiet = s?.phase !== 'focus' ? p : s.hold ? hold(p, until) : p.filter((n) => n.at >= until || !['bag', 'streak', 'challenge'].includes(n.type));
-  return [...quiet, ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
+  // Through every focus round still to come, with the breaks between them left open. While you're locked in nothing tempting rings,
+  // whatever you've chosen to let through.
+  const s = local.get<(Running & { hold: boolean }) | null>('study', null), rounds = focusRounds(s), quiet = holdDuring(p, rounds, s?.hold ? undefined : (n) => !['bag', 'streak', 'challenge'].includes(n.type));
+  const skipped = local.get<{ type: string; day: string }[]>('skips', []).filter((x) => x.day === today).map((x) => x.type);
+  return [...quiet.filter((n) => !skipped.includes(n.type) || dayKey(n.at) !== today), ...local.get<Snooze[]>('snoozes', []).filter((s) => s.at > now)].sort((a, b) => a.at - b.at);
 }
 
-const channelOf = (t: string) => (t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio', 'stretch'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : ['bag', 'streak', 'challenge'].includes(t) ? 'rewards' : t === 'custom' ? 'own' : 'gentle');
+const MIND = new Set<string>(MINDS);
+const channelOf = (t: string) => (MIND.has(t) && !['breathe', 'winddown'].includes(t) ? 'mind' : t === 'rest' || t === 'studyend' ? 'rest' : ['workout', 'prep', 'nudge', 'week', 'unfinished', 'comeback', 'records', 'recovery', 'ready', 'cardio', 'stretch'].includes(t) ? 'training' : ['water', 'food', 'weigh', 'move'].includes(t) ? 'habits' : ['bag', 'streak', 'challenge'].includes(t) ? 'rewards' : t === 'custom' ? 'own' : 'gentle');
 const native = (n: Omit<Planned, 'type'> & { type: string }) => ({
   id: n.id, title: n.title, body: n.body, channelId: channelOf(n.type), actionTypeId: n.type, extra: { type: n.type, route: n.route },
   smallIcon: 'ic_stat_wellness', iconColor: '#1F55C4', autoCancel: true,
@@ -101,19 +119,20 @@ const native = (n: Omit<Planned, 'type'> & { type: string }) => ({
 let lastSent = '';
 let busy = Promise.resolve();
 export function replan(): Promise<void> {
-  plan = compute();
+  const now = Date.now();
+  plan = compute(); remember(plan, now);
   listeners.forEach((f) => f());
   if (!isAndroid) { armWeb(); return Promise.resolve(); }
   busy = busy.then(async () => {
     const want = enabledHere() && !isSample() && (await permission()) === 'granted' ? plan : [];
-    const sig = JSON.stringify([exact, want]);
+    const sig = JSON.stringify([exact, !!state().notify.details, want]);
     if (sig === lastSent) return;
     const keep = new Set(want.map((n) => n.id));
     const { notifications } = await ln.getPending();
     const gone = notifications.filter((n) => n.id !== REST_ID && !(n.id >= STUDY_ID && n.id < STUDY_ID + STUDY_IDS) && n.id !== PLAYING_ID && !keep.has(n.id)).map((n) => ({ id: n.id }));
     if (gone.length) await ln.cancel({ notifications: gone });
     const soon = want.filter((n) => n.at > Date.now() + 500);
-    if (soon.length) await ln.schedule({ notifications: soon.map(native) });
+    if (soon.length) await ln.schedule({ notifications: soon.map((n) => native(worded(n))) });
     lastSent = sig;
   }).catch((e) => console.warn('scheduling failed', e));
   return busy;
@@ -134,13 +153,14 @@ function armWeb() {
     if (Date.now() >= next.at - 500) {
       const k = `${next.key}@${next.at}`;
       const seen = local.get<string[]>('shown', []); // another tab may have shown it
-      if (!seen.includes(k)) { local.set('shown', [...seen, k].slice(-200)); if (Date.now() - next.at < 15 * 60_000) void show(next); }
+      if (!seen.includes(k)) { local.set('shown', [...seen, k].slice(-200)); if (Date.now() - next.at < 15 * 60_000) void show(worded(next)); }
       void replan();
     } else armWeb();
   }, Math.min(Math.max(0, next.at - now), 60_000));
 }
 async function show(n: { title: string; body: string; type: string; route: string; key?: string }): Promise<boolean> {
-  const actions = (ACTIONS[n.type as keyof typeof ACTIONS] ?? []).slice(0, 2).map((a) => ({ id: a as string, title: ACTION_NAMES[a] }));
+  const room = desk ? 4 : Math.max(2, (window.Notification as unknown as { maxActions?: number } | undefined)?.maxActions ?? 2);
+  const actions = (ACTIONS[n.type as keyof typeof ACTIONS] ?? []).slice(0, room).map((a) => ({ id: a as string, title: ACTION_NAMES[a] }));
   try {
     if (desk) return await desk.notify({ title: n.title, body: n.body, type: n.type, route: n.route, key: n.key ?? n.type, actions });
     const reg = await navigator.serviceWorker?.getRegistration();
@@ -187,6 +207,9 @@ export function studyOver(title: string, body: string) {
   if (!isAndroid && !looking() && enabledHere() && canNotify && allowed()) void show({ title, body, type: 'studyend', route: '/study', key: 'studyend' });
 }
 
+/** Eight this evening, or in an hour if it's already gone eight. */
+const tonight = () => { const d = new Date(), at = new Date(d); at.setHours(20, 0, 0, 0); return at.getTime() - d.getTime() > 10 * 60_000 ? (at.getTime() - d.getTime()) / 60_000 : 60; };
+export function skipToday(type: string) { const day = dayKey(); local.set('skips', [...local.get<{ type: string; day: string }[]>('skips', []).filter((x) => x.day === day && x.type !== type), { type, day }]); void replan(); }
 export function snooze(n: { type: string; title: string; body: string; route: string }, minutes = 30) {
   const at = Date.now() + minutes * 60_000;
   const s: Snooze = { id: 500 + (Math.floor(at / 1000) % 400), key: `snooze:${n.type}:${at}`, type: n.type as Planned['type'], at, title: n.title, body: n.body, route: n.route };
@@ -198,6 +221,9 @@ export function snooze(n: { type: string; title: string; body: string; route: st
 function received(action: string, data: { type?: string; route?: string; title?: string; body?: string }) {
   const n = { type: data.type ?? 'custom', route: data.route ?? '/', title: data.title ?? '', body: data.body ?? '' };
   if (action === 'snooze') { snooze(n); return; }
+  if (action === 'later') { snooze(n, 10); return; }
+  if (action === 'tonight') { snooze(n, tonight()); return; }
+  if (action === 'skip') { skipToday(n.type); return; }
   if (action && action in ACTION_NAMES) handler?.act(action as ActionId, n); else handler?.go(n.route);
 }
 
@@ -214,9 +240,11 @@ export async function startNotifier(h: Handler): Promise<void> {
         ln.createChannel({ id: 'habits', name: 'Food, water and movement', importance: 3 }),
         ln.createChannel({ id: 'rewards', name: 'Gym bags, streaks and challenges', importance: 3 }),
         ln.createChannel({ id: 'gentle', name: 'Breathing, recaps and backups', importance: 2 }),
+        ln.createChannel({ id: 'mind', name: 'Studying, mood and sleep', description: 'Kept off the lock screen if your phone hides sensitive notifications', importance: 3, visibility: 0 }),
         ln.createChannel({ id: 'own', name: 'Your own reminders', importance: 4, vibration: true }),
       ]);
-      await ln.registerActionTypes({ types: Object.entries(ACTIONS).filter(([, a]) => a.length).map(([id, a]) => ({ id, actions: a.map((x) => ({ id: x, title: ACTION_NAMES[x] })) })) });
+      // Android has room for three buttons. Tapping the reminder itself starts it, so that's the one that goes.
+      await ln.registerActionTypes({ types: Object.entries(ACTIONS).filter(([, a]) => a.length).map(([id, a]) => ({ id, actions: (a.length > 3 ? a.filter((x) => x !== 'go') : a).map((x) => ({ id: x, title: ACTION_NAMES[x] })) })) });
       await ln.addListener('localNotificationActionPerformed', (e) => received(e.actionId === 'tap' ? '' : e.actionId, { ...(e.notification.extra as object), title: e.notification.title, body: e.notification.body }));
     } catch (e) { console.warn('notifications unavailable', e); }
   } else if (desk) { desk.onNotify((e) => received(e.action, e.data)); desk.onWake(() => void replan()); }

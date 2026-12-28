@@ -9,13 +9,13 @@ import { sessionName } from '../core/plans';
 import { versus, volume } from '../core/overload';
 import { working } from '../core/progress';
 import { prs, sessionsIn, streak, weeklyTarget } from '../core/stats';
-import { alternatives } from '../core/swap';
+import { alternatives, gentler } from '../core/swap';
 import { minutesOf } from '../core/stretch';
 import { coaching } from '../core/technique';
 import { dayKey, weekStart } from '../core/dates';
 import { easier, howText } from '../core/ladder';
 import { placeOf, type BandLoad, type Exercise, type SetLog, type SlotLog } from '../core/types';
-import { addExercise, addRest, addSet, adviceFor, changeSet, dropSlot, finishSession, getRest, moveSlot, nameSession, onRest, removeSet, setMood, noteSession, noteSlot, setRange, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
+import { addExercise, addRest, addSet, adviceFor, changeSet, dropSlot, finishSession, getRest, moveSlot, nameSession, onRest, removeSet, setMood, noteSession, noteSlot, setRange, skipHurt, skipSlot, stopRest, swapSlot, tickSet, type Why } from '../app/session';
 import { keepAwake, tick, wakeSound } from '../app/sound';
 import { routineFor } from '../app/stretch';
 import { remove, restore, useStore } from '../app/store';
@@ -162,7 +162,7 @@ function Slot({ l, i, open, onOpen, onNext, onMoved, last }: { l: SlotLog; i: nu
         <div className="grid grid-cols-2 gap-2 mt-5"><button className="btn" disabled={!i} onClick={() => { moveSlot(i, -1); onMoved(i - 1); setMore(false); }}><ArrowUp size={18} aria-hidden="true" />Do it sooner</button><button className="btn" disabled={last} onClick={() => { moveSlot(i, 1); onMoved(i + 1); setMore(false); }}><ArrowDown size={18} aria-hidden="true" />Do it later</button></div>
         <button className="btn btn-bad w-full mt-2" onClick={() => { const undo = dropSlot(i); setMore(false); onNext(); toast(`${e.name} taken out`, undo); }}>Take it out</button>
       </Sheet>}
-      {swap && <SwapSheet i={i} l={l} onClose={() => setSwap(false)} />}
+      {swap && <SwapSheet i={i} l={l} onClose={() => setSwap(false)} onSkip={onNext} />}
     </section>
   );
 }
@@ -236,21 +236,24 @@ function BandSheet({ value, onPick, onClose }: { value?: BandLoad; onPick: (b: B
 }
 const WHYS: { id: Why; name: string; after: string }[] = [
   { id: 'taken', name: 'It’s busy', after: 'Just for today.' }, { id: 'missing', name: 'Not here', after: 'We’ll remember, and take it off your gym’s kit.' },
-  { id: 'hurts', name: 'It hurts', after: 'These are the gentler options, and the old one stays out for two weeks. If the pain is sharp, or still there after a few days, see a GP or physio.' }, { id: 'fancy', name: 'Fancy a change', after: 'Just for today.' },
+  { id: 'hurts', name: 'It hurts', after: 'Stop here with this one. You won’t be given it again for two weeks. If the pain is sharp, or still there after a few days, see a GP or physio.' }, { id: 'fancy', name: 'Fancy a change', after: 'Just for today.' },
 ];
-function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => void }) {
+function SwapSheet({ i, l, onClose, onSkip }: { i: number; l: SlotLog; onClose: () => void; onSkip: () => void }) {
   const { profile, active } = useStore();
   const [why, setWhy] = useState<Why>('taken');
   const [any, setAny] = useState(false);
   if (!active) return null;
   const used = active.slots.map((x) => x.exercise);
-  const here = alternatives(l.exercise, active.place, profile, dayKey(), used, why === 'hurts').slice(0, 7);
-  const bands = active.place === 'gym' ? alternatives(l.exercise, 'bands', profile, dayKey(), used).filter((e) => e.kind === 'band' && !here.includes(e)).slice(0, 3) : [];
+  const hurts = why === 'hurts', name = midName(exercise(l.exercise).name);
+  const here = hurts ? gentler(l.exercise, active.place, profile, dayKey(), used) : alternatives(l.exercise, active.place, profile, dayKey(), used).slice(0, 7);
+  const bands = active.place === 'gym' && !hurts ? alternatives(l.exercise, 'bands', profile, dayKey(), used).filter((e) => e.kind === 'band' && !here.includes(e)).slice(0, 3) : [];
   return (
-    <Sheet title={`Swap ${midName(exercise(l.exercise).name)}`} onClose={onClose}>
+    <Sheet title={`Swap ${name}`} onClose={onClose}>
       <p className="mb-2 font-medium">Why?</p>
       <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Reason">{WHYS.map((w) => <button key={w.id} className="chip" aria-pressed={why === w.id} onClick={() => setWhy(w.id)}>{w.name}</button>)}</div>
-      <p className="text-soft mb-3">{WHYS.find((w) => w.id === why)!.after}</p>
+      <p className={hurts ? 'mb-3' : 'text-soft mb-3'}>{WHYS.find((w) => w.id === why)!.after}</p>
+      {hurts && <><button className="btn btn-go w-full" onClick={() => { const undo = skipHurt(i); onClose(); onSkip(); toast(`Skipped, and ${name} is out for two weeks`, undo); }}>Skip it and move on</button>
+        {here.length > 0 && <p className="font-medium mt-5">Or, only if it’s completely comfortable</p>}{here.length > 0 && <p className="text-soft">These lean on it less. Start much lighter than usual, and stop if you feel it again.</p>}</>}
       <div className="rows">
         {[...here, ...(any ? bands : [])].map((e) => (
           <button key={e.id} className="w-full text-left min-h-14 py-2 flex items-center gap-3" onClick={() => { const off = swapSlot(i, e.id, why); onClose(); toast(off ? `Swapped, and ${off.toLowerCase()} is off your gym’s list` : `Swapped to ${midName(e.name)}`); }}>
@@ -258,7 +261,8 @@ function SwapSheet({ i, l, onClose }: { i: number; l: SlotLog; onClose: () => vo
           </button>
         ))}
       </div>
-      {!here.length && !bands.length && <p>Nothing else here works the same muscle. Skip it, and it’ll be back next time.</p>}
+      {!here.length && !bands.length && !hurts && <p>Nothing else here works the same muscle. Skip it, and it’ll be back next time.</p>}
+      {hurts && !here.length && <p className="text-soft mt-4">There’s nothing here that works the same muscle gently enough to suggest.</p>}
       {bands.length > 0 && !any && <button className="btn btn-quiet mt-2" onClick={() => setAny(true)}>Show band versions too</button>}
     </Sheet>
   );

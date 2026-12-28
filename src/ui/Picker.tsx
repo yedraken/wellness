@@ -25,7 +25,7 @@ export function ExerciseList({ place, exclude = [], onPick, first, keep }: { pla
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const used = new Map<string, number>(); sessions.slice(0, 40).forEach((s) => s.slots.forEach((l) => used.set(l.exercise, (used.get(l.exercise) ?? 0) + 1)));
   const rank = (e: Exercise) => (profile.prefs[e.id]?.fav ? 1000 : 0) + (e.own ? 200 : 0) + Math.min(100, (used.get(e.id) ?? 0) * 5) + (m && e.primary[0] === m ? 3 : 0);
-  const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'none', 'lazy', 'mix'] as Place[]).some((p) => canDo(e, p, profile)));
+  const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'none', 'body', 'lazy', 'mix'] as Place[]).some((p) => canDo(e, p, profile)));
   const list = allExercises().filter((e) => !exclude.includes(e.id) && (!m || e.primary.includes(m)) && (!mine || (fits(e) && !hidden(e.id, profile))) && words.every((w) => `${e.name} ${e.primary.map(muscleName).join(' ')} ${KIND_NAMES[e.kind]}`.toLowerCase().includes(w)))
     .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
   return (

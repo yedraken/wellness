@@ -4,7 +4,7 @@ import type { Recovery } from './recover';
 import { canDo, hidden, isAvoided } from './swap';
 import { BAND, BODY, rungs } from './ladder';
 import { isPack } from './loads';
-import { MUSCLES, PATTERNS, type Exercise, type Muscle, type Place, type Profile, type Session } from './types';
+import { isHome, MUSCLES, PATTERNS, type Exercise, type Muscle, type Place, type Profile, type Session } from './types';
 
 export const SPLITS: { id: string; name: string; muscles: Muscle[] }[] = [
   { id: 'full', name: 'Whole body', muscles: ['quads', 'chest', 'upperback', 'hamstrings', 'shoulders', 'lats', 'abs'] },
@@ -37,7 +37,7 @@ export function buildWorkout(muscles: Muscle[], minutes: number, place: Place, p
   recent.forEach((s, i) => s.slots.forEach((l) => { if (!known.has(l.exercise)) known.set(l.exercise, i); }));
   const usable = allExercises().filter((e) => canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p));
   // With little kit, the hand-picked ones come first.
-  const good = new Set(place === 'none' || place === 'bands' ? PATTERNS.flatMap((x) => [...rungs(BODY, x.id, p.level), ...(place === 'bands' ? rungs(BAND, x.id, p.level) : [])]) : []);
+  const good = new Set(isHome(place) ? PATTERNS.flatMap((x) => [...rungs(BODY, x.id, p.level), ...(place === 'bands' ? rungs(BAND, x.id, p.level) : [])]) : []);
   const jitter = (id: string) => { let h = turn * 7919 + 17; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 100) / 100; };
   const out: PlanSlot[] = [], used = new Set<string>(), pats = new Map<string, number>();
   const hit = new Map<Muscle, number>();

@@ -1,7 +1,9 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { addDays, dayKey, niceDay } from '../core/dates';
-import { put, remove, restore, setProfile, uid, useStore } from '../app/store';
+import { dayFood } from '../core/needs';
+import { addFood, dropTotal, type NewFood } from '../app/food';
+import { put, remove, restore, setProfile, useStore } from '../app/store';
 import { Choice, NumField, Page, toast } from './bits';
 import { NeedsPanel } from './Needs';
 import { addWater } from './Today';
@@ -9,12 +11,13 @@ import { addWater } from './Today';
 export function Food({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey();
   const [day, setDay] = useState(today);
-  const meals = st.list('meal').filter((m) => m.day === day), f = st.get('fuel', `fuel:${day}`);
-  const byMeals = st.profile.fuelMode === 'meals';
-  const kcal = byMeals ? meals.reduce((a, m) => a + m.kcal, 0) : f?.kcal, protein = byMeals ? meals.reduce((a, m) => a + (m.protein ?? 0), 0) : f?.protein;
-  const setFuel = (x: { kcal?: number; protein?: number }) => put(`fuel:${day}`, 'fuel', { ...f, day, ...x });
+  const f = st.get('fuel', `fuel:${day}`), byMeals = st.profile.fuelMode === 'meals', foods = st.list('meal').filter((m) => m.day === day);
+  // One figure for each day, whichever way it was logged, so changing how you log never hides what you've already put in.
+  const all = dayFood(st.list('fuel'), st.list('meal')), eaten = all.get(day), kcal = eaten?.kcal, protein = eaten?.protein, summed = foods.reduce((a, m) => a + m.kcal, 0);
+  // Typing over a day that was added up from foods starts from those figures, so changing one number doesn't lose the other.
+  const setFuel = (x: { kcal?: number; protein?: number }) => put(`fuel:${day}`, 'fuel', { ...(eaten?.from === 'foods' ? { kcal, protein } : f), day, ...x });
   const water = st.list('water').filter((w) => w.day === day);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => { const m = st.list('meal').filter((x) => x.day === d), t = st.get('fuel', `fuel:${d}`); return { d, kcal: byMeals ? m.reduce((a, x) => a + x.kcal, 0) || undefined : t?.kcal, protein: byMeals ? m.reduce((a, x) => a + (x.protein ?? 0), 0) || undefined : t?.protein }; });
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => ({ d, kcal: all.get(d)?.kcal, protein: all.get(d)?.protein }));
   const logged = days.filter((d) => d.kcal);
   return (
     <Page title="Food and water">
@@ -22,8 +25,9 @@ export function Food({ go }: { go: (r: string) => void }) {
         <section>
           <div className="flex items-center justify-between mb-3"><button className="btn btn-sm" onClick={() => setDay(addDays(day, -1))}>Earlier</button><h2 className="h-sec">{niceDay(day)}</h2><button className="btn btn-sm" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>Later</button></div>
           <div className="max-w-md mb-4"><Choice label="How you log food" value={st.profile.fuelMode} onChange={(fuelMode) => setProfile({ fuelMode })} options={[{ id: 'total', name: 'Day total' }, { id: 'meals', name: 'Each food' }]} /></div>
-          {byMeals ? <Meals day={day} /> : <><p className="mb-3">Copy the two numbers over from your food app.</p>
-            <div className="grid grid-cols-2 gap-3"><label>Calories<NumField key={`k${day}`} className="field mt-1 num text-[1.25rem]" value={f?.kcal} max={20000} onChange={(k) => setFuel({ kcal: k })} placeholder="kcal" /></label><label>Protein (g)<NumField key={`p${day}`} className="field mt-1 num text-[1.25rem]" value={f?.protein} max={1000} onChange={(p) => setFuel({ protein: p })} placeholder="g" /></label></div></>}
+          {byMeals && eaten?.from === 'total' && <p className="panel mb-4">{foods.length ? <>You typed in a total of <b>{kcal ?? 0} kcal</b> for this day, so that’s what counts. The foods below add up to {summed}. <button className="underline text-link min-h-11" onClick={() => toast('Using the foods', dropTotal(day))}>Use the foods instead</button></> : <>You logged this day as a total: <b>{kcal ?? 0} kcal{protein !== undefined ? `, ${protein} g of protein` : ''}</b>. It still counts, and anything you add goes on top.</>}</p>}
+          {byMeals ? <Meals day={day} /> : <><p className="mb-3">{eaten?.from === 'foods' ? <>Added up from the {foods.length} food{foods.length === 1 ? '' : 's'} you logged. Type a number here only if you want to replace that with a total.</> : 'Copy the two numbers over from your food app.'}</p>
+            <div className="grid grid-cols-2 gap-3"><label>Calories<NumField key={`k${day}`} className="field mt-1 num text-[1.25rem]" value={eaten?.from === 'foods' ? undefined : f?.kcal} max={20000} onChange={(k) => setFuel({ kcal: k })} placeholder={eaten?.from === 'foods' ? String(summed) : 'kcal'} /></label><label>Protein (g)<NumField key={`p${day}`} className="field mt-1 num text-[1.25rem]" value={eaten?.from === 'foods' ? undefined : f?.protein} max={1000} onChange={(p) => setFuel({ protein: p })} placeholder={eaten?.from === 'foods' && protein ? String(protein) : 'g'} /></label></div></>}
           <div className="grid gap-4 mt-5"><Meter name="Calories" v={kcal} of={st.profile.kcalTarget} unit="kcal" /><Meter name="Protein" v={protein} of={st.profile.proteinTarget} unit="g" /></div>
           <details className="mt-4"><summary className="min-h-11 flex items-center text-link">{st.profile.kcalTarget || st.profile.proteinTarget ? 'Change' : 'Set'} your daily targets</summary><p className="text-soft mb-3">Use the ones from your food app, or leave them empty.</p><div className="grid grid-cols-2 gap-3 pb-2"><label>Calories<NumField className="field mt-1" value={st.profile.kcalTarget} onChange={(v) => setProfile({ kcalTarget: v })} /></label><label>Protein (g)<NumField className="field mt-1" value={st.profile.proteinTarget} onChange={(v) => setProfile({ proteinTarget: v })} /></label></div></details>
         </section>
@@ -48,7 +52,7 @@ function Meals({ day }: { day: string }) {
   const all = list('meal'), mine = all.filter((m) => m.day === day).sort((a, b) => a.updatedAt - b.updatedAt);
   const [name, setName] = useState(''); const [kcal, setKcal] = useState<number>(); const [protein, setProtein] = useState<number>();
   const recent = [...new Map([...all].sort((a, b) => a.updatedAt - b.updatedAt).map((m) => [m.name.toLowerCase(), m])).values()].reverse().filter((m) => !mine.some((x) => x.name === m.name)).slice(0, 8);
-  const add = (m: { name: string; kcal: number; protein?: number }) => put(uid(), 'meal', { day, name: m.name, kcal: m.kcal, protein: m.protein });
+  const add = (m: NewFood) => toast(`Added ${m.name}`, addFood(day, { name: m.name, kcal: m.kcal, protein: m.protein }));
   return (
     <div>
       <ul className="rows border-y border-line">{mine.map((m) => <li key={m.id} className="flex items-center gap-2"><span className="flex-1 font-medium py-3">{m.name}</span><span className="text-soft">{m.kcal} kcal{m.protein ? `, ${m.protein} g` : ''}</span><button className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => { remove(m.id); toast(`Removed ${m.name}`, () => restore(m.id)); }}><Trash2 size={19} /></button></li>)}{!mine.length && <li className="py-3 text-soft">Nothing logged yet.</li>}</ul>

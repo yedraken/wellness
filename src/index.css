@@ -43,6 +43,11 @@
   .floor :focus-visible, .floor:focus-visible { outline-color: #f2b807; }
   summary { cursor: pointer; }
 }
+/* The bedside screen. Blue light and white text are what wake you, so everything goes the colour of a low lamp. */
+:root[data-night] { --ground: #120c08; --surface: #1c130d; --sunk: #0c0805; --ink: #d9a877; --soft: #a57d58; --line: #3a2819; --link: #d9a877; --mark: #a86b34; --control: #7a5a3e; --good: #b99a5c; --bad: #d98b6a; color-scheme: dark; }
+:root[data-night] .floor { color: #d9a877; background-color: #120c08; --ground: #120c08; --ink: #d9a877; --soft: #a57d58; --line: #3a2819; --surface: #1c130d; --sunk: #0c0805; --link: #d9a877; --mark: #a86b34; --control: #7a5a3e; }
+:root[data-night] .flecked { background-image: none; }
+:root[data-night] :is(.text-chalk, .text-yellow) { color: #d9a877; }
 @layer components {
   .wide { font-stretch: 122%; font-weight: 800; letter-spacing: -0.012em; line-height: 1.08; }
   .num { font-stretch: 112%; font-weight: 700; }
@@ -78,10 +83,11 @@
   .choice > button[aria-pressed='true'], .choice > button[aria-checked='true'] { background: var(--ink); color: var(--ground); }
   .choice:has(> :nth-child(5)) > button { @apply px-0.5 text-[0.9375rem]; }
   .floor .choice > button[aria-checked='true'] { background: #e9edef; color: #23282c; }
+  :root[data-night] .floor .choice > button[aria-checked='true'] { background: #d9a877; color: #120c08; }
   .choice > button:focus-visible { outline-offset: -4px; }
 
   .chip { @apply inline-flex items-center justify-center gap-2 min-h-11 px-3.5 rounded-full text-[0.9375rem] font-medium; border: 1.5px solid var(--control); }
-  .chip[aria-pressed='true'], .chip[aria-checked='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 650; }
+  .chip[aria-pressed='true'], .chip[aria-checked='true'], .chip[aria-selected='true'], .chip[data-on='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 650; }
 
   .switch { @apply relative shrink-0 rounded-full; width: 3.25rem; height: 2rem; background: transparent; border: 2px solid var(--control); }
   .switch::after { content: ''; position: absolute; top: 50%; left: 4px; width: 1.125rem; height: 1.125rem; border-radius: 99px; background: var(--control); transform: translateY(-50%); transition: left 120ms; }

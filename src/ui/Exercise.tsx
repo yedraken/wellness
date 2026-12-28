@@ -27,7 +27,7 @@ export function ladder(id: string): string[] {
   for (let e = all.find((x) => x.harder === id); e && !down.includes(e.id) && !up.includes(e.id); e = all.find((x) => x.harder === down[0])) down.unshift(e.id);
   return [...down, ...up];
 }
-const PLACE_ORDER: Place[] = ['gym', 'bands', 'none', 'lazy', 'mix'];
+const PLACE_ORDER: Place[] = ['gym', 'bands', 'none', 'body', 'lazy', 'mix'];
 
 /** Previous and next through whatever list you came from. Arrow keys and swiping do the same. */
 export function Pager({ kind, id, all, fallback, backTo, nameOf }: { kind: 'ex' | 'pose'; id: string; all: () => string[]; fallback: string; backTo: string; nameOf: (id: string) => string }) {

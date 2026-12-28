@@ -7,7 +7,7 @@ self.addEventListener('notificationclick', (event) => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (open.length) {
       open[0].postMessage({ from: 'notify', action, data });
-      if (action !== 'snooze' && action !== 'water') await open[0].focus();
+      if (!['snooze', 'water', 'later', 'tonight', 'skip'].includes(action)) await open[0].focus();
       return;
     }
     const url = new URL('./', self.registration.scope);

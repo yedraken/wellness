@@ -6,10 +6,10 @@ import { dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { defaultSlot, estMinutes, type PlanSlot } from '../core/plans';
 import { alternatives } from '../core/swap';
-import { MUSCLES, PLACES, type Muscle, type Place } from '../core/types';
+import { MUSCLES, type Muscle, type Place } from '../core/types';
 import { startFree } from '../app/session';
 import { useStore } from '../app/store';
-import { Choice, Page, toast } from './bits';
+import { Choice, Page, PlaceSelect, toast } from './bits';
 import { Thumb } from './Move';
 import { useRecovery } from './Recovery';
 
@@ -33,7 +33,7 @@ export function Build({ query, go }: { query: URLSearchParams; go: (r: string) =
           <div><p className="font-medium mb-2">What do you fancy?</p><div className="flex flex-wrap gap-2">{SPLITS.map((s) => <button key={s.id} className="chip" aria-pressed={split?.id === s.id} onClick={() => again(setMs)(s.muscles)}>{s.name}</button>)}<button className="chip" onClick={() => again(setMs)(readiest(rec))}>Whatever’s rested</button></div></div>
           <details open={!split}><summary className="min-h-11 flex items-center text-link">Pick muscles one by one</summary><div className="flex flex-wrap gap-2">{MUSCLES.map((m) => <button key={m.id} className="chip" aria-pressed={ms.includes(m.id)} onClick={() => again(setMs)(ms.includes(m.id) ? ms.filter((x) => x !== m.id) : [...ms, m.id])}>{m.name}</button>)}</div></details>
           <div><p className="font-medium mb-2">How long have you got?</p><Choice label="Minutes" value={mins} onChange={again(setMins)} options={[20, 30, 45, 60, 75].map((n) => ({ id: n, name: `${n}` }))} /></div>
-          <div><p className="font-medium mb-2">Where?</p><Choice label="Where" value={place} onChange={again(setPlace)} options={PLACES.map((p) => ({ id: p.id, name: p.name }))} /></div>
+          <div><p className="font-medium mb-2">Where?</p><PlaceSelect label="Where" value={place} onChange={again(setPlace)} /></div>
         </div>
         <section>
           <div className="flex items-center justify-between gap-3"><h2 className="wide text-[1.5rem]">{slots.length ? name : 'Nothing yet'}</h2><button className="btn btn-sm shrink-0" disabled={!ms.length} onClick={() => { setTurn(turn + 1); setMine(null); }}><RefreshCw size={17} aria-hidden="true" />Different ones</button></div>

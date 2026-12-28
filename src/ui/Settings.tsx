@@ -2,7 +2,8 @@ import { Trash2 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { exercise, midName } from '../core/exercises';
 import { dayKey, niceDay } from '../core/dates';
-import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, forgetFile, forgetFolder, githubRepo, importBackup, onSync, otherDevices, pickFile, pickFolder, placeOf, syncFile, syncNow, syncOn, syncState } from '../app/sync';
+import { canUseFolder, connectGithub, disconnectGithub, exportBackup, folderName, lastSaved, forgetFile, forgetFolder, githubRepo, importBackup, onSync, otherDevices, pickFile, pickFolder, placeOf, syncFile, syncNow, syncOn, syncState } from '../app/sync';
+import { canLock, MIN_PASSWORD } from '../core/secret';
 import { isAndroid, isDesktop, isPreview, local } from '../app/platform';
 import { setSound, soundOn } from '../app/sound';
 import { endSample, eraseAll, isSample, setPref, setProfile, startSample, uid, useStore } from '../app/store';
@@ -24,7 +25,6 @@ export function Settings({ go }: { go: (r: string) => void }) {
   const { profile } = useStore();
   const [sheet, setSheet] = useState<'gym' | 'bands' | 'home' | 'erase' | null>(null);
   const [theme, setT] = useState(local.get<'auto' | 'light' | 'dark'>('theme', 'auto')); const [snd, setSnd] = useState(soundOn());
-  const file = useRef<HTMLInputElement>(null);
   const avoid = Object.entries(profile.avoid).filter(([, d]) => d > dayKey());
   const swaps = Object.entries(profile.swaps), hid = Object.keys(profile.prefs).filter((id) => profile.prefs[id].hide);
   return (
@@ -43,7 +43,7 @@ export function Settings({ go }: { go: (r: string) => void }) {
         </div>
         <div className="grid gap-9">
           <Sync />
-          <section><h2 className="h-sec mb-2">Backup file</h2><p className="text-soft mb-3">One file with everything in it. It isn’t encrypted, so treat it like any private document.</p><div className="flex flex-wrap gap-2"><button className="btn btn-sm" onClick={() => void exportBackup().catch(() => toast(isPreview ? 'The preview can’t save files. The real app can' : 'The backup wasn’t saved'))}>Save a backup</button><button className="btn btn-sm" disabled={isSample()} onClick={() => file.current?.click()}>Add from a backup</button><input ref={file} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importBackup(f).then((m) => toast(m), (err: Error) => toast(err.message)); }} /></div></section>
+          <Backup />
           {!isPreview && <section><h2 className="h-sec mb-2">Sample data</h2>{isSample() ? <button className="btn btn-sm" onClick={() => void endSample().then(() => go('/'))}>Leave the sample</button> : <><p className="text-soft mb-3">Look round with eight weeks of made-up training. Yours is kept apart and untouched.</p><button className="btn btn-sm" onClick={() => { startSample(); go('/'); }}>Look round with sample data</button></>}</section>}
           {!isSample() && <section><h2 className="h-sec mb-2">Start again</h2><button className="btn btn-sm btn-bad" onClick={() => setSheet('erase')}>Erase this device</button></section>}
           {!isPreview && <NewVersion />}
@@ -55,6 +55,30 @@ export function Settings({ go }: { go: (r: string) => void }) {
       {sheet === 'bands' && <Sheet title="Loop bands" onClose={() => setSheet(null)}><BandEditor /></Sheet>}
       {sheet === 'erase' && <Sheet title="Erase this device?" onClose={() => setSheet(null)}><p className="mb-4">This deletes every workout, weigh-in and setting stored here, and it can’t be undone. {syncOn() ? 'Sync will be turned off first, so your synced copy stays as it is.' : 'You have no sync set up, so save a backup first if you might want any of it.'}</p><div className="grid gap-2"><button className="btn" onClick={() => void exportBackup()}>Save a backup first</button><button className="btn btn-bad" onClick={async () => { await disconnectGithub(); if (folderName()) await forgetFolder(); if (syncFile()) await forgetFile(); await eraseAll(); setSheet(null); go('/'); }}>Erase everything here</button></div></Sheet>}
     </Page>
+  );
+}
+/** One file with everything in it. A password is offered first, because it's your weight, mood and journal in there. */
+function Backup() {
+  useSyncExternalStore(onSync, syncState);
+  const file = useRef<HTMLInputElement>(null), answer = useRef<(p: string | null) => void>(() => {});
+  const [saving, setSaving] = useState(false), [asking, setAsking] = useState(false), [pw, setPw] = useState(''), [again, setAgain] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false);
+  const last = lastSaved(), short = pw.length > 0 && pw.length < MIN_PASSWORD, differ = !show && again !== pw;
+  const close = () => { setSaving(false); setPw(''); setAgain(''); };
+  const save = async (p: string) => { setBusy(true); try { await exportBackup(p); close(); toast(p ? 'Saved and locked. Keep the password somewhere safe' : 'Backup saved'); } catch { toast(isPreview ? 'The preview can’t save files. The real app can' : 'The backup wasn’t saved'); } setBusy(false); };
+  const read = (f: File) => importBackup(f, () => new Promise((ok) => { answer.current = ok; setPw(''); setAsking(true); })).then((m) => m && toast(m), (e: Error) => toast(e.message));
+  const Field = ({ label, value, on }: { label: string; value: string; on: (v: string) => void }) => <label className="block">{label}<input className="field mt-1" type={show ? 'text' : 'password'} autoComplete="new-password" value={value} onChange={(e) => on(e.target.value)} /></label>;
+  return (
+    <section><h2 className="h-sec mb-2">Backup file</h2><p className="text-soft mb-1">One file with everything in it, for a copy you keep yourself. You can lock it with a password.</p><p className="mb-3">{last ? `Last saved ${when(last)}.` : 'You haven’t saved one yet.'}</p>
+      <div className="flex flex-wrap gap-2"><button className="btn btn-sm" onClick={() => setSaving(true)}>Save a backup</button><button className="btn btn-sm" disabled={isSample()} onClick={() => file.current?.click()}>Add from a backup</button><input ref={file} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} /></div>
+      {saving && <Sheet title="Save a backup" onClose={close}>
+        {canLock() ? <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (pw && !short && !differ) void save(pw); }}><p>It holds your workouts, weight, mood and anything you’ve written. A password keeps it private wherever you put it.</p>
+          {Field({ label: 'Password', value: pw, on: setPw })}{!show && Field({ label: 'Same again', value: again, on: setAgain })}
+          <label className="flex items-center justify-between gap-4">Show what I’m typing<Switch label="Show the password" on={show} onChange={setShow} /></label>
+          <p className="text-soft" role="status">{short ? `At least ${MIN_PASSWORD} characters. A few words in a row are easier to remember.` : pw && differ && again ? 'Those two don’t match yet.' : 'There’s no way to reset it. If you forget it, that backup can’t be opened by anyone.'}</p>
+          <button className="btn btn-go" disabled={!pw || short || differ || busy}>{busy ? 'Locking it…' : 'Save it locked'}</button></form> : <p>This browser can’t lock files, so anyone who has the file can read it.</p>}
+        <button className="btn w-full mt-2" disabled={busy} onClick={() => void save('')}>Save without a password</button></Sheet>}
+      {asking && <Sheet title="This backup is locked" onClose={() => { setAsking(false); answer.current(null); }}><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const p = pw; answer.current(p || null); answer.current = () => {}; setAsking(false); setPw(''); }}>{Field({ label: 'Its password', value: pw, on: setPw })}<button className="btn btn-go" disabled={!pw}>Open it</button></form></Sheet>}
+    </section>
   );
 }
 /** Only looks when you ask it to. A browser gets new versions by itself. */

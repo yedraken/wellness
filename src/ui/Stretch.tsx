@@ -14,7 +14,7 @@ import { Choice, NumField, Page, Sheet, Switch, toast } from './bits';
 import { AREA_BACK, AREA_FRONT, BodySide } from './BodyMap';
 import { openPage, step } from './browse';
 import { LineChart } from './charts';
-import { AfterRating, GoalCard, GoalDone, Goals, LenChoice, Muscles } from './Loosen';
+import { AfterRating, GoalCard, GoalDone, Goals, LenChoice, Muscles, WhatHelps } from './Loosen';
 import { Pager, usePager } from './Exercise';
 import { Mistakes, Section, Stage, Thumb, videoLink } from './Move';
 import { useNow } from './Session';
@@ -77,6 +77,7 @@ function ForYou({ go }: { go: (r: string) => void }) {
         <h2 className="h-sec">The last seven days</h2>
         <p className="text-soft mb-3">{total ? `${mins(total)} of stretching.` : 'Nothing yet.'} Ten minutes a week for each spot is about as much as helps. Spread it out: little and often works best.</p>
         {shown.length > 0 && <ul className="grid gap-3">{shown.map((a) => { const s = wk[a] ?? 0; return <li key={a}><div className="flex justify-between gap-3"><span className="font-medium">{areaName(a)}</span><span><span className="num">{Math.round(s / 60)}</span><span className="text-soft"> of 10 min</span></span></div><div className="h-3 rounded-full bg-sunk mt-1 overflow-hidden" role="progressbar" aria-label={`${areaName(a)}, last seven days`} aria-valuenow={Math.round(s / 60)} aria-valuemin={0} aria-valuemax={10}><div className="h-full rounded-full bg-link" style={{ width: `${Math.min(100, (s / WEEKLY) * 100)}%` }} /></div></li>; })}</ul>}
+        <WhatHelps />
         {logs.length > 0 && <><h3 className="h-sec mt-7 mb-1">Done lately</h3><ul className="rows border-y border-line">{logs.slice(0, 6).map((l) => <li key={l.id} className="py-1.5 flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block font-medium">{l.name}</span><span className="text-soft text-[0.9375rem]">{niceDay(l.day)}, {mins(l.secs)}{l.feel === 3 ? ', felt looser' : l.feel === 1 ? ', felt tighter' : ''}</span></span><button className="icon-btn" aria-label={`Delete ${l.name}, ${niceDay(l.day)}`} onClick={() => { remove(l.id); toast('Deleted', () => restore(l.id)); }}><Trash2 size={18} /></button></li>)}</ul></>}
         <p className="text-soft text-[0.9375rem] mt-5">Go to a firm pull, never pain, and don’t bounce. Stop if you get sharp pain, tingling or numbness. Lifting through a full range makes you more flexible too, so your training already counts.</p>
       </section>
@@ -218,7 +219,7 @@ function Editor({ r, onDone, go }: { r: Routine; onDone: () => void; go: (r: str
 
 const other = (s: 'left' | 'right') => (s === 'left' ? 'Left side' : 'Right side');
 /** Follow along: it counts, tells you what's next and swaps your sides, so you can leave the phone on the floor. */
-export function Player({ name, items, go, onStop, about }: { name: string; items: Item[]; go: (r: string) => void; onStop: () => void; about?: Pick<StretchLog, 'area' | 'before' | 'goal'> }) {
+export function Player({ name, items, go, onStop, onDone, about }: { name: string; items: Item[]; go: (r: string) => void; onStop: () => void; /** Part of a routine: hands over instead of showing how it went. */ onDone?: () => void; about?: Pick<StretchLog, 'area' | 'before' | 'goal'> }) {
   const st = useStore(), voice = !st.profile.noVoice, steps = useMemo(() => stepsOf(items), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0), [on, setOn] = useState(true), [done, setDone] = useState<{ id: string | null; held: number; items: Item[] } | null>(null);
   const base = useRef({ got: 0, at: Date.now() }), began = useRef(Date.now()), held = useRef<number[]>(steps.map(() => 0)), told = useRef('');
@@ -233,7 +234,8 @@ export function Player({ name, items, go, onStop, about }: { name: string; items
     const got = items.map((it, n) => ({ id: it.id, secs: Math.round(Math.min(...steps.flatMap((q, k) => (q.n === n ? [held.current[k]] : [])))) })).filter((it) => it.secs >= 5);
     const total = held.current.reduce((a, b) => a + b, 0);
     if (total >= 20) { bell(); buzz([80, 80, 80]); }
-    setDone({ id: total >= 20 ? logStretch(name, got, began.current, total, about) : null, held: total, items: got });
+    const id = total >= 20 ? logStretch(name, got, began.current, total, about) : null;
+    if (onDone) onDone(); else setDone({ id, held: total, items: got });
   };
   const toggle = () => { if (on) { base.current.got += (Date.now() - base.current.at) / 1000; hush(); } else base.current.at = Date.now(); setOn(!on); };
   useEffect(() => { keepAwake(true); return () => { keepAwake(false); hush(); if (ambient().on && ambient().slot === 'calm') stop(2); }; }, []);

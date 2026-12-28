@@ -4,6 +4,22 @@ import type { Rec } from './types';
 export type Devices = Record<string, { name: string; at: number }>;
 export interface SyncDoc { app: 'wellness'; version: 1; savedAt: number; records: Rec[]; devices?: Devices }
 
+const KEPT: Partial<Record<Rec['kind'], string[]>> = {
+  exercise: ['name', 'pattern', 'primary', 'secondary', 'kind', 'far', 'loaded', 'sides', 'range', 'needs', 'plusBand', 'own', 'cues'],
+  plan: ['name', 'list', 'days'],
+};
+/**
+ * A deleted entry only has to say "this one's gone". What was in it is thrown away, so nothing you've deleted can be read
+ * back out of a backup or sync file. Exercises of your own keep their name and muscles, and plans their day names, because
+ * workouts you still have are made of them; anything you typed about them goes.
+ */
+export function scrub(r: Rec): Rec {
+  if (!r.deleted) return r;
+  const keep = KEPT[r.kind] ?? [], was = r.data as unknown as Record<string, unknown>;
+  const data = Object.fromEntries(Object.entries(was).filter(([k]) => keep.includes(k)).map(([k, v]) => [k, k === 'cues' ? [] : v]));
+  if (JSON.stringify(data) === JSON.stringify(was)) return r;
+  return { ...r, data } as unknown as Rec;
+}
 const newer = (a: Rec, b: Rec): Rec => {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
   // Same instant on two devices: any rule works as long as both devices pick the same one.
@@ -12,7 +28,7 @@ const newer = (a: Rec, b: Rec): Rec => {
 /** Each entry merges on its own, newest edit wins. Deletions are entries too, so they don't come back. */
 export function merge(a: Rec[], b: Rec[]): Rec[] {
   const m = new Map<string, Rec>();
-  for (const r of [...a, ...b]) { const x = m.get(r.id); m.set(r.id, x ? newer(x, r) : r); }
+  for (const r of [...a, ...b].map(scrub)) { const x = m.get(r.id); m.set(r.id, x ? newer(x, r) : r); }
   return [...m.values()].sort((x, y) => (x.id < y.id ? -1 : 1));
 }
 /** Checks a file really is one of ours before letting it near your data. */
@@ -28,7 +44,7 @@ export function parseDoc(text: string): SyncDoc {
   return { ...doc, records, devices };
 }
 /** Deleted entries are kept long enough for every device to hear about them. */
-export const prune = (r: Rec[], now: number) => r.filter((x) => !x.deleted || now - x.updatedAt < 180 * 86_400_000);
+export const prune = (r: Rec[], now: number) => r.filter((x) => !x.deleted || now - x.updatedAt < 180 * 86_400_000).map(scrub);
 export const toDoc = (records: Rec[], now = Date.now(), devices?: Devices): SyncDoc => ({ app: 'wellness', version: 1, savedAt: now, ...(devices ? { devices } : {}), records: prune(records, now) });
 export const mergeDevices = (a: Devices, b: Devices): Devices => {
   const out = { ...a };

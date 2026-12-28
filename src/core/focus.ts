@@ -40,3 +40,14 @@ export function focus(all: Study[], today: string): Focus {
     best: parts.length > 1 && parts[0].done / parts[0].of - parts[parts.length - 1].done / parts[parts.length - 1].of >= 0.15 ? parts[0] : null, most: r.length >= 5 && time.m > 0 ? time.name : null, next: usual ? nextStep(l, usual, today) : null,
   };
 }
+
+// ── Breaks
+export type Rest = 'breathe' | 'stretch' | 'move' | 'rest';
+export const RESTS: { id: Rest; name: string }[] = [{ id: 'breathe', name: 'Breathe' }, { id: 'stretch', name: 'Stretch' }, { id: 'move', name: 'Walk about' }, { id: 'rest', name: 'Do nothing' }];
+/** What this break's best spent on. Drifting a lot means a busy head; a long sit means a stiff body; otherwise they take turns. */
+export function restFor(x: { round: number; mins: number; brk: number; strays: number }): { id: Rest; why: string } {
+  if (x.strays >= 2) return { id: 'breathe', why: 'You drifted a few times, so give your head a minute.' };
+  if (x.brk >= 10) return { id: 'move', why: 'It’s a long one, so get right away from the desk.' };
+  if (x.mins >= 45) return { id: 'stretch', why: 'That was a long sit.' };
+  return [{ id: 'move' as const, why: 'Get up before you do anything else.' }, { id: 'stretch' as const, why: 'Undo the chair a bit.' }, { id: 'rest' as const, why: 'Nothing at all is allowed.' }, { id: 'breathe' as const, why: 'A few slow ones before the next round.' }][(Math.max(1, x.round) - 1) % 4];
+}

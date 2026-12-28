@@ -31,8 +31,24 @@ export const useGuard = () => useSyncExternalStore((f) => { subs.add(f); return 
 export const guardReady = (g = st) => (g.kind === 'android' ? g.usage && g.overlay : g.kind === 'extension' || g.kind === 'desktop');
 
 // Which apps you've approved is about this device, so it isn't synced. Websites are in your profile, and are.
-export const approvedApps = () => local.get<AppInfo[]>('study.apps', []);
-export const setApprovedApps = (a: AppInfo[]) => local.set('study.apps', a);
+// A subject can have its own list of each. Without one, it uses the usual list.
+const appsKey = (subject?: string) => (subject ? `study.apps.${subject}` : 'study.apps');
+export const ownApps = (subject: string) => local.get<AppInfo[] | null>(appsKey(subject), null);
+export const approvedApps = (subject?: string): AppInfo[] => (subject ? ownApps(subject) : null) ?? local.get<AppInfo[]>('study.apps', []);
+export const setApprovedApps = (a: AppInfo[] | null, subject?: string) => local.set(appsKey(subject), a);
+
+// What pulls you away, counted on this device only and only if you've asked it to be. It's never synced or put in a backup.
+export interface Pulled { label: string; kind: 'app' | 'site'; days: Record<string, number> }
+export const countingPulls = () => local.get('study.track', false);
+export const setCounting = (on: boolean) => { local.set('study.track', on ? true : null); if (!on) local.set('study.pulls', null); };
+const pulls = () => local.get<Record<string, Pulled>>('study.pulls', {});
+export function countPull(s: Stray, day: string) {
+  if (!countingPulls()) return;
+  const all = pulls(), p = all[s.id] ?? { label: s.label, kind: s.kind ?? 'app', days: {} };
+  local.set('study.pulls', { ...all, [s.id]: { ...p, days: { ...p.days, [day]: (p.days[day] ?? 0) + 1 } } });
+}
+/** Which ones interrupt you most, since a day. */
+export const topPulls = (since: string) => Object.entries(pulls()).map(([id, p]) => ({ id, label: p.label, kind: p.kind, n: Object.entries(p.days).reduce((a, [d, n]) => a + (d >= since ? n : 0), 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n);
 export const DEFAULT_SITES = ['wikipedia.org', 'docs.google.com', 'drive.google.com', 'scholar.google.com', 'translate.google.com'];
 /** "https://www.Example.com/page" → "example.com". Null if it isn't a site. */
 export function siteOf(text: string): string | null {
@@ -62,7 +78,7 @@ export function startGuard(h: { strayed: (s: Stray) => void; stopped: () => void
   void refreshGuard();
   onLook(() => { if (looking()) void refreshGuard(); });
 }
-interface Hold { windows: [number, number][]; title: string; sites: string[]; away: boolean; quiet: boolean }
+interface Hold { windows: [number, number][]; title: string; sites: string[]; away: boolean; quiet: boolean; subject?: string }
 let last = '';
 /** Starts, updates or (with null) ends the hold. Safe to call often: it only acts on a change. */
 export async function hold(h: Hold | null, force = false): Promise<void> {
@@ -70,8 +86,8 @@ export async function hold(h: Hold | null, force = false): Promise<void> {
   if (sig === last && !force && !(h && st.kind === 'extension')) return;
   last = sig;
   try {
-    if (isAndroid) { if (h) await Native.start({ windows: h.windows, title: h.title, quiet: h.quiet, allowed: h.away ? [] : approvedApps().map((a) => a.id) }); else await Native.stop(); }
-    else if (desk) { if (h) await desk.focusStart({ windows: h.windows, sites: h.sites, allowed: approvedApps().map((a) => a.id) }); else await desk.focusStop(); }
+    if (isAndroid) { if (h) await Native.start({ windows: h.windows, title: h.title, quiet: h.quiet, allowed: h.away ? [] : approvedApps(h.subject).map((a) => a.id) }); else await Native.stop(); }
+    else if (desk) { if (h) await desk.focusStart({ windows: h.windows, sites: h.sites, allowed: approvedApps(h.subject).map((a) => a.id) }); else await desk.focusStop(); }
     else if (st.kind === 'extension') say(h ? { type: 'start', windows: h.windows, title: h.title, sites: h.sites } : { type: 'stop' });
   } catch (e) { console.warn('deep focus unavailable', e); }
 }

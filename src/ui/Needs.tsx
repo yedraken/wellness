@@ -10,13 +10,13 @@ export function NeedsPanel({ go }: { go: (r: string) => void }) {
   const st = useStore(), { profile } = st;
   const [how, setHow] = useState(false);
   if (profile.needsOff) return <section><button className="btn btn-quiet btn-sm -ml-3" onClick={() => setProfile({ needsOff: false })}>Show what you burn in a day</button></section>;
-  const r = needs(st.list('body'), intake(st.list('fuel'), st.list('meal'), profile.fuelMode), dayKey());
+  const r = needs(st.list('body'), intake(st.list('fuel'), st.list('meal')), dayKey());
   const goal = profile.goal ?? 'hold', target = r.state === 'ok' ? targetFor(r.kcal, goal) : null;
   const Step = ({ name, v, of, unit }: { name: string; v: number; of: number; unit: string }) => <div><div className="flex justify-between"><span>{name}</span><span className={v >= of ? 'text-good font-semibold' : 'text-soft'}>{Math.min(v, of)} of {of} {unit}</span></div><div className="h-2 rounded-full bg-sunk mt-1 overflow-hidden"><div className="h-full rounded-full bg-link" style={{ width: `${Math.min(100, (v / of) * 100)}%` }} /></div></div>;
   return (
     <section>
       <h2 className="h-sec">What you burn in a day</h2>
-      {r.state === 'waiting' && <><p className="mt-1 mb-3">Log your food and weigh in now and then, and this works out how many calories you actually use. No guessing from height and age.</p><div className="grid gap-2.5">{Step({ name: 'Days with food logged', v: r.food, of: MIN_FOOD, unit: '' })}{Step({ name: 'Weigh-ins', v: r.weigh, of: MIN_WEIGH, unit: '' })}{Step({ name: 'Between first and last weigh-in', v: r.days, of: MIN_DAYS, unit: 'days' })}</div><button className="btn btn-sm mt-3" onClick={() => go('/progress')}>Weigh in</button></>}
+      {r.state === 'waiting' && <><p className="mt-1 mb-3">Log your food and weigh in now and then, and this works out how many calories you actually use. No guessing from height and age.</p><div className="grid gap-2.5">{Step({ name: 'Days with food logged between weigh-ins', v: r.food, of: MIN_FOOD, unit: '' })}{Step({ name: 'Weigh-ins', v: r.weigh, of: MIN_WEIGH, unit: '' })}{Step({ name: 'Between first and last weigh-in', v: r.days, of: MIN_DAYS, unit: 'days' })}</div><button className="btn btn-sm mt-3" onClick={() => go('/progress')}>Weigh in</button></>}
       {r.state === 'odd' && <p className="mt-1">The sums came out at {n(r.kcal)}, which can’t be right. Usually that means some days are only half logged. Leave a day empty rather than logging part of it, and this will sort itself out.</p>}
       {r.state === 'ok' && <>
         <p className="mt-1"><span className="wide text-[1.875rem]">{n(r.kcal)}</span> <span className="text-soft">kcal, give or take {n(r.give)}</span></p>

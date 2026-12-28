@@ -19,6 +19,7 @@ public class VoicePlugin extends Plugin {
     private boolean failed = false;
     private String waiting;
     private float waitingRate = 0.95f;
+    private float volume = 1f;
 
     /** The voice takes a moment to start, so the first line waits for it. */
     private void begin() {
@@ -42,13 +43,16 @@ public class VoicePlugin extends Plugin {
 
     private void say(String text, float rate) {
         tts.setSpeechRate(rate);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), "wellness");
+        Bundle how = new Bundle();
+        how.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, how, "wellness");
     }
 
     @PluginMethod
     public void speak(PluginCall call) {
         String text = call.getString("text", "");
         float rate = call.getFloat("rate", 0.95f);
+        volume = Math.max(0f, Math.min(1f, call.getFloat("volume", 1f)));
         begin();
         if (ready) say(text, rate);
         else {

@@ -3,7 +3,7 @@ import { allExercises, exercise, findExercise, isDeleted } from './exercises';
 import { BAND, BODY, howFor, MIX, rungs } from './ladder';
 import { isPack } from './loads';
 import type { PlanDay, PlanSlot } from './plans';
-import type { Exercise, Gym, Muscle, Pattern, Place, Profile } from './types';
+import { isBare, isHome, type Exercise, type Gym, type Muscle, type Pattern, type Place, type Profile } from './types';
 
 const NEAR: Partial<Record<Pattern, Partial<Record<Pattern, number>>>> = {
   hpush: { ipush: 6, fly: 4, vpush: 2 }, ipush: { hpush: 6, vpush: 4, fly: 4 }, fly: { hpush: 5, ipush: 5 }, vpush: { ipush: 5, lateral: 3 },
@@ -29,8 +29,8 @@ export function canDo(e: Exercise, place: Place, p: Profile): boolean {
   if (place === 'lazy') return !!e.lazy;
   // Weights with bands are for when you've said you want both.
   if (place === 'gym' && e.plusBand) return false;
-  const home = place !== 'gym', kit = place === 'gym' || place === 'mix', bands = place !== 'none';
-  const have = (x: string) => (x === 'loop' ? bands : x === 'anchor' ? home && bands && p.hasAnchor : (home && inHouse(x, p)) || (kit && inGym(x, p.gym)));
+  const home = place !== 'gym', kit = place === 'gym' || place === 'mix', bands = !isBare(place);
+  const have = (x: string) => (x === 'loop' ? bands : x === 'anchor' ? home && bands && p.hasAnchor : (home && place !== 'body' && inHouse(x, p)) || (kit && inGym(x, p.gym)));
   return e.needs.some((n) => n.every(have));
 }
 
@@ -40,12 +40,12 @@ function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): numb
   let s = (e.pattern === orig.pattern ? 10 : NEAR[orig.pattern]?.[e.pattern] ?? 0) + shared * 3 + (e.primary[0] === orig.primary[0] ? 3 : 0);
   if (e.kind === orig.kind) s += 2;
   if (e.sides === orig.sides) s += 0.5;
-  if (place === 'none') { if (e.lazy && !e.sides) s += 1; }
+  if (isBare(place)) { if (e.lazy && !e.sides) s += 1; }
   else if (place === 'mix') { if (isPack(e) || (e.kind === 'bodyweight' && orig.kind !== 'bodyweight')) s -= 5; if (e.plusBand) s += 1; }
   else if (place === 'gym') { if (e.kind === 'band') s -= 7; if (e.kind === 'bodyweight' && orig.kind !== 'bodyweight') s -= 6; }
   else if (e.kind === 'band') s += 4;
-  // After pain, move away from the bar and from the exact same movement.
-  if (gentle) { if (e.kind === 'barbell') s -= 8; if (e.pattern === orig.pattern) s -= 3; if (e.kind === 'machine') s += 2; }
+  // After pain, the further from the same movement the better. Something guided, or lying down, comes first.
+  if (gentle) { if (e.pattern === orig.pattern) s -= 12; if (e.kind === 'machine') s += 2; if (e.lazy) s += 1; }
   return s;
 }
 
@@ -54,8 +54,34 @@ const needsMore = (e: Exercise) => !!e.own && !e.needs.some((n) => n.length) && 
 /** Best stand-ins first. Everything returned works the same main muscle and can be done where you are. */
 export function alternatives(id: string, place: Place, p: Profile, today: string, not: string[] = [], gentle = false): Exercise[] {
   const o = exercise(id);
-  return allExercises().filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !((place === 'none' || place === 'bands') && needsMore(e)))
+  return allExercises().filter((e) => e.id !== id && !not.includes(e.id) && canDo(e, place, p) && !isAvoided(e.id, p, today) && !hidden(e.id, p) && !(isHome(place) && needsMore(e)))
     .map((e) => { const s = score(o, e, place, gentle); return { e, s: s > 0 ? s + (p.prefs[e.id]?.fav ? 4 : 0) : s }; }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.e);
+}
+
+/** What a movement leans on. Two that share one are likely to hurt in the same place. */
+const STRAIN: Partial<Record<Pattern, string>> = {
+  squat: 'knee', lunge: 'knee', legext: 'knee', power: 'knee hip', hinge: 'hip', backext: 'hip', carry: 'hip', legcurl: 'legcurl', glute: 'glute', adduct: 'groin', abduct: 'outer', calf: 'ankle',
+  hpush: 'press', ipush: 'press', vpush: 'press shoulder', fly: 'press', lateral: 'shoulder', reardelt: 'rear', shrug: 'neck', hpull: 'pull', vpull: 'pull', curl: 'elbow', triceps: 'elbow', grip: 'elbow', abs: 'trunk', side: 'trunk',
+};
+const strains = (e: Exercise) => [...(STRAIN[e.pattern] ?? e.pattern).split(' '), ...(e.pattern === 'triceps' && (e.kind === 'bodyweight' || [...e.primary, ...e.secondary].includes('chest')) ? ['press'] : [])];
+/** Every easier version of an exercise, easiest last. */
+export function easierThan(id: string): string[] {
+  const out: string[] = [];
+  for (let e = allExercises().find((x) => x.harder === id); e && !out.includes(e.id); e = allExercises().find((x) => x.harder === out[out.length - 1])) out.push(e.id);
+  return out;
+}
+/**
+ * What to offer when something hurts. "It's busy" wants the closest match; pain wants the opposite. So: an easier version
+ * of the same thing, something that works the muscle without leaning on the same joint, or a machine you can set very light.
+ * Never a barbell, a jump, or a harder bodyweight version. Often there's nothing suitable, and that's the right answer.
+ */
+export function gentler(id: string, place: Place, p: Profile, today: string, not: string[] = []): Exercise[] {
+  const o = exercise(id), down = easierThan(id), at = strains(o);
+  return alternatives(id, place, p, today, not, true).filter((e) => {
+    if (down.includes(e.id)) return true;
+    if (e.kind === 'barbell' || e.plusBand || e.pattern === 'power' || easierThan(e.id).length || (e.sides && e.kind === 'dumbbell' && ['hinge', 'squat', 'lunge'].includes(e.pattern))) return false;
+    return !strains(e).some((x) => at.includes(x)) || (e.kind === 'machine' && o.kind !== 'machine' && (!e.sides || !!o.sides));
+  }).sort((a, b) => Number(down.includes(b.id)) - Number(down.includes(a.id))).slice(0, 4);
 }
 
 export const swapKey = (place: Place, id: string) => `${place}:${id}`;
@@ -73,8 +99,8 @@ export function resolve(id: string, place: Place, p: Profile, today: string, use
     const kit = alternatives(id, place, p, today, used).find((e) => e.pattern === o.pattern && !['band', 'bodyweight', 'time'].includes(e.kind) && !isPack(e) && !e.plusBand);
     if (kit) return kit;
   }
-  if (place === 'mix' || place === 'bands' || place === 'none') {
-    const e = first([...(place === 'none' ? [] : rungs(BAND, o.pattern, p.level)), ...rungs(BODY, o.pattern, p.level)]);
+  if (place === 'mix' || isHome(place)) {
+    const e = first([...(isBare(place) ? [] : rungs(BAND, o.pattern, p.level)), ...rungs(BODY, o.pattern, p.level)]);
     if (e) return e;
   }
   return alternatives(id, place, p, today, used)[0] ?? null;
@@ -114,6 +140,32 @@ function extras(out: ReadySlot[], place: Place, p: Profile, today: string): Read
   }
   return add;
 }
+/** Reps and rest for a stand-in, when what the plan asked for doesn't suit it. */
+function dose(s: PlanSlot, o: Exercise, e: Exercise): Pick<PlanSlot, 'lo' | 'hi' | 'rest'> {
+  const { lo, hi, rest } = s;
+  if (e.range && e.id !== o.id) return { lo: e.range[0], hi: e.range[1], rest: Math.min(rest, 90) };
+  if (e.kind === 'time' && o.kind !== 'time') return { lo: 20, hi: 60, rest: 45 };
+  if (e.kind !== 'time' && o.kind === 'time') return { lo: 10, hi: 15, rest: 45 };
+  if (isLightKit(e) && e.id !== o.id && !(o.kind === e.kind && !isPack(e)) && lo < 10) return { lo: 10, hi: 20, rest: Math.min(rest, 75) };
+  return { lo, hi, rest };
+}
+/**
+ * A workout you've done before, for where you are now. Anything you can still do stays exactly as it was; the rest is
+ * swapped for the nearest thing your kit allows, or left out if there isn't one.
+ */
+export function refit(slots: PlanSlot[], place: Place, p: Profile, today: string): { slots: PlanSlot[]; swapped: number; dropped: number } {
+  const out: PlanSlot[] = [], used: string[] = [], can = (e: Exercise) => canDo(e, place, p) && !isAvoided(e.id, p, today) && !isDeleted(e.id);
+  const keep = new Set(slots.filter((s) => can(exercise(s.ex))).map((s) => s.ex));
+  let swapped = 0, dropped = 0;
+  for (const s of slots) {
+    const o = exercise(s.ex), same = keep.has(s.ex), e = same ? o : resolve(s.ex, place, p, today, [...used, ...keep]);
+    if (!e) { dropped++; continue; }
+    if (!same) swapped++;
+    used.push(e.id);
+    out.push({ ex: e.id, sets: s.sets, ...dose(s, o, e) });
+  }
+  return place === 'lazy' ? { slots: out.slice(0, 5).map((s) => ({ ...s, sets: 2, rest: 45 })), swapped, dropped } : { slots: out, swapped, dropped };
+}
 /** Turns a plan day into what you'll do today: where you are, how much you want to do (1 quick, 2 normal, 3 long), what's off-limits. */
 export function buildDay(day: PlanDay, place: Place, energy: 1 | 2 | 3, p: Profile, today: string): ReadySlot[] {
   const out: ReadySlot[] = [];
@@ -135,15 +187,12 @@ export function buildDay(day: PlanDay, place: Place, energy: 1 | 2 | 3, p: Profi
     }
     used.push(e.id);
     const o = exercise(s.ex);
-    let { sets, lo, hi, rest } = s;
-    if (e.range && e.id !== o.id) { [lo, hi] = e.range; rest = Math.min(rest, 90); }
-    else if (e.kind === 'time' && o.kind !== 'time') { lo = 20; hi = 60; rest = 45; }
-    else if (e.kind !== 'time' && o.kind === 'time') { lo = 10; hi = 15; rest = 45; }
-    else if (isLightKit(e) && e.id !== o.id && !(o.kind === e.kind && !isPack(e)) && lo < 10) { lo = 10; hi = 20; rest = Math.min(rest, 75); }
+    const { lo, hi, rest: usual } = dose(s, o, e);
+    let sets = s.sets, rest = usual;
     if (place === 'lazy') { sets = 2; rest = 45; }
     else if (lighter) sets = Math.max(1, Math.ceil(sets / 2));
     else if (energy === 3 && out.length < 2) sets = Math.min(5, sets + 1);
-    const how = (place === 'none' || place === 'bands') && !lighter && isLightKit(e) ? howFor(e) : undefined;
+    const how = isHome(place) && !lighter && isLightKit(e) ? howFor(e) : undefined;
     out.push({ ex: e.id, from: s.ex, sets, lo, hi, rest, ...(how ? { how } : {}) });
   }
   // A lighter week stays light, whatever you ask for.

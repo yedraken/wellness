@@ -8,8 +8,8 @@ import { historyOf, suggest, type Suggestion } from '../core/progress';
 import { lastSessionDay, nextPlanDay } from '../core/stats';
 import { howFor } from '../core/ladder';
 import { bandLadder, isPack } from '../core/loads';
-import { buildDay, isLightKit, onlyNeeds, swapKey, type ReadySlot } from '../core/swap';
-import type { Place, Session, SetLog, SlotLog } from '../core/types';
+import { buildDay, isLightKit, onlyNeeds, refit, swapKey, type ReadySlot } from '../core/swap';
+import { isHome, type Place, type Session, type SetLog, type SlotLog } from '../core/types';
 import { local } from './platform';
 import { restOver, restStart, restStop } from './notifier';
 import { restDone, wakeSound } from './sound';
@@ -43,13 +43,20 @@ function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: s
   put('checkin:' + today(), 'checkin', { day: today(), place, energy: length });
   put(uid(), 'session', { day: today(), start: now, status: 'active', light: !!state().profile.lighterUntil && state().profile.lighterUntil! > today(), ...about, place, energy, slots, lastTouch: now });
 }
-const light = (place: Place, ex: string) => { const e = exercise(ex); return (place === 'none' || place === 'bands') && isLightKit(e) ? howFor(e) : undefined; };
+const light = (place: Place, ex: string) => { const e = exercise(ex); return isHome(place) && isLightKit(e) ? howFor(e) : undefined; };
 /** A workout that isn't from a plan: empty, built for you, or one you've done before. */
 export function startFree(place: Place, name: string, slots: PlanSlot[]): void {
   if (state().active) return;
   // Your own workout has no length, so today's choice stays whatever it was.
   const s = state();
   open(place, 2, { plan: '', planDay: '', name }, slots.map((x) => makeSlot({ ...x, from: x.ex, how: light(place, x.ex) })), s.get('checkin', 'checkin:' + today())?.energy ?? s.profile.length ?? 2);
+}
+/** Does an old workout again with the kit you've got now, whatever you had that day. Says what changed. */
+export function repeatSession(s: Session, place: Place, name: string): string | null {
+  const r = refit(s.slots.map((l) => ({ ex: l.exercise, sets: l.planned ?? l.sets.length, lo: l.lo, hi: l.hi, rest: l.rest })), place, state().profile, today());
+  if (!r.slots.length) return null;
+  startFree(place, name, r.slots);
+  return r.swapped || r.dropped ? `${[r.swapped && `${r.swapped} swapped`, r.dropped && `${r.dropped} left out`].filter(Boolean).join(', ')} to fit your kit` : '';
 }
 export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): void {
   const s = state();
@@ -110,6 +117,15 @@ export function setRange(i: number, x: Partial<Pick<SlotLog, 'lo' | 'hi' | 'rest
 }
 export const nameSession = (name: string) => edit((s) => ({ ...s, name }));
 
+const rest2weeks = (id: string) => { const { avoid } = state().profile; setProfile({ avoid: { ...avoid, [id]: addDays(today(), 14) } }); };
+/** It hurts, so leave it: out of this workout, and out of the ones you're given for two weeks. Returns a way to undo it. */
+export function skipHurt(i: number): () => void {
+  const a = state().active, l = a?.slots[i];
+  if (!l) return () => {};
+  const was = state().profile.avoid;
+  stopRest(); skipSlot(i, true); rest2weeks(l.exercise);
+  return () => { skipSlot(i, false); setProfile({ avoid: was }); };
+}
 export type Why = 'taken' | 'missing' | 'hurts' | 'fancy';
 /** Swaps an exercise. Finished sets of the old one stay in your log. */
 export function swapSlot(i: number, to: string, why: Why): string | undefined {
@@ -124,7 +140,7 @@ export function swapSlot(i: number, to: string, why: Why): string | undefined {
   const left = Math.max(1, l.sets.length - done.length);
   const fresh: SlotLog = { slot: l.slot, exercise: to, lo, hi, rest, reason: why, how: light(a.place, to), sets: blankSets(to, left, adviceFor(to, lo, hi)) };
   edit((s) => ({ ...s, slots: s.slots.flatMap((x, k) => (k !== i ? [x] : done.length ? [{ ...x, sets: done }, fresh] : [fresh])) }));
-  if (why === 'hurts') setProfile({ avoid: { ...st.profile.avoid, [l.exercise]: addDays(today(), 14) } });
+  if (why === 'hurts') rest2weeks(l.exercise);
   // "Not here" means this gym never has it, so remember. "Taken" is only today.
   if (why === 'missing') {
     const kit = a.place === 'gym' ? onlyNeeds(from) : null, g = st.profile.gym;
@@ -144,7 +160,7 @@ export function finishSession(): string | null {
   const a = state().active;
   stopRest();
   if (!a) return null;
-  const slots = a.slots.map((l) => ({ ...l, sets: l.sets.filter((s) => s.done) })).filter((l) => l.sets.length);
+  const slots = a.slots.map((l) => { const done = l.sets.filter((s) => s.done); return { ...l, sets: done, ...(done.length < l.sets.length ? { planned: l.sets.length } : {}) }; }).filter((l) => l.sets.length);
   if (!slots.length) return null;
   const last = Math.max(...slots.flatMap((l) => l.sets.map((s) => s.at ?? 0)));
   // If it was left open for hours, end it at the last set rather than now.

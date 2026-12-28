@@ -2,21 +2,23 @@ import { useSyncExternalStore } from 'react';
 import { make, type Key } from '../core/make';
 import { barSecs, plan, pulseHz, sectionBars, stemRate, stemUrl, track, WRAP, type Lively, type Track } from '../core/music';
 import { PLAYING_ID } from '../core/notify';
-import { isTrack, mixName, RATE, SOUNDS, type LoopId, type Mix, type SoundId, type Stereo, type TrackId } from '../core/sounds';
+import { BREAK_MIXES, isTrack, mixName, NIGHT_MIXES, RATE, WAKE_MIXES, SOUNDS, type LoopId, type Mix, type SoundId, type Stereo, type TrackId } from '../core/sounds';
 import Render from './render.worker?worker&inline';
 import { isAndroid, local } from './platform';
 import { audio, wakeSound } from './sound';
 
-/** Each place remembers its own mix: what you study to, what you meditate to, and whatever you last played. */
-export type Slot = 'study' | 'calm' | 'free';
+/** Each place remembers its own mix: what you study to, what you have on in breaks, meditate to, fall asleep to, wake up to, and whatever you last played. */
+export type Slot = 'study' | 'break' | 'calm' | 'night' | 'wake' | 'free';
+/** Music and everything else have their own levels, under the one volume. The spoken voice has its own too, in voice.ts. */
+export type Bus = 'music' | 'ambience';
 /** How strong the focus pulse is. */
 export type Pulse = 0 | 1 | 2 | 3;
 const DEPTH: Record<Pulse, number> = { 0: 0, 1: 0.25, 2: 0.5, 3: 0.8 };
-export interface Ambient { on: boolean; slot: Slot; loading: boolean; failed: boolean; volume: number; pulse: Pulse; lively: Lively; until: number | null; mixes: Record<Slot, Mix> }
+export interface Ambient { on: boolean; slot: Slot; loading: boolean; failed: boolean; volume: number; pulse: Pulse; lively: Lively; until: number | null; mixes: Record<Slot, Mix>; levels: Record<Bus, number>; /** When the wake-up sounds should be at full volume. */ wake: number | null }
 const ids = new Set(SOUNDS.map((s) => s.id));
 const clean = (m: Mix): Mix => Object.fromEntries(Object.entries(m).filter(([k, v]) => ids.has(k as SoundId) && typeof v === 'number' && v > 0)) as Mix;
 const saved = local.get<Partial<Record<Slot, Mix>>>('mixes', {});
-let st: Ambient = { on: false, slot: 'free', loading: false, failed: false, volume: local.get('volume', 0.6), pulse: local.get<Pulse>('pulse', 2), lively: local.get<Lively>('lively', 1), until: null, mixes: { study: clean(saved.study ?? { keys: 0.75 }), calm: clean(saved.calm ?? {}), free: clean(saved.free ?? { keys: 0.75 }) } };
+let st: Ambient = { on: false, slot: 'free', loading: false, failed: false, volume: local.get('volume', 0.6), pulse: local.get<Pulse>('pulse', 2), lively: local.get<Lively>('lively', 1), until: null, mixes: { study: clean(saved.study ?? { keys: 0.75 }), calm: clean(saved.calm ?? {}), free: clean(saved.free ?? { keys: 0.75 }), break: clean(saved.break ?? BREAK_MIXES[0].mix), night: clean(saved.night ?? NIGHT_MIXES[0].mix), wake: clean(saved.wake ?? WAKE_MIXES[0].mix) }, levels: { music: 1, ambience: 1, ...local.get('levels', {}) }, wake: null };
 const subs = new Set<() => void>();
 const set = (x: Partial<Ambient>) => { st = { ...st, ...x }; subs.forEach((f) => f()); };
 export const useAmbient = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
@@ -61,6 +63,8 @@ function buffer(id: Key): Promise<AudioBuffer> {
 interface Voice { gain: GainNode; keys: Key[]; sources: AudioScheduledSourceNode[]; setPulse?: (d: number, secs: number) => void; relively?: () => void; end?: () => void; dead?: boolean }
 const live = new Map<SoundId, Voice>();
 let master: GainNode | null = null;
+const buses: Partial<Record<Bus, GainNode>> = {};
+const busOf = (id: SoundId): Bus => (isTrack(id) ? 'music' : 'ambience');
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 const curve = (v: number) => v * v; // ears hear loudness on a curve, so sliders feel even
 function ramp(p: AudioParam, to: number, secs: number) { const t = audio()!.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(to, t + secs); }
@@ -70,6 +74,7 @@ function out(c: AudioContext): GainNode {
     // A gentle ceiling, so stacking sounds at full volume never crackles.
     const top = c.createDynamicsCompressor(); top.threshold.value = -8; top.knee.value = 8; top.ratio.value = 12; top.attack.value = 0.004; top.release.value = 0.2;
     master.connect(top).connect(c.destination);
+    for (const b of ['music', 'ambience'] as const) { const g = (buses[b] = c.createGain()); g.gain.value = curve(st.levels[b]); g.connect(master); }
   }
   return master;
 }
@@ -176,7 +181,7 @@ async function apply(fade: number) {
   for (const id of Object.keys(mix) as SoundId[]) {
     const have = live.get(id);
     if (have) { ramp(have.gain.gain, curve(mix[id]!), 0.15); continue; }
-    const gain = c.createGain(); gain.gain.value = 0; gain.connect(m);
+    const gain = c.createGain(); gain.gain.value = 0; gain.connect(buses[busOf(id)] ?? m);
     const v: Voice = { gain, sources: [], keys: isTrack(id) ? [] : [id] };
     live.set(id, v); ramp(gain.gain, curve(mix[id]!), fade);
     jobs.push(isTrack(id) ? trackVoice(c, id, v).catch((e) => { console.warn('music unavailable', e); if (live.get(id) === v) { drop(id, 0.1); set({ failed: true }); } }) : loopVoice(c, id, v));
@@ -184,6 +189,33 @@ async function apply(fade: number) {
   if (jobs.length) { set({ loading: true, failed: false }); await Promise.all(jobs); }
   if (mine === turn) set({ loading: false });
 }
+/**
+ * Wake-up sounds: nothing at first, then louder over the last few minutes, so you surface rather than jump. This only works
+ * while the app is running, so everywhere that offers it says to keep your usual alarm on.
+ */
+const RISE = 10 * 60_000, AFTER = 20 * 60_000;
+let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+export function wakeAt(at: number | null): void {
+  local.set('wakeAt', at); set({ wake: at }); void service(); armWake();
+}
+function armWake() {
+  clearTimeout(wakeTimer);
+  const at = st.wake; if (!at) return;
+  const now = Date.now(), begin = at - RISE;
+  if (now > at + AFTER) { if (st.on && st.slot === 'wake') stop(20); wakeAt(null); return; }
+  if (now >= begin && !(st.on && st.slot === 'wake')) {
+    if (!Object.keys(st.mixes.wake).length) { wakeAt(null); return; }
+    wakeSound(); const c = audio();
+    if (c) {
+      clearTimeout(sleepTimer); set({ on: true, slot: 'wake', until: null });
+      const g = out(c).gain, t = c.currentTime, left = Math.max(5, (at - now) / 1000); g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(curve(st.volume), t + left);
+      void apply(2); void service();
+    }
+  }
+  wakeTimer = setTimeout(armWake, Math.min(30_000, Math.max(500, now < begin ? begin - now : 30_000)));
+}
+/** Picks the plan back up after a reload in the night. */
+export function startWake() { const at = local.get<number | null>('wakeAt', null); if (at && at > Date.now() - AFTER) { st = { ...st, wake: at }; armWake(); void service(); } else if (at) local.set('wakeAt', null); }
 export function play(slot: Slot, fade = 1.5): void {
   if (!Object.keys(st.mixes[slot]).length) { if (st.on) stop(); return; }
   wakeSound();
@@ -198,6 +230,7 @@ export function play(slot: Slot, fade = 1.5): void {
 export function stop(fade = 1.2): void {
   clearTimeout(sleepTimer);
   if (!st.on) return;
+  if (st.slot === 'wake' && st.wake && Date.now() >= st.wake - RISE) { clearTimeout(wakeTimer); local.set('wakeAt', null); set({ wake: null }); } // you're up
   set({ on: false, until: null, loading: false });
   void apply(fade);
   void service();
@@ -208,17 +241,18 @@ export function setMix(slot: Slot, mix: Mix): void {
   if (st.on && st.slot === slot) { if (Object.keys(mixes[slot]).length) { void apply(1.5); void service(); } else stop(); }
 }
 export function setVolume(v: number): void { local.set('volume', v); set({ volume: v }); if (master && st.on) ramp(master.gain, curve(v), 0.1); }
+export function setLevel(b: Bus, v: number): void { const levels = { ...st.levels, [b]: v }; local.set('levels', levels); set({ levels }); const g = buses[b]; if (g) ramp(g.gain, curve(v), 0.1); }
 export function setPulse(p: Pulse): void { local.set('pulse', p); set({ pulse: p }); live.forEach((v) => v.setPulse?.(DEPTH[p], 0.6)); }
 export function setLively(x: Lively): void { local.set('lively', x); set({ lively: x }); live.forEach((v) => v.relively?.()); }
-/** Fades over the last 20 seconds. The fade is handed to the audio system, so it's smooth with the screen off. */
-export function sleepIn(mins: number | null): void {
+/** Stops after a while, fading over the last 20 seconds, or longer for falling asleep to. The fade is handed to the audio system, so it's smooth with the screen off. */
+export function sleepIn(mins: number | null, fade = 20): void {
   clearTimeout(sleepTimer);
   if (!st.on || !master) return;
   const c = audio()!, t = c.currentTime, v = curve(st.volume);
   master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(v, t);
   if (!mins) { set({ until: null }); return; }
   const s = mins * 60;
-  master.gain.setValueAtTime(v, t + s - 20); master.gain.linearRampToValueAtTime(0, t + s);
+  master.gain.setValueAtTime(v, t + Math.max(0, s - fade)); master.gain.linearRampToValueAtTime(0, t + s);
   set({ until: Date.now() + s * 1000 });
   sleepTimer = setTimeout(() => stop(0.1), s * 1000);
 }
@@ -232,7 +266,7 @@ function service(): Promise<void> {
   if (!isAndroid) return Promise.resolve();
   queue = queue.then(async () => {
     const { ForegroundService } = await import('@capawesome-team/capacitor-android-foreground-service');
-    const sound = st.on ? mixName(st.mixes[st.slot]) : '', want = [label, sound].filter(Boolean).join(' with ').replace(/ with (.)/, (_, x: string) => ` with ${x.toLowerCase()}`);
+    const sound = st.on ? mixName(st.mixes[st.slot]) : '', waiting = st.wake && !label && !sound ? `Wake-up sounds at ${new Date(st.wake).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '', want = waiting || [label, sound].filter(Boolean).join(' with ').replace(/ with (.)/, (_, x: string) => ` with ${x.toLowerCase()}`);
     const sig = want && `${want}|${sound}`;
     if (sig === shown) return;
     if (!listening) { listening = true; await ForegroundService.addListener('buttonClicked', () => stop()); }

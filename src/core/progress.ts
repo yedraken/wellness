@@ -48,6 +48,9 @@ export function suggest(exId: string, lo: number, hi: number, all: Past[], p: Pr
   if (p.holding && r.move === 'up') { const s = working((after ? solid : past)[0].log), top = s.reduce((a, x) => ((x.kg ?? 0) > (a.kg ?? 0) ? x : a), s[s.length - 1]); return { ...(top.kg ? { kg: top.kg } : {}), ...(top.band ? { band: top.band } : {}), target: Math.max(1, Math.min(hi, ...s.map((x) => amount(e, x)).filter(Boolean))), move: 'hold', why: 'You’re holding steady, so the same again. Switch to building up under Progress when you’re ready.' }; }
   return after && r.move !== 'light' && r.move !== 'back' ? { ...r, why: `Lighter week’s over, so back to your normal weights. ${r.why}` } : r;
 }
+const AGAIN = (n: number) => `Every set hit ${n}, but you didn’t say how much was left. Do it once more, or tap how many you had left, and you’ll go up.`;
+/** Stopping early leaves too few sets to judge a weight by. */
+const short = (l: SlotLog, n = working(l).length) => (l.planned && n < l.planned ? `You did ${n} of ${l.planned} sets last time. Finish them all, then go up.` : null);
 function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, today: string, lastTrained?: string | null): Suggestion {
   const e = exercise(exId);
   const gym = gymFor(e, p);
@@ -94,6 +97,9 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
     const min = Math.min(...same.map(val));
     if (away >= long || lighter) return { band: ladder[Math.max(0, i - 2)], target: lo, move: lighter ? 'light' : 'back', why: lighter ? 'Lighter week: one band down.' : `${away} days off, so start one band down.` };
     const hard = same.some((s) => s.rir === 0);
+    const cut = short(last.log);
+    if (min >= hi && !hard && cut) return { band: used, target: hi, move: 'hold', why: cut };
+    if (min >= hi && !hard && !sure(same, past[1] ? working(past[1].log).filter((s) => bandKey(s.band) === bandKey(used)) : [], (s) => val(s) >= hi)) return { band: used, target: hi, move: 'hold', why: AGAIN(hi) };
     if (min >= hi && !hard) {
       if (i === ladder.length - 1) return { band: used, target: hi, move: 'hold', why: 'You’re at the top of your bands. Pause at the hardest point, or it’s time for a heavier loop.' };
       const n = ladder[i + 1];
@@ -118,6 +124,9 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   const need = jump > 0.1 && !isPack(e) ? hi + 2 : hi;
   const spare = atTop.every((s) => s.rir === undefined || s.rir >= 1);
   const easy = atTop.length >= 2 && atTop.every((s) => (s.rir ?? 0) >= 3) && min >= lo;
+  const cut = short(last.log);
+  if (min >= need && spare && cut) return { kg, target: need, move: 'hold', why: cut };
+  if (min >= need && spare && !easy && !sure(atTop, past[1] ? working(past[1].log).filter((s) => s.kg === kg) : [], (s) => val(s) >= need)) return { kg, target: need, move: 'hold', why: AGAIN(need) };
   if ((min >= need && spare) || easy) {
     if (up === kg) return { kg, target: hi + 2, move: 'hold', why: `${kgs(kg)} ${isPack(e) ? 'is about as much as a rucksack holds' : 'is the heaviest your gym has'}. Add reps or slow the lowering.` };
     return { kg: up, target: lo, move: 'up', why: easy && min < need ? `Last time felt easy, so go up to ${kgs(up)}.` : `Every set hit ${need}. Go up to ${kgs(up)}.` };
@@ -130,6 +139,14 @@ function work(exId: string, lo: number, hi: number, past: Past[], p: Profile, to
   return { kg, target: Math.min(hi, Math.max(lo, min + 1)), move: 'hold', why: `Same weight. Your lowest set was ${min} ${unit(e)}, so beat that by one.` };
 }
 
+/**
+ * Whether the reps alone are enough to go up on. The last set is the one that tells you how hard it was, so without knowing
+ * what was left after it, reaching the reps could have taken everything you had. Doing it twice running answers that just as
+ * well as saying so, which means anyone who never fills it in still moves on, one session later.
+ */
+function sure(sets: SetLog[], before: SetLog[], reached: (s: SetLog) => boolean): boolean {
+  return sets[sets.length - 1]?.rir !== undefined || (before.length > 0 && before.every(reached));
+}
 function first(e: Exercise, lo: number, p: Profile): Suggestion {
   if (e.kind === 'band') {
     const l = bandLadder(p.bands).filter((b) => !b.slow && b.bands.length === 1);

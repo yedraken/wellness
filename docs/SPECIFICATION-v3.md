@@ -1,6 +1,6 @@
 # Wellness: specification v3
 
-Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.4 does.
+Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what version 1.10 does.
 
 **In one line:** train with the kit you have, on the energy you have, and keep all of it on your own devices.
 
@@ -10,7 +10,7 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 | --- | --- |
 | Platforms | Android app (Capacitor), a Windows app (Electron, with its own copy of everything) and a web page for anything else. One React and TypeScript codebase |
 | Data | On the device first (IndexedDB). No account and no server |
-| Sync | One file, `wellness-sync.json`, in Google Drive: the phone opens it with Android's file picker, the PC through the Drive folder. Or in a Dropbox or OneDrive folder, or a **private** GitHub repository. Plus a backup file |
+| Sync | One file, `wellness-sync.json`, in Google Drive: the phone opens it with Android's file picker, the PC through the Drive folder. Or in a Dropbox or OneDrive folder, or a **private** GitHub repository. Plus a backup file, which can be locked with a password |
 | Bands | Long loops, about 41 inches. Names, colours and order are yours to set |
 | Food | Copy two numbers from your food app, or switch to logging each food |
 
@@ -22,9 +22,9 @@ Replaces sections 1 and 2 of v2 after the [audit](AUDIT.md). Describes what vers
 - Workouts can be changed as you go: add, move, swap or take out exercises, and change reps and rest. Finished ones can be edited, repeated, saved to a plan or added afterwards.
 - A workout can come from a plan, be blank, or be built for you from the muscles you pick, the time you have and your kit.
 - Plans of your own, from scratch or by copying a built-in one. Six are built in: full body, upper/lower, push/pull/legs, busy weeks, bands anywhere, no kit.
-- Four places: **My gym** (only your equipment), **Bands**, **No kit** (bodyweight, full length), and **Lazy** (five exercises, two sets, about 15 minutes, no anchor). All count the same towards your week.
+- Places: **My gym** (only your equipment), **Mix**, **Bands**, **At home** (bodyweight and what's in the house), **Just my body** (nothing else at all), and the **15-minute session** (five exercises, two sets, no anchor). All count the same towards your week.
 - Bodyweight ladders from the easiest version to the hardest, such as wall push-up to archer push-up, or sit to stand to pistol squat.
-- Swaps with a reason: busy (today only), not here (remembered), hurts (gentler options, two weeks off), fancy a change.
+- Swaps with a reason: busy (today only), not here (remembered), hurts (skip it first, two weeks off; anything offered is no harder and leans on the sore part less), fancy a change.
 - Every set logged with weight or band, reps and reps left. Rest timer. Plates drawn for the bar. Warm-up sets.
 
 ### How it progresses
@@ -71,7 +71,7 @@ What the advice leans on, and what it doesn't claim:
 - The lower back routine is for stiffness, and says when to see a GP or physio.
 
 ### Recovery
-Each hard set adds to a muscle's load; helper muscles count for less, and failure for more. Hours to recover = 24 + 6.5 × load, up to 96. That gives about two days after three hard sets and three after seven, in line with [one set of studies](https://pubmed.ncbi.nlm.nih.gov/12741861/) that tested recovery each day, and with [others](https://pubmed.ncbi.nlm.nih.gov/28965198/) finding that failure adds a day or two. Runs, rides and sports count too. It's loose on purpose: tapping "still sore" or "feels fine" overrules it until you next train that muscle.
+Each hard set adds to a muscle's load; helper muscles count for less, and failure for more. Hours to recover = 24 + 6.5 × load, up to 96. That gives about two days after three hard sets and three after seven, in line with [one set of studies](https://pubmed.ncbi.nlm.nih.gov/12741861/) that tested recovery each day, and with [others](https://pubmed.ncbi.nlm.nih.gov/28965198/) finding that failure adds a day or two. Runs, rides and sports count too. It's loose on purpose: tapping "still sore" or "feels fine" overrules it until you next train that muscle, and answers over time shift that muscle's estimate. It's always called an estimate.
 
 ### Cardio
 Eighteen kinds or your own, with time, distance, effort, calories and heart rate, and a timer. Weekly active minutes against the advised 150, with hard minutes counted twice. It only puts a plate on the bar if you ask it to.
@@ -82,30 +82,39 @@ Eighteen kinds or your own, with time, distance, effort, calories and heart rate
 - New bests, and how often you felt better afterwards.
 
 ### Reminders
-Twenty-one kinds, plus your own.
+Forty-two kinds, plus your own. New installs start with "A few".
 
 | Group | Kinds |
 | --- | --- |
 | Training | Training time, pack your kit, still time today, rest timer, workout left open, week nearly over, new bests, rest days, muscles ready again, cardio, stretch, welcome back |
 | Food and body | Water, log food, weigh-in, stand and move |
-| Mind | Study time, breathing break, wind down |
-| Looking after things | Weekly recap, backup |
+| Mind | Study time and getting ready for it, your best window, topics to go over, unfinished topics, meditation, breathing break, a calm moment, mood check-in, morning intention, evening look back, empty your head, sleep log, bedtime, night sounds, reset between things, back to a programme, screen break, wind down, the week in Mind, milestones |
+| Looking after things | Weekly recap, backup, rewards |
 
 Rules:
 1. Nothing is sent for something you've already done.
 2. Water, moving and other automatic ones respect quiet hours. A time you set yourself still rings.
-3. There's a daily cap. The least useful go first. Your own and the rest timer don't count.
+3. There's a daily cap, and each area has its own allowance within it. Re-planning during the day can't add to what's already gone off. The least useful go first. Your own and the rest timer don't count.
 4. "Welcome back" is sent at 5, 10 and 20 days, then stops.
-5. Buttons do the job: start, 15-minute version, add 250 ml, breathe, or remind me in 30 minutes. On Android, a button also opens the app.
+5. Buttons do the job: start, 15-minute version, add 250 ml, breathe, 10 minutes later, tonight, or skip today. On Android, a button also opens the app.
+
+6. The words on a notification don't give away subjects, moods or anything written, unless you switch details on.
+7. Nothing lands inside a study block, including the later rounds of a Pomodoro set.
 
 Reminders are planned seven days ahead ("welcome back" up to 20), so they stop if the app isn't opened for a week.
 
 ### Mind
-- **Breathe:** five breathing patterns with a loop to follow, and four meditations with on-screen lines that can be read aloud. Either can have a background sound, which fades out at the end.
+- **Home:** a five-point check-in, one suggestion that follows from it and the time of day, the areas below, and the week so far.
+- **Breathe:** five breathing patterns with a loop to follow, a builder with sensible limits, and 25 meditations in seven themes with on-screen lines. Guidance can be spoken, chimed or felt, and more or less frequent. Eyes-closed mode blacks the screen. A plain timer rings bells. Programmes of 7 and 30 days count days done, not days in a row. Sleep sessions end in silence.
+- **Planning study:** subjects with a colour and a weekly goal; exams with a topic list, split into learning, testing and a light last stretch; an optional timetable. Topics are recalled after a block and come back after 1, 3, 7, 14, 30 and 60 days, sooner if it went badly. A year map, time by subject, and which sounds went with finished blocks.
+- **Sleep:** logged once a day. Shows length, how steady bed and wake times are, and quality. Night mode dims the app, sounds fade out, and morning sounds rise over ten minutes while the app is open.
+- **Routines:** breathing, meditation, focus, movement, writing, recall and sound, in any order, run as one. Each part is logged as if it had been done alone.
+- **Report:** compares days with and without something, only once there are enough of each, and says "tends to", never "because".
+- **Low spells:** several low check-ins in a row, or a rough one, shows UK helplines. It never diagnoses.
 - **Study:** name one thing, then pick one block (5, 15, 25 or 50 minutes, or "until I stop") or a **Pomodoro** set (three presets, or your own numbers) that moves on by itself. A weight plate gets used up as time passes. Park stray thoughts for later. Breaks suggest something physical. Time is logged by day.
 - **Shutting out distractions:** nothing, reminders only, or **deep focus** (below).
 - **Focus music:** eleven original pieces played by recorded instruments, grouped by vibe: mellow (lo-fi, piano, acoustic guitar, ambient), upbeat (disco funk, marimba, synthwave, film strings) and high energy (house, techno, drum and bass). A calm one, Floating, is for winding down. Each has two chapters of music in two layers, arranged live: sections build, thin out and change every few bars, and the chapter changes about every three minutes. **Energy** (calm, steady, full) sets how much happens. All but Floating carry an adjustable **focus pulse**: about 16 times a second, on the beat, only between 200 Hz and 1 kHz.
-- **Sounds:** twelve more, from brown noise to singing bowls, generated on the device. Mix any of them, with a fade-out timer. On Android they keep playing with the screen off.
+- **Sounds:** twenty more, from brown noise to a stream with birds, generated on the device. Mix any of them, name and keep the mixes, set music, sounds and voice apart, with a fade-out timer. Six full-screen scenes are drawn live. On Android they keep playing with the screen off.
 
 #### Deep focus
 
@@ -154,10 +163,14 @@ The aim is to make opening the app feel good, many times a day, without pushing 
 - **Lifting:** looks at 12 weeks. Each session's best set is scored as weight × (1 + reps / 30), only ever against the same lift. *Going up*: more weight or a better score in one of the last two sessions. *Stalled*: three or more sessions and 14 days without. *Slipping*: two in a row over 5% down at no more weight. Lighter weeks don't count, and a break of three weeks (or two with no training) is "building back".
 - **Backing off** is suggested after six full weeks, or when 30% of regular lifts slip (two at least) or half stall (three at least); never within two weeks of the last one. The evidence is mixed: [a 9-week trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/) with a week off halfway found the same growth and slightly less strength. [Adding reps or adding weight](https://pmc.ncbi.nlm.nih.gov/articles/PMC9528903/) did about as well as each other.
 - **Studying:** four blocks of one length seen through with two drifts at most suggests the next length up; three of four cut short suggests the next one down.
+- The estimate only counts food logged between the weigh-ins it uses. Weight goes up only when every planned set is logged with its effort.
+- **Your week:** training, movement, study, sleep, mood and food on one page, with one thing to try next. No score.
 - Weight trend, tape measurements, sets for each muscle and a chart for each exercise.
 
 ## Next
 - Google Drive or Dropbox sign-in on the phone. Needs an app key that only you can register.
+
+- The morning sounds only play while the app is open. Ringing with it closed needs a full alarm on Android.
 
 ## Not planned
 Camera form checks, AR anchor overlay, smart scales and voice-only logging. Each is a project of its own and none helps you train this month.
@@ -177,4 +190,8 @@ Camera form checks, AR anchor overlay, smart scales and voice-only logging. Each
 - The focus pulse is measurably there, and its strength setting changes it.
 - No reminder except your own lands inside a study block when they're held.
 - In deep focus, an unapproved app or site is held, an approved one isn't, and everything opens again afterwards. Nothing typed into an open page is lost.
+- A locked backup shows nothing without its password, and a deleted entry's words are gone from the next backup.
+- Saving a backup never changes when you last synced.
+- With "It hurts", nothing harder than what hurt is ever offered.
+- A session for sleep makes no sound, buzz or chime at the end.
 - No screen scrolls sideways at 320 pixels wide.

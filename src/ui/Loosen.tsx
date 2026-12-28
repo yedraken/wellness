@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { daysBetween, dayKey, niceDay } from '../core/dates';
-import { ABOUT, checkDue, GEAR, GOALS, hasGear, helped, loosen, loosenMins, PARTS, STAGES, stageOf, totalOf, WAYS, type Goal, type Len } from '../core/loosen';
+import { ABOUT, checkDue, GEAR, GOALS, hasGear, helped, loosen, loosenMins, PARTS, routinesHelped, sureness, STAGES, stageOf, totalOf, WAYS, type Goal, type Len } from '../core/loosen';
 import { areaName, AREAS, stretch, TESTS, yours, type Area, type StretchLog } from '../core/stretch';
 import { LENGTHS, lengthOf } from '../core/types';
 import { activeGoal, gear, routineFor, startGoal } from '../app/stretch';
@@ -74,7 +74,7 @@ export function LoosenPage({ area, go }: { area: string; go: (r: string) => void
           <GearPicker />
         </section>
         <div className="min-w-0">
-          {best.length > 0 && <Section title="What works for you"><ul className="rows border-y border-line">{best.map((t) => <li key={t.id} className="py-2 flex items-center gap-3"><Thumb e={pic(t.id)} size={56} /><span className="flex-1 font-medium">{stretch(t.id).name}</span><span className="text-soft shrink-0">{Math.round(t.drop * 10) / 10} looser</span></li>)}</ul><p className="text-soft text-[0.9375rem] mt-2">Average drop in your rating, in sessions with each one.</p></Section>}
+          {best.length > 0 && <Section title="What works for you"><ul className="rows border-y border-line">{best.map((t) => <li key={t.id} className="py-2 flex items-center gap-3"><Thumb e={pic(t.id)} size={56} /><span className="flex-1 min-w-0"><span className="block font-medium">{stretch(t.id).name}</span><span className="block text-soft text-[0.9375rem]">{sureness(t.rated)}, from {t.rated} sessions</span></span><span className="text-soft shrink-0">{Math.round(t.drop * 10) / 10} looser</span></li>)}</ul><p className="text-soft text-[0.9375rem] mt-2">Average drop in your rating, out of ten, in sessions with each one. Others in the same session will have helped too, so it gets surer the more you mix them up.</p></Section>}
           <Section title="Why it gets tight"><p>{about.why}</p></Section>
           <Section title="Stop it coming back"><p>{about.day}</p><p className="text-soft mt-2">Feeling tight doesn’t always mean a muscle is short. It can just be tired, weak or fed up of one position, which is why this moves and strengthens it too.</p></Section>
           <Section title="Get it checked"><p>{about.see ? `If ${about.see}. Otherwise see a GP or physio if it isn’t better after a few weeks.` : 'If it’s sharp, swollen, numb, came on suddenly, or isn’t better after a few weeks.'}</p></Section>
@@ -123,6 +123,12 @@ export function Goals({ go }: { go: (r: string) => void }) {
       <section><h2 className="wide text-[1.5rem] mb-1">Measure yourself</h2><Checks /></section>
     </div>
   );
+}
+/** Which routines leave you looser, and how much there is to go on. */
+export function WhatHelps() {
+  const l = routinesHelped(useStore().list('stretch'));
+  if (!l.length) return null;
+  return <><h3 className="h-sec mt-7 mb-1">What’s been helping</h3><ul className="rows border-y border-line">{l.slice(0, 6).map((x) => <li key={x.name} className="py-2.5 flex items-baseline justify-between gap-3"><span className="min-w-0"><span className="block font-medium">{x.name}</span><span className="block text-soft text-[0.9375rem]">{sureness(x.n)}, from {x.n} rated session{x.n === 1 ? '' : 's'}</span></span><span className="text-right shrink-0">Looser {x.looser} of {x.n}{x.drop !== null && <span className="block text-soft text-[0.9375rem]">{x.drop > 0 ? `${x.drop} points on average` : 'No change on average'}</span>}</span></li>)}</ul><p className="text-soft text-[0.9375rem] mt-2">Straight after is when you feel loosest. For whether it lasts, measure yourself every couple of weeks under Goals.</p></>;
 }
 export function GoalDone() {
   useStore();

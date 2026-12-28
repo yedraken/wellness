@@ -6,7 +6,7 @@ import { ALL_EQUIPMENT, DEFAULT_GYM, GYM_PRESETS, HOUSE, readGym } from '../src/
 import { allExercises, exercise, EXERCISES, setOwnExercises } from '../src/core/exercises';
 import { gymFor, nextLoad } from '../src/core/loads';
 import { parseDoc, toDoc } from '../src/core/merge';
-import { intake, needs, targetFor } from '../src/core/needs';
+import { dayFood, intake, needs, targetFor } from '../src/core/needs';
 import { applyPreset, planNotifications, type NotifyContext } from '../src/core/notify';
 import { allPlans, defaultSlot, estMinutes, plan, PLANS, planDayName, sessionName, setOwnPlans, type Plan } from '../src/core/plans';
 import { hoursFor, recovery } from '../src/core/recover';
@@ -166,8 +166,20 @@ describe('what you burn', () => {
     expect(targetFor(2500, 'hold')).toBe(2500); expect(targetFor(2500, 'lose')).toBe(2150); expect(targetFor(4000, 'lose')).toBe(3500); expect(targetFor(2500, 'gain')).toBe(2750); expect(targetFor(4000, 'gain')).toBe(4300); expect(targetFor(1650, 'lose')).toBe(null);
   });
   it('adds up meals or uses the day’s total, whichever you use', () => {
-    expect(intake([{ day: T, kcal: 2000 }], [{ day: T, name: 'a', kcal: 300 }, { day: T, name: 'b', kcal: 400 }], 'meals').get(T)).toBe(700);
-    expect(intake([{ day: T, kcal: 2000 }], [{ day: T, name: 'a', kcal: 300 }], 'total').get(T)).toBe(2000);
+    const Y = addDays(T, -1), foods = [{ day: T, name: 'a', kcal: 300, updatedAt: 5 }, { day: T, name: 'b', kcal: 400, protein: 20, updatedAt: 9 }];
+    expect(dayFood([], foods).get(T)).toEqual({ from: 'foods', kcal: 700, protein: 20 });
+    // A day logged one way is still there when the other way's switched on.
+    const both = intake([{ day: Y, kcal: 2549, protein: 161 }], foods); expect([both.get(Y), both.get(T)]).toEqual([2549, 700]);
+    // Both on one day: whichever was touched last.
+    expect(intake([{ day: T, kcal: 2000, updatedAt: 6 }], foods).get(T)).toBe(700); expect(intake([{ day: T, kcal: 2000, updatedAt: 10 }], foods).get(T)).toBe(2000);
+    expect(dayFood([{ day: T, protein: 90 }], []).get(T)).toEqual({ from: 'total', kcal: undefined, protein: 90 });
+  });
+  it('only uses food eaten between the first and last weigh-in', () => {
+    const body = [30, 25, 20, 15].map((n) => ({ day: addDays(T, -n), kg: 80 })), eaten = new Map<string, number>();
+    for (let i = 1; i <= 40; i++) eaten.set(addDays(T, -i), i > 15 && i <= 30 ? 2400 : 4000); // very different either side
+    const r = needs(body, eaten, T); expect(r.state === 'ok' && [r.kcal, r.food]).toEqual([2400, 15]);
+    // Ten days logged, none of them while there were weigh-ins to compare with.
+    expect(needs(body, new Map(Array.from({ length: 12 }, (_, i) => [addDays(T, -i - 1), 2400] as const)), T)).toMatchObject({ state: 'waiting', food: 0 });
   });
 });
 

@@ -38,13 +38,14 @@ export const PATTERNS: { id: Pattern; name: string }[] = [
 /** How the load works, which decides how it progresses. */
 export type LoadKind = 'barbell' | 'dumbbell' | 'machine' | 'band' | 'bodyweight' | 'time';
 
-export type Place = 'gym' | 'mix' | 'bands' | 'none' | 'lazy';
+export type Place = 'gym' | 'mix' | 'bands' | 'none' | 'body' | 'lazy';
 export const PLACES: { id: Place; name: string; hint: string }[] = [
   { id: 'gym', name: 'My gym', hint: 'Uses the kit your gym has' },
   { id: 'mix', name: 'Mix', hint: 'Your kit and your bands together, often in the same exercise' },
   { id: 'bands', name: 'Bands', hint: 'Your bands, plus what’s in the house' },
-  { id: 'none', name: 'No kit', hint: 'Your body, plus what’s in the house' },
-  { id: 'lazy', name: 'Lazy', hint: 'About 15 minutes, nothing to set up' },
+  { id: 'none', name: 'At home', hint: 'No gym kit: your body, plus what’s in the house' },
+  { id: 'body', name: 'Just my body', hint: 'Nothing at all: no bands, no furniture, no rucksack' },
+  { id: 'lazy', name: '15-minute session', hint: 'For low-energy days. Two easy sets of five things, nothing to set up' },
 ];
 
 /** The same workout, three sizes. Saved as `energy`, which is what the choice used to be called. */
@@ -53,6 +54,11 @@ export const LENGTHS: { id: 1 | 2 | 3; name: string; hint: string }[] = [
   { id: 2, name: 'Normal', hint: 'The plan as it’s written' },
   { id: 3, name: 'Long', hint: 'An extra set on your two big lifts, and two more exercises for what got the least' },
 ];
+
+/** Nothing to lift but yourself, or yourself and the house. */
+export const isBare = (p: Place) => p === 'none' || p === 'body';
+/** Away from the gym, where light kit has to be made hard. */
+export const isHome = (p: Place) => p === 'bands' || isBare(p);
 
 /** Another device can be on a newer version, with places and lengths this one has never heard of. */
 export const placeOf = (id?: string) => PLACES.find((p) => p.id === id) ?? PLACES[0];
@@ -135,6 +141,8 @@ export interface SlotLog {
   /** Your own note about this exercise on the day. */
   note?: string;
   skipped?: boolean;
+  /** How many sets were planned, when you finished with some of them undone. */
+  planned?: number;
 }
 
 export interface Session {
@@ -225,19 +233,45 @@ export interface Profile {
   bar?: string;
   /** Levels, bags, streaks and challenges are switched off. */
   noRewards?: boolean;
+  /** What you mainly came for. Decides what the app sets up, and what's at the top of Today. */
+  main?: 'train' | 'flex' | 'study' | 'food';
+  /** Cards on Today, in order. Ones that aren't listed are hidden. */
+  cards?: string[];
+  /** When you'd like to sleep. Weekend times are for Friday and Saturday nights, and the mornings after. */
+  sleep?: { bed: string; wake: string; bedWeekend?: string; wakeWeekend?: string };
+  /** How your study week is laid out: which days, from when, and how much. */
+  timetable?: { on: boolean; days: number[]; time: string; mins: number; block: number };
+  /** The meditation programme you're on. */
+  programme?: { id: string; start: string };
 }
 
 export interface Body { day: string; kg?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number }
 export interface Fuel { day: string; kcal?: number; protein?: number }
 export interface Meal { day: string; name: string; kcal: number; protein?: number }
 export interface Water { day: string; ml: number }
-export interface Mind { day: string; what: string; secs: number; before?: number; after?: number }
-export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean; /** The length you set, if you set one. */ mins?: number; early?: boolean; /** Deep focus was on, and how often you drifted. */ deep?: boolean; strays?: number }
+export interface Mind { day: string; what: string; secs: number; before?: number; after?: number; /** Which programme this was a day of. */ prog?: string }
+export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean; /** The length you set, if you set one. */ mins?: number; early?: boolean; /** Deep focus was on, and how often you drifted. */ deep?: boolean; strays?: number; subject?: string; topic?: string; /** What was playing when it started. An empty string is silence. */ sound?: string; /** Whether you said the sound helped. */ helped?: -1 | 0 | 1 }
 /** Something that popped up while studying, parked for later. */
 export interface Thought { day: string; text: string }
 export interface Cardio { day: string; start: number; what: string; mins: number; km?: number; effort?: 1 | 2 | 3; kcal?: number; bpm?: number; note?: string; /** What it worked, when you said so. */ main?: Muscle[]; help?: Muscle[] }
-/** How a muscle feels, when you'd rather overrule the estimate. */
-export interface Sore { muscle: Muscle; feel: 'sore' | 'fine'; at: number }
+/** How a muscle feels, when you'd rather overrule the estimate. `pace` is what that's taught the app: over 1 means it takes you longer than usual. */
+export interface Sore { muscle: Muscle; feel: 'sore' | 'fine'; at: number; pace?: number; /** The pace before this answer, so taking it back takes that back too. */ was?: number }
+
+// ── Mind
+/** A check-in: 1 is rough, 5 is great. */
+export interface MoodLog { day: string; at: number; v: number }
+export type JournalSort = 'free' | 'evening' | 'good' | 'dump' | 'intention';
+export interface Journal { day: string; at: number; sort: JournalSort; text: string; prompt?: string; /** For an intention: you did it. */ done?: boolean }
+export interface Subject { name: string; colour: string; /** Minutes. */ daily?: number; weekly?: number; /** Websites that stay open while you study this. Not set means the usual ones. */ sites?: string[] }
+export interface Exam { subject: string; name: string; day: string }
+/** Something to learn, and when it's due another look. No `due` means it hasn't been started. */
+export interface Topic { subject?: string; name: string; made: string; stage: number; due?: string; last?: string; times: number }
+export interface Recall { day: string; at: number; text: string; subject?: string; topic?: string }
+/** The night before `day`. */
+export interface SleepLog { day: string; bed: string; up: string; quality?: number; note?: string }
+export interface OwnMix { name: string; mix: import('./sounds').Mix; made: number }
+/** Seconds in, held, out, held. */
+export interface OwnBreath { name: string; secs: [number, number, number, number]; mins: number; made: number }
 export interface Checkin { day: string; place: Place; energy: 1 | 2 | 3 }
 
 export interface KindMap {
@@ -261,6 +295,16 @@ export interface KindMap {
   routine: import('./stretch').Routine;
   visit: import('./rewards').Visit;
   bag: import('./rewards').Bag;
+  mood: MoodLog;
+  journal: Journal;
+  subject: Subject;
+  exam: Exam;
+  topic: Topic;
+  recall: Recall;
+  sleep: SleepLog;
+  mix: OwnMix;
+  breath: OwnBreath;
+  chain: import('./chain').Chain;
 }
 export type Kind = keyof KindMap;
 

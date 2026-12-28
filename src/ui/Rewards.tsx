@@ -41,15 +41,15 @@ export function RewardStrip({ go }: { go: (r: string) => void }) {
   if (profile.noRewards) return null;
   const done = r.challenges.filter((c) => c.done).length, b = r.ready[0];
   return (
-    <section aria-label="Rewards" className="floor border-t border-line px-4 pc:px-8 py-3">
-      <div className="max-w-6xl flex items-center gap-3 pc:gap-5 flex-wrap">
-        <button className="flex items-center gap-3 text-left basis-full pc:basis-0 pc:flex-1 min-h-14 rounded-lg" onClick={() => go('/rewards')}>
+    <section aria-label="Rewards and challenges" className="floor rounded-md px-4 py-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <button className="flex items-center gap-3 text-left basis-full min-h-14 rounded-lg" onClick={() => go('/rewards')}>
           <LevelPlate r={r} size={56} />
           <span className="min-w-0"><span className="block font-semibold">{r.run.days > 1 ? `${r.run.days} days in a row` : r.level.rank}</span><span className="block text-soft text-[0.9375rem]">{r.swept ? 'All three challenges done' : `${done} of 3 challenges done`}. {r.level.need - r.level.into} chalk to level {r.level.level + 1}.</span></span>
-          <ChevronRight size={20} className="text-soft shrink-0 ml-auto pc:ml-2" aria-hidden="true" />
+          <ChevronRight size={20} className="text-soft shrink-0 ml-auto" aria-hidden="true" />
         </button>
-        {b ? <button className="btn !px-3 w-full pc:w-auto pc:min-w-72 !justify-start !border-yellow" onClick={() => { wakeSound(); setOpen(true); }}><span className="bag-wiggle"><BagArt size={46} /></span><span className="text-left"><span className="block">Open your {b.name.toLowerCase()}</span><span className="block text-soft font-normal text-[0.875rem]">{r.ready.length > 1 ? `and ${many(r.ready.length - 1, 'more bag')}` : b.why}</span></span></button>
-          : <p className="text-soft text-[0.9375rem] pc:min-w-56 pc:text-right">Next bag in {wait(r.next - Date.now())}</p>}
+        {b ? <button className="btn !px-3 w-full !justify-start !border-yellow" onClick={() => { wakeSound(); setOpen(true); }}><span className="bag-wiggle"><BagArt size={46} /></span><span className="text-left"><span className="block">Open your {b.name.toLowerCase()}</span><span className="block text-soft font-normal text-[0.875rem]">{r.ready.length > 1 ? `and ${many(r.ready.length - 1, 'more bag')}` : b.why}</span></span></button>
+          : <p className="text-soft text-[0.9375rem]">Next bag in {wait(r.next - Date.now())}</p>}
       </div>
       {open && <BagDialog onClose={() => setOpen(false)} />}
     </section>
@@ -101,7 +101,7 @@ const Chalk = ({ n }: { n: number }) => <svg viewBox="0 0 160 130" width="200" a
 
 /** Small well-dones that float by. They wait while you're in the middle of something. */
 export function Cheers({ top, sub }: { top: string; sub?: string }) {
-  const all = useCheers(), off = useStore().profile.noRewards, study = useStudy(), busy = ['/session', '/flow'].includes(top) || (top === '/breathe' && !!sub) || study?.phase === 'focus';
+  const all = useCheers(), off = useStore().profile.noRewards, study = useStudy(), busy = ['/session', '/flow', '/routine', '/sleep', '/scene'].includes(top) || (top === '/breathe' && !!sub) || study?.phase === 'focus';
   const c = busy || off ? undefined : all[0];
   useEffect(() => { if (!c) return; const t = setTimeout(() => heard(c.key), c.big ? 4200 : c.kind === 'chalk' ? 1700 : 2900); return () => clearTimeout(t); }, [c]);
   if (!c) return null;

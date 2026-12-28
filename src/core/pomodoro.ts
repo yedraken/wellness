@@ -23,3 +23,16 @@ export function schedule(phase: 'focus' | 'break', round: number, ends: number, 
   }
   return out;
 }
+/** The bits of a study session that say when it's running. */
+export interface Running { phase: Phase; since: number | null; ends: number | null; started: number; round: number; rounds: Rounds | null }
+/** Every stretch of focus from now to the end of the set, so breaks open up and rounds close again with nobody watching. */
+export function focusRounds(r: Running | null): [number, number][] {
+  if (!r?.since || (r.phase !== 'focus' && r.phase !== 'break')) return [];
+  const now: [number, number][] = r.phase === 'focus' ? [[r.since, r.ends ?? r.started + 3 * 3_600_000]] : []; // open-ended lets go after three hours, in case you forget
+  return [...now, ...(r.rounds?.auto && r.ends ? schedule(r.phase, r.round, r.ends, r.rounds).filter((x) => x.into === 'focus').map((x): [number, number] => [x.at, x.at + x.mins * 60_000]) : [])];
+}
+/** The middle of each break still to come, for breaks long enough to have one. */
+export function breakMiddles(r: Running | null): number[] {
+  if (!r?.since || !r.ends || !r.rounds?.auto || (r.phase !== 'focus' && r.phase !== 'break')) return [];
+  return schedule(r.phase, r.round, r.ends, r.rounds).filter((x) => x.into === 'break' && x.mins >= 3).map((x) => x.at + (x.mins * 60_000) / 2);
+}

@@ -2,10 +2,11 @@ import Dexie, { type Table } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_BANDS, DEFAULT_GYM, readGym } from '../core/equipment';
 import { setOwnExercises } from '../core/exercises';
-import { merge, sameRecords } from '../core/merge';
-import { applyPreset, catchUp, type NotifySettings } from '../core/notify';
+import { merge, sameRecords, scrub } from '../core/merge';
+import { applyPreset, catchUp, oldDefault, type NotifySettings } from '../core/notify';
 import { setOwnPlans, type Plan } from '../core/plans';
 import { sampleRecords } from '../core/sample';
+import { setOwnMixes } from '../core/sounds';
 import { withCardio } from '../core/stats';
 import type { Exercise, ExPref, Kind, KindMap, Profile, Rec, Session } from '../core/types';
 import { isPreview, local } from './platform';
@@ -36,8 +37,11 @@ export async function openStore(): Promise<void> {
   try {
     db = new DB();
     const all = await db.records.toArray();
-    const left = local.get<Rec[] | null>('pending', null) ?? [], full = left.length ? merge(all, left) : all;
+    const left = local.get<Rec[] | null>('pending', null) ?? [], full = left.length ? merge(all, left) : all.map(scrub);
     recs = new Map(full.map((r) => [r.id, r]));
+    // Entries deleted before 1.10 still had their contents.
+    const old = all.filter((r) => r.deleted && recs.get(r.id) !== r).map((r) => recs.get(r.id)!);
+    if (old.length) await db.records.bulkPut(old);
     clock = full.reduce((a, r) => Math.max(a, r.updatedAt), 0);
     if (left.length) { await db.records.bulkPut(left.map((r) => recs.get(r.id)!)); local.set('pending', null); }
     void navigator.storage?.persist?.().catch(() => false);
@@ -66,18 +70,21 @@ export function put<K extends Kind>(id: string, kind: K, data: KindMap[K]): void
   void save([r]);
   emit(true);
 }
+const binned = new Map<string, Rec['data']>();
 export function remove(id: string): void {
   const r = recs.get(id);
   if (!r) return;
-  const t = { ...r, updatedAt: stamp(), deleted: true };
+  // Kept in memory for as long as the app's open, so Undo works. What's saved is only that it's gone.
+  if (!r.deleted) binned.set(id, r.data);
+  const t = scrub({ ...r, updatedAt: stamp(), deleted: true });
   recs.set(id, t);
   if (!sample) { pending.set(id, t); note(); }
   void save([t]);
   emit(true);
 }
 export function restore(id: string): void {
-  const r = recs.get(id);
-  if (r) put(id, r.kind, r.data);
+  const r = recs.get(id), data = binned.get(id);
+  if (r && data) { binned.delete(id); put(id, r.kind, data); }
 }
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 export const allRecords = () => [...recs.values()];
@@ -93,7 +100,7 @@ export async function mergeIn(other: Rec[]): Promise<boolean> {
   return true;
 }
 export async function eraseAll(): Promise<void> {
-  recs = new Map();
+  recs = new Map(); binned.clear();
   if (!sample) { pending.clear(); note(); }
   if (db && !sample) await db.records.clear();
   emit(false);
@@ -121,12 +128,13 @@ export function state(): State {
   const list = <K extends Kind>(k: K) => live.filter((r) => r.kind === k).map((r) => ({ ...(r.data as KindMap[K]), id: r.id, updatedAt: r.updatedAt }));
   const raw = recs.get('profile')?.data as Partial<Profile> | undefined;
   const n = recs.get('notify')?.data as NotifySettings | undefined;
-  const base = applyPreset('plenty');
+  const base = raw?.setupDone && !raw.main ? oldDefault() : applyPreset('few'); // only the newer first screen saves "main"
   const sessions = list('session').sort((a, b) => b.start - a.start);
   const dead = [...recs.values()].filter((r) => r.deleted);
   const named = <T,>(l: Rec[]) => l.map((r) => ({ ...r.data, id: r.id }) as T);
   setOwnExercises(named<Exercise>(live.filter((r) => r.kind === 'exercise')), named<Exercise>(dead.filter((r) => r.kind === 'exercise')));
   setOwnPlans(named<Plan>(live.filter((r) => r.kind === 'plan')), named<Plan>(dead.filter((r) => r.kind === 'plan')));
+  setOwnMixes(list('mix'));
   const profile = { ...DEFAULT_PROFILE, ...raw, gym: readGym(raw?.gym), gyms: (raw?.gyms ?? []).map((g) => ({ ...g, gym: readGym(g.gym) })) };
   return (cached = {
     profile, training: withCardio(sessions, list('cardio'), profile),

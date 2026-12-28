@@ -1,6 +1,8 @@
 import { registerPlugin } from '@capacitor/core';
 import Dexie from 'dexie';
 import { mergeDevices, parseDoc, prune, sameRecords, settleSettings, toDoc, type Devices } from '../core/merge';
+import { dayKey } from '../core/dates';
+import { lock, readLocked, unlock } from '../core/secret';
 import type { Rec } from '../core/types';
 import { desk, looking, onLook } from './desk';
 import { isAndroid, local, saveFile } from './platform';
@@ -8,12 +10,16 @@ import { allRecords, isSample, mergeIn, onWrite, uid } from './store';
 
 export const FILE = 'wellness-sync.json';
 export interface SyncState { busy: boolean; last: number | null; error: string | null; note: string | null }
-let st: SyncState = { busy: false, last: local.get<number | null>('lastBackup', null), error: null, note: null };
+let st: SyncState = { busy: false, last: local.get<number | null>('lastSync', null), error: null, note: null };
 const subs = new Set<() => void>();
 export const syncState = () => st;
 export const onSync = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const set = (x: Partial<SyncState>) => { st = { ...st, ...x }; subs.forEach((f) => f()); };
-const ok = () => { const t = Date.now(); local.set('lastBackup', t); set({ last: t, error: null }); };
+/** A sync and a saved file are different things: one says your devices match, the other that there's a copy somewhere else. */
+const ok = () => { const t = Date.now(); local.set('lastSync', t); set({ last: t, error: null }); };
+export const lastSaved = () => local.get<number | null>('lastBackup', null);
+/** The last time everything was safe somewhere other than here, however it got there. */
+export const lastSafe = (): number | null => Math.max(lastSaved() ?? 0, local.get<number | null>('lastSync', null) ?? 0) || null;
 
 // ── What every way of syncing shares
 const DAY = 86_400_000;
@@ -266,13 +272,18 @@ export function startSync() {
   void syncNow();
 }
 
-export async function exportBackup() {
-  await saveFile(`wellness-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(toDoc(allRecords())), 'application/json');
-  if (!isSample()) ok();
+/** Saves everything to one file, locked if you give it a password. This isn't a sync, so it says nothing about your other devices. */
+export async function exportBackup(password = '') {
+  const now = Date.now(), doc = toDoc(allRecords(), now);
+  await saveFile(`wellness-backup-${dayKey(now)}${password ? '-locked' : ''}.json`, password ? await lock(doc, password) : JSON.stringify(doc), 'application/json');
+  if (!isSample()) { local.set('lastBackup', now); set({}); }
 }
-/** Adds to what's here; it never replaces newer entries. */
-export async function importBackup(f: File): Promise<string> {
-  const d = parseDoc(await f.text());
+/** Adds to what's here; it never replaces newer entries. Asks for the password only if the file needs one. */
+export async function importBackup(f: File, ask: () => Promise<string | null>): Promise<string | null> {
+  let text = await f.text();
+  const l = readLocked(text);
+  if (l) { const pw = await ask(); if (!pw) return null; text = await unlock(l, pw); }
+  const d = parseDoc(text);
   const changed = await mergeIn(d.records);
   return changed ? `Added ${d.records.filter((r) => !r.deleted).length} entries from the backup.` : 'Nothing new in that backup.';
 }

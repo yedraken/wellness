@@ -44,6 +44,9 @@ export const useCheers = () => useSyncExternalStore((f) => { subs.add(f); return
 export const holdCheers = (v: boolean) => { held = v; subs.forEach((f) => f()); };
 export const heard = (k: number) => { queue = queue.filter((c) => c.key !== k); subs.forEach((f) => f()); };
 
+/** For the end of a sleep session: whatever's earned waits, and nothing makes a sound. */
+let mute = false;
+export function quietly<T>(f: () => T): T { mute = true; try { return f(); } finally { mute = false; } }
 function compare(mine: boolean) {
   const a = before, r = (before = myRewards());
   if (!a || !mine || !rewardsOn()) return;
@@ -54,7 +57,7 @@ function compare(mine: boolean) {
   for (const t of r.trophies) if (t.have >= t.need && (a.trophies.find((x) => x.id === t.id)?.have ?? 0) < t.need) say({ kind: 'trophy', title: `Trophy: ${t.name}`, body: t.about });
   if (r.level.level > a.level.level) say({ kind: 'level', title: `Level ${r.level.level}`, body: r.level.rank === a.level.rank ? 'There’s a bag for you.' : `You’re now: ${r.level.rank.toLowerCase()}. There’s a bag for you.`, big: true });
   else if (more > 0 && !bag && !arrived) { say({ kind: 'chalk', title: `+${more} chalk` }); }
-  if (more > 0 && !bag) pop();
+  if (more > 0 && !bag && !mute) pop();
 }
 /** Opening the app is what counts, so starting quietly by the clock doesn't. */
 function visit() {

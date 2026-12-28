@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPreset, catchUp, hold, idFor, planNotifications, presetOf, type NotifyContext } from '../src/core/notify';
+import { ACTIONS, applyMind, applyPreset, catchUp, hold, holdDuring, idFor, MIND_LEVELS, mindLevelOf, MINDS, muteBudget, oldDefault, planNotifications, presetOf, seasonRule, SEASONS, TYPE_INFO, type MindContext, type NotifyContext, type NotifySettings } from '../src/core/notify';
+import { breakMiddles, focusRounds, POMODOROS } from '../src/core/pomodoro';
 import { addDays, dayKey } from '../src/core/dates';
 import { profile, session, T } from './fixtures';
 
@@ -31,9 +32,10 @@ describe('reminders', () => { // T is a Wednesday, a training day
     expect(on(planNotifications(ctx({ stretchDays: new Set([T]) })), 'stretch')).toHaveLength(0);
   });
   it('stops water at the target and just after a drink', () => {
-    expect(on(planNotifications(ctx({ waterToday: 2000 })), 'water')).toHaveLength(0);
-    const a = on(planNotifications(ctx()), 'water').length;
-    expect(on(planNotifications(ctx({ now: at('08:40'), waterToday: 250, lastDrink: at('08:39') })), 'water').length).toBe(a - 1);
+    const f = applyPreset('few'), settings = { ...f, cap: 99, budgets: {}, types: { ...f.types, water: { ...f.types.water, on: true } } };
+    expect(on(planNotifications(ctx({ settings, waterToday: 2000 })), 'water')).toHaveLength(0);
+    const a = on(planNotifications(ctx({ settings })), 'water').length;
+    expect(on(planNotifications(ctx({ settings, now: at('08:40'), waterToday: 250, lastDrink: at('08:39') })), 'water').length).toBe(a - 1);
   });
   it('skips food, breathing and weigh-ins already done', () => {
     const l = planNotifications(ctx({ fuelDays: new Set([T]), mindDays: new Set([T]), bodyDays: new Set(['2026-12-28']) }));
@@ -47,7 +49,7 @@ describe('reminders', () => { // T is a Wednesday, a training day
   it('holds automatic ones in quiet hours but keeps times you chose', () => {
     const s = applyPreset('all');
     s.types.water = { on: true, from: '05:00', to: '23:30', every: 60 };
-    const l = planNotifications(ctx({ now: at('00:01'), settings: { ...s, cap: 99 } }));
+    const l = planNotifications(ctx({ now: at('00:01'), settings: { ...s, cap: 99, budgets: {} } }));
     expect(on(l, 'water').every((n) => { const h = new Date(n.at).getHours(); return h >= 7 && h < 22; })).toBe(true);
     expect(on(l, 'winddown')).toHaveLength(1);
   });
@@ -124,4 +126,84 @@ describe('reward reminders', () => {
     expect(catchUp(old('few', 3)).types.bag.on).toBe(false); expect(presetOf(catchUp(old('all', 16)))).toBe('all');
     const mix = old('plenty', 9); mix.types.water = { ...mix.types.water, on: false }; expect(catchUp(mix).types.bag.on).toBe(true); expect(catchUp(mix).types.water.on).toBe(false);
   });
+});
+
+describe('mind reminders', () => {
+  const none: MindContext = { moodDays: new Set(), sleepDays: new Set(), eveningDays: new Set(), intentionDays: new Set(), dumpDays: new Set(), slots: [], due: [], carry: null, window: null, milestone: null, trainedAt: null, lastDay: null, breaks: [], programme: null, nightMix: null, chains: [] };
+  const open: NotifySettings = { ...applyPreset('all'), cap: 99, budgets: {} };
+  const of = (type: string, mind: Partial<MindContext> = {}, x: Partial<NotifyContext> = {}, d = T) => on(planNotifications(ctx({ settings: open, mind: { ...none, ...mind }, ...x })), type, d);
+  const hm = (n: { at: number }) => new Date(n.at).toTimeString().slice(0, 5);
+  it('has 42 kinds, each with a part of the app, somewhere in the order, and something to do', () => {
+    expect(TYPE_INFO).toHaveLength(42); expect(new Set(TYPE_INFO.map((t) => t.id)).size).toBe(42); expect(MINDS).toHaveLength(21);
+    for (const t of TYPE_INFO) expect(ACTIONS[t.id], t.id).toBeDefined();
+    for (const id of ['breathe', 'meditate', 'study', 'revision'] as const) expect(ACTIONS[id]).toEqual(['go', 'later', 'tonight', 'skip']);
+  });
+  it('starts quiet: three a day, with none of them about Mind', () => {
+    const s = applyPreset('few'); expect(s.cap).toBe(3); expect(MINDS.some((t) => s.types[t].on)).toBe(false);
+    for (let i = 0; i < 7; i++) expect(planNotifications(ctx({ settings: s, mind: { ...none, due: [T], carry: { task: 'x' } } })).filter((n) => dayKey(n.at) === addDays(T, i)).length).toBeLessThanOrEqual(3);
+  });
+  it('breathing and meditating don’t cancel each other, and several a day tick off one at a time', () => {
+    expect(of('breathe', {}, { mindDays: new Set([T]), breaths: 0, meditations: 1 })).toHaveLength(1); expect(of('meditate', {}, { mindDays: new Set([T]), breaths: 0, meditations: 1 })).toHaveLength(0);
+    const s = { ...open, types: { ...open.types, breathe: { on: true, time: '13:00', times: ['09:00', '18:00'] } } };
+    expect(of('breathe', {}, { settings: s }).map(hm)).toEqual(['09:00', '13:00', '18:00']); expect(of('breathe', {}, { settings: s, breaths: 1 }).map(hm)).toEqual(['13:00', '18:00']); expect(of('breathe', {}, { settings: s, breaths: 3 })).toHaveLength(0);
+    expect(of('breathe', {}, { settings: s, breaths: 3 }, addDays(T, 1))).toHaveLength(3);
+  });
+  it('follows your bedtime and wake-up time, across midnight too, until you pick a time', () => {
+    const p = profile({ sleep: { bed: '00:20', wake: '08:00', bedWeekend: '01:30', wakeWeekend: '10:00' } });
+    expect(hm(of('sleeplog', {}, { profile: p, now: at('00:30') })[0])).toBe('08:10'); const b = of('bedtime', {}, { profile: p }, T); expect(b.map(hm)).toEqual(['23:50']); // for the night that ends T + 1
+    expect(of('nightmix', {}, { profile: p }, addDays(T, 1)).map(hm)[0]).toBe('00:15'); // the small hours belong to the evening before
+    expect(of('winddown', {}, { profile: p })).toHaveLength(0); expect(of('bedtime')).toHaveLength(0); expect(of('winddown')).toHaveLength(1);
+    const mine = { ...open, types: { ...open.types, checkin: { on: true, time: '11:11', auto: false } } }; expect(hm(of('checkin', {}, { profile: p, settings: mine })[0])).toBe('11:11');
+    expect(hm(of('sleeplog', {}, { profile: p }, '2026-12-26')[0])).toBe('10:10');
+  });
+  it('knows your timetable, what’s due, and what you left', () => {
+    const slots = [{ day: T, time: '16:00', mins: 25, subject: 'Biology', topic: 'Osmosis' }, { day: T, time: '16:30', mins: 25, subject: 'Maths' }];
+    expect(of('studyprep', { slots }).map((n) => [hm(n), n.title])).toEqual([['15:50', 'Biology in 10 minutes'], ['16:20', 'Maths in 10 minutes']]); expect(of('study', { slots })).toHaveLength(0); expect(of('study')).toHaveLength(1);
+    expect(of('revision', { due: [T, addDays(T, 2)] })[0].title).toBe('A topic’s ready for another look'); expect(of('revision', { due: [T, addDays(T, 2)] }, {}, addDays(T, 2))[0].title).toBe('2 topics are ready for another look'); expect(of('revision')).toHaveLength(0);
+    expect(of('carry', { carry: { task: 'Past paper 3' } })[0].body).toContain('Past paper 3'); expect(of('carry', { carry: { task: 'x' } }, {}, addDays(T, 3))).toHaveLength(0);
+    expect(hm(of('window', { window: { from: 10, to: 12 } })[0])).toBe('10:00'); const smart = { ...open, types: { ...open.types, study: { ...open.types.study, smart: true } } }; expect(hm(of('study', { window: { from: 10, to: 12 } }, { settings: smart })[0])).toBe('10:00'); expect(of('window', { window: { from: 10, to: 12 } }, { settings: smart })).toHaveLength(0);
+    expect(of('milestone', { milestone: { hours: 5, day: T } })[0].title).toBe('5 hours this week'); expect(hm(of('calm', { trainedAt: at('18:00') })[0])).toBe('18:15');
+    expect([4, 10].map((n) => of('mindback', { lastDay: addDays(T, 1 - n) }, {}, addDays(T, 1)).length)).toEqual([1, 1]); expect(of('mindback', { lastDay: addDays(T, -6) })).toHaveLength(0);
+  });
+  it('gives nothing away unless you ask it to', () => {
+    const l = planNotifications(ctx({ settings: open, waterToday: 750, bests: { '2026-12-22': ['Bench press: 65 kg'] }, mind: { ...none, slots: [{ day: T, time: '16:00', mins: 25, subject: 'Biology', topic: 'Osmosis' }], carry: { task: 'Letter to the clinic' }, due: [T], milestone: { hours: 5, day: T } } }));
+    const plain = l.map((n) => `${(n.plain ?? n).title} ${(n.plain ?? n).body}`).join('|'); expect(plain).not.toMatch(/Biology|Osmosis|clinic|65 kg|0\.75|5 hours/); expect(l.map((n) => `${n.title} ${n.body}`).join('|')).toMatch(/Biology[^]*/);
+  });
+  it('keeps each part to its own allowance, and everything to the daily limit, counting what’s already gone off', () => {
+    const s = { ...applyPreset('all'), budgets: { training: 2, food: 3, mind: 4, rewards: 1 }, cap: 99 }, bud = new Map(TYPE_INFO.map((t) => [t.id as string, t.budget]));
+    const full: Partial<NotifyContext> = { settings: s, rewards: { days: 3, spares: 1, today: false, opened: [], left: 3, done: 0 }, mind: { ...none, due: [T], window: { from: 10, to: 12 } } };
+    const n: Record<string, number> = {}; planNotifications(ctx({ ...full, now: at('00:01') })).filter((x) => dayKey(x.at) === T).forEach((x) => { const b = bud.get(x.type)!; n[b] = (n[b] ?? 0) + 1; }); expect(n.mind).toBe(4); expect(n.food).toBe(3); expect(n.rewards).toBe(1); expect(n.training).toBeLessThanOrEqual(2);
+    // Coming back, and a workout left open, used to be sent on top of the limit.
+    const zero = { ...applyPreset('all'), cap: 0 }, l = planNotifications(ctx({ settings: zero, sessions: [session(addDays(T, -5), 'squat', ok), session(T, 'squat', ok, { status: 'active', lastTouch: at('07:55') })] })); expect(l).toEqual([]);
+    const sent = [1, 2, 3].map((i) => ({ key: `water:${T}:${i}`, at: at('07:00') + i, type: 'water' as const })); expect(planNotifications(ctx({ settings: { ...applyPreset('all'), cap: 3 }, sent })).filter((x) => dayKey(x.at) === T)).toEqual([]);
+    expect(planNotifications(ctx({ settings: { ...applyPreset('all'), cap: 5 }, sent })).filter((x) => dayKey(x.at) === T)).toHaveLength(2);
+  });
+  it('has a dial of its own that the three presets don’t mind', () => {
+    const s = applyPreset('few'); for (const l of MIND_LEVELS) { const m = applyMind(l.id, s); expect(mindLevelOf(m)).toBe(l.id); expect(presetOf(m)).toBe('few'); expect(m.cap).toBeGreaterThanOrEqual(l.budget); }
+    expect(applyMind('frequent', s).budgets!.mind).toBe(6); expect(applyMind('off', s).cap).toBe(3);
+  });
+  it('doesn’t switch 18 new things on for people who were already here', () => {
+    const old = (p: 'few' | 'plenty' | 'all') => { const s = applyPreset(p), types = Object.fromEntries(Object.entries(s.types).filter(([k]) => !MINDS.includes(k as never) || ['study', 'breathe', 'winddown'].includes(k))); return { types, quiet: s.quiet, cap: s.cap, custom: [] } as never as NotifySettings; };
+    expect(MINDS.filter((t) => catchUp(old('plenty')).types[t].on).sort()).toEqual(['bedtime', 'breathe', 'revision', 'studyprep']); expect(MINDS.some((t) => catchUp(old('few')).types[t].on)).toBe(false); expect(presetOf(catchUp(old('plenty')))).toBe('plenty');
+  });
+  it('changes with the season, and changes back', () => {
+    const s: NotifySettings = { ...open, season: { id: 'holiday', until: addDays(T, 2) }, custom: [{ id: 'c', title: 'Tablets', time: '09:15', days: [0, 1, 2, 3, 4, 5, 6], on: true }] }, l = planNotifications(ctx({ settings: s, mind: none }));
+    expect(new Set(l.filter((n) => dayKey(n.at) <= addDays(T, 2)).map((n) => n.type))).toEqual(new Set(['custom'])); expect(l.filter((n) => dayKey(n.at) === addDays(T, 3)).length).toBeGreaterThan(5);
+    const few: NotifySettings = { ...applyPreset('few'), season: { id: 'exam' } }; expect(on(planNotifications(ctx({ settings: few, mind: { ...none, due: [T] } })), 'revision')).toHaveLength(1);
+    const wk: NotifySettings = { ...open, weekend: true }, sat = '2026-12-26'; expect(of('intention', {}, { settings: wk }, sat)).toHaveLength(0); expect(of('intention', {}, { settings: wk })).toHaveLength(1); expect(planNotifications(ctx({ settings: wk, mind: none })).filter((n) => dayKey(n.at) === sat).every((n) => new Date(n.at).getHours() >= 9)).toBe(true);
+    const r = muteBudget(SEASONS.exam, 'food', true); expect(on(planNotifications(ctx({ settings: { ...open, season: { id: 'exam' }, seasons: { exam: r } } })), 'water')).toHaveLength(0); expect(seasonRule(open, 'exam')).toBe(SEASONS.exam); expect(muteBudget(r, 'food', false).mute).not.toContain('water');
+  });
+  it('leaves every focus round alone, not just the one you’re in, and lets breaks through', () => {
+    const run = { phase: 'focus' as const, since: at('09:00'), ends: at('09:25'), started: at('09:00'), round: 1, rounds: { ...POMODOROS[0].r, auto: true } }, r = focusRounds(run);
+    expect(r.map(([a, b]) => [hm({ at: a }), hm({ at: b })])).toEqual([['09:00', '09:25'], ['09:30', '09:55'], ['10:00', '10:25'], ['10:30', '10:55']]);
+    const n = (t: string) => ({ id: 1, key: t, type: 'water' as const, at: at(t), title: '', body: '', route: '/' }); expect(holdDuring(['09:10', '09:28', '09:40', '10:12', '10:50', '11:00'].map(n), r).map((x) => x.key)).toEqual(['09:28', '11:00']);
+    expect(breakMiddles(run).map((t) => hm({ at: t }))).toEqual(['09:27', '09:57', '10:27', '11:02']); expect(focusRounds({ ...run, since: null })).toEqual([]);
+  });
+  it('rings for a routine with its own time, outside the limits', () => expect(planNotifications(ctx({ settings: { ...applyPreset('few'), cap: 0 }, mind: { ...none, chains: [{ id: 'q', name: 'Revision', time: '16:00', days: [3], mins: 60 }] } })).map((n) => [n.type, n.route, n.body])).toEqual([['custom', '/routine/q', 'Your routine, 60 minutes']]));
+});
+
+it('someone from before, who never touched reminders, stays on what they had', () => {
+  const n = oldDefault(); expect(presetOf(n)).toBe('plenty'); expect(n.types.water.on).toBe(true);
+  // Of all the new ones for Mind, only those that answer something you've set up.
+  expect(MINDS.filter((x) => n.types[x].on && !['study', 'breathe', 'winddown'].includes(x)).sort()).toEqual(['bedtime', 'revision', 'studyprep']);
 });

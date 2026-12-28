@@ -7,11 +7,11 @@ import { bandLabel } from '../core/loads';
 import { allPlans, daysFor, estMinutes, isOwnPlan, plan, sessionName, type Plan } from '../core/plans';
 import { working } from '../core/progress';
 import { buildDay, canDo, hidden, isAvoided, weeklySets, type ReadySlot } from '../core/swap';
-import { LENGTHS, MUSCLES, PLACES, type Exercise, type Muscle, type Place, type SetLog } from '../core/types';
-import { startFree } from '../app/session';
+import { LENGTHS, MUSCLES, placeOf, PLACES, type Exercise, type Muscle, type Place, type SetLog } from '../core/types';
+import { repeatSession } from '../app/session';
 import { blankPlan, keepAsDay, ownPlan } from '../app/plans';
 import { remove, restore, setProfile, useStore } from '../app/store';
-import { arrows, Choice, DayPicker, Page, Sheet, toast } from './bits';
+import { arrows, Choice, DayPicker, Page, PlaceSelect, Sheet, toast } from './bits';
 import { CardioTab } from './Cardio';
 import { GymSwitch, kitLine, KitPicker, kitSummary } from './Kit';
 import { Thumb } from './Move';
@@ -32,7 +32,7 @@ export function Train({ tab, sub, go }: { tab: string; sub?: string; go: (r: str
   return (
     <Page title="Train">
       <div ref={bar} role="tablist" aria-label="Training" className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 mb-5" onKeyDown={arrows}>
-        {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={id === cur} aria-pressed={id === cur} tabIndex={id === cur ? 0 : -1} className="chip whitespace-nowrap" onClick={() => go(`/train/${id}`)}>{name}</button>)}
+        {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={id === cur} tabIndex={id === cur ? 0 : -1} className="chip whitespace-nowrap" onClick={() => go(`/train/${id}`)}>{name}</button>)}
       </div>
       {cur === 'plan' ? <PlanTab go={go} /> : cur === 'swaps' ? <Swaps /> : cur === 'exercises' ? <Library /> : cur === 'recovery' ? <RecoveryTab go={go} /> : cur === 'stretch' ? <StretchTab tab={sub} go={go} /> : cur === 'cardio' ? <CardioTab /> : <History go={go} />}
     </Page>
@@ -53,7 +53,7 @@ function PlanTab({ go }: { go: (r: string) => void }) {
         <div className="max-w-md"><DayPicker label="Training days" days={profile.trainDays} onChange={(d) => (d.length ? setProfile({ trainDays: d }) : toast('Keep at least one training day'))} /></div>
         <p className="text-soft mt-2">Your weekly target is {profile.trainDays.length}. Any session on any day counts towards it.</p>
       </section>
-      <section><h3 className="h-sec mb-2">See it with</h3><div className="max-w-xl"><Choice label="See it with" value={place} onChange={setPlace} options={PLACES.map((x) => ({ id: x.id, name: x.name }))} />{place !== 'lazy' && <div className="mt-2"><Choice label="How long" value={len} onChange={setLen} options={LENGTHS} /></div>}</div><p className="text-soft mt-2">{kitLine(place, profile)}. Choose both on Today, each time you train.</p></section>
+      <section><h3 className="h-sec mb-2">See it with</h3><div className="max-w-xl"><PlaceSelect label="See it with" value={place} onChange={setPlace} />{place !== 'lazy' && <div className="mt-2"><Choice label="How long" value={len} onChange={setLen} options={LENGTHS} /></div>}</div><p className="text-soft mt-2">{kitLine(place, profile)}. Choose both on Today, each time you train.</p></section>
       <div className="grid pc:grid-cols-2 gap-x-10 gap-y-7">
         {days.map(({ d, slots }) => (
           <section key={d.id}>
@@ -92,12 +92,12 @@ function Swaps() {
   const cell = (l: Exercise[]) => l.length ? l.map((e) => <button key={e.id} className="block text-left min-h-11 py-1.5 underline decoration-line underline-offset-4" onClick={() => openPage('ex', e.id, l.map((x) => x.id))}>{e.name}</button>) : <span className="text-soft block py-2">Nothing with your kit</span>;
   return (
     <div>
-      <p className="mb-4 max-w-[65ch]">Every muscle, three ways. Lazy moves need one loop at most, and nothing to fix it to.</p>
-      <div className="hidden pc:grid grid-cols-[9rem_1fr_1fr_1fr] gap-4 font-semibold border-b border-line pb-2"><span>Muscle</span><span>My gym</span><span>Bands, with an anchor</span><span>Lazy</span></div>
+      <p className="mb-4 max-w-[65ch]">Every muscle, three ways. The 15-minute ones need one loop at most, and nothing to fix it to.</p>
+      <div className="hidden pc:grid grid-cols-[9rem_1fr_1fr_1fr] gap-4 font-semibold border-b border-line pb-2"><span>Muscle</span><span>My gym</span><span>Bands, with an anchor</span><span>15 minutes</span></div>
       <div className="rows">{MUSCLES.map((m) => (
         <section key={m.id} className="py-3 grid pc:grid-cols-[9rem_1fr_1fr_1fr] gap-x-4 gap-y-1">
           <h2 className="h-sec pc:pt-2">{m.name}</h2>
-          {([['My gym', pickFor(m.id, (e) => e.kind !== 'band' && !e.lazy && canDo(e, 'gym', profile))], ['Bands, with an anchor', pickFor(m.id, (e) => !!e.anchor)], ['Lazy', pickFor(m.id, (e) => !!e.lazy && e.kind === 'band').concat(pickFor(m.id, (e) => !!e.lazy && e.kind !== 'band').slice(0, 1))]] as [string, Exercise[]][]).map(([t, l]) => <div key={t} className="grid grid-cols-[7rem_1fr] pc:block gap-2"><span className="pc:hidden text-soft text-[0.9375rem] pt-2.5">{t}</span><div>{cell(l)}</div></div>)}
+          {([['My gym', pickFor(m.id, (e) => e.kind !== 'band' && !e.lazy && canDo(e, 'gym', profile))], ['Bands, with an anchor', pickFor(m.id, (e) => !!e.anchor)], ['15 minutes', pickFor(m.id, (e) => !!e.lazy && e.kind === 'band').concat(pickFor(m.id, (e) => !!e.lazy && e.kind !== 'band').slice(0, 1))]] as [string, Exercise[]][]).map(([t, l]) => <div key={t} className="grid grid-cols-[7rem_1fr] pc:block gap-2"><span className="pc:hidden text-soft text-[0.9375rem] pt-2.5">{t}</span><div>{cell(l)}</div></div>)}
         </section>))}</div>
       <p className="text-soft mt-4 max-w-[65ch]">Lats are the hardest to train with nothing to hang from. Rucksack rows and pullovers do most of it, and a door anchor or pull-up bar does the rest.</p>
     </div>
@@ -107,7 +107,7 @@ function Library() {
   return <div className="max-w-3xl"><p className="text-soft mb-3">Every one has its own page: how to do it, what goes wrong, and easier and harder versions.</p><ExerciseList keep onPick={(id, ids) => openPage('ex', id, ids)} /></div>;
 }
 function History({ go }: { go: (r: string) => void }) {
-  const { sessions, profile, active } = useStore();
+  const st = useStore(), { sessions, profile, active } = st;
   const [n, setN] = useState(15);
   const done = sessions.filter((s) => s.status === 'done');
   if (!done.length) return <div><p className="mb-4">Your workouts will be listed here, with every set.</p><div className="flex flex-wrap gap-2"><button className="btn btn-go" onClick={() => go('/')}>Start your first one</button><button className="btn" onClick={() => go('/edit/new')}>Add a past workout</button></div></div>;
@@ -117,7 +117,7 @@ function History({ go }: { go: (r: string) => void }) {
         <ul className="pb-3 grid gap-2">{s.slots.map((l, i) => <li key={i}><button className="font-medium underline decoration-line underline-offset-4 text-left" onClick={() => openPage('ex', l.exercise, s.slots.map((x) => x.exercise))}>{exercise(l.exercise).name}</button><span className="block text-soft">{working(l).map((x) => setText(x, profile.bands)).join(', ')}</span>{l.note && <span className="block">{l.note}</span>}</li>)}</ul>
         <div className="pb-3"><p className="font-semibold mb-2">What it trained</p><WorkoutMuscles s={s} /></div>
         {s.note && <p className="pb-3">{s.note}</p>}
-        <div className="flex flex-wrap gap-2 mb-4"><button className="btn btn-sm" onClick={() => go(`/edit/${s.id}`)}><Pencil size={17} aria-hidden="true" />Edit</button><button className="btn btn-sm" disabled={!!active} onClick={() => { startFree(s.place, sessionName(s), s.slots.map((l) => ({ ex: l.exercise, sets: l.sets.length, lo: l.lo, hi: l.hi, rest: l.rest }))); go('/session'); }}>Do it again</button><button className="btn btn-sm" onClick={() => toast(`Saved as a day in ${keepAsDay(sessionName(s), s.slots)}`)}>Save to a plan</button>
+        <div className="flex flex-wrap gap-2 mb-4"><button className="btn btn-sm" onClick={() => go(`/edit/${s.id}`)}><Pencil size={17} aria-hidden="true" />Edit</button><button className="btn btn-sm" disabled={!!active} onClick={() => { const c = st.get('checkin', `checkin:${dayKey()}`), m = repeatSession(s, c ? placeOf(c.place).id : placeOf(s.place).id, sessionName(s)); if (m === null) { toast('None of that works with the kit you’ve picked for today'); return; } if (m) toast(m); go('/session'); }}>Do it again</button><button className="btn btn-sm" onClick={() => toast(`Saved as a day in ${keepAsDay(sessionName(s), s.slots)}`)}>Save to a plan</button>
         <button className="btn btn-sm btn-bad" onClick={() => { remove(s.id); toast('Workout deleted', () => restore(s.id)); }}>Delete</button></div></details>))}</div>
       {done.length > n && <button className="btn mt-4" onClick={() => setN(n + 20)}>Show older</button>}
       <p className="text-soft mt-3">{done.length} workouts since {niceDay(done[done.length - 1].day)}{daysBetween(done[done.length - 1].day, dayKey()) > 60 ? '. That’s a habit' : ''}.</p></div>

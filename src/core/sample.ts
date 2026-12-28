@@ -12,7 +12,7 @@ export function sampleRecords(now: number): Rec[] {
   const today = dayKey(now);
   const out: Rec[] = [];
   const add = (id: string, kind: Rec['kind'], day: string, data: unknown) => out.push({ id, kind, updatedAt: at(day, '20:00').getTime(), data } as Rec);
-  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, plates: ['donut', 'vinyl', 'galaxy', 'orange', 'lava'], bar: 'barcopper', tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true };
+  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, plates: ['donut', 'vinyl', 'galaxy', 'orange', 'lava'], bar: 'barcopper', tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true, main: 'train', sleep: { bed: '22:45', wake: '07:00' }, timetable: { on: true, days: [1, 2, 3, 4, 5], time: '16:00', mins: 50, block: 25 } };
   add('profile', 'profile', today, p);
   const start: Record<string, number> = { squat: 60, bench: 45, cablerow: 40, legcurlm: 25, dblateral: 6, rdl: 60, dbohp: 14, pulldown: 40, legpress: 90, dbcurl: 8, pushdown: 15, bss: 10, incdb: 16, dbrow: 18, hipthrust: 60, facepull: 15, calfm: 40 };
   const load: Record<string, { kg: number; r: number }> = {};
@@ -68,6 +68,18 @@ export function sampleRecords(now: number): Rec[] {
   for (let i = 0; i < 9; i++) { const d = addDays(today, -i); if (i) add(`visit:${d}`, 'visit', d, { day: d, at: at(d, '08:10').getTime() }); }
   ['donut', 'mint', 'vinyl', 'lava', 'stripes', 'orange', 'wood', 'lilac', 'galaxy', 'flower', 'barcopper', 'iron'].forEach((id, i) => { const it = item(id)!, d = addDays(today, -1 - Math.floor(i / 2)); add(i ? `bag:${d}:${i % 2 ? 'midday' : 'evening'}` : 'bag:welcome', 'bag', d, { day: d, at: at(d, i % 2 ? '12:20' : '18:40').getTime(), item: id, chalk: 5, tier: it.tier }); });
   for (let i = 1; i < 9; i++) for (const x of ['workout', 'study', 'stretch', 'sweep']) { const d = addDays(today, -i); add(`bag:${d}:${x}`, 'bag', d, { day: d, at: at(d, '20:00').getTime(), chalk: 15, tier: 'common' }); }
+  // Two subjects with an exam on the way, topics at different stages, and what was playing.
+  add('sample-bio', 'subject', first, { name: 'Biology', colour: '#1E8A4C', weekly: 150 }); add('sample-his', 'subject', first, { name: 'History', colour: '#C8322B', weekly: 100 });
+  add('sample-ex1', 'exam', first, { subject: 'sample-bio', name: 'Paper 1', day: addDays(today, 18) });
+  [['Cell structure', 2, -1], ['Osmosis', 1, 0], ['Enzymes', 0, 1], ['Photosynthesis', 3, 9], ['Natural selection', -1, 0], ['The nervous system', -1, 0]].forEach(([name, stage, due], i) => add(`sample-t${i}`, 'topic', today, { subject: 'sample-bio', name, made: addDays(today, -20 + i), stage: Math.max(0, stage as number), times: Math.max(0, (stage as number) + 1), ...((stage as number) < 0 ? {} : { last: addDays(today, -4), due: addDays(today, due as number) }) }));
+  const songs = ['Piano', 'Brown noise', 'Lo-fi', ''];
+  out.filter((r) => r.kind === 'study').forEach((r, i) => { const d = r.data as { early?: boolean; subject?: string; sound?: string; mins?: number }; d.subject = i % 3 ? 'sample-bio' : 'sample-his'; d.sound = songs[d.early ? 1 + (i % 3) : i % 4]; });
+  // Mood, sleep and a few lines written down.
+  for (let i = 0; i < 24; i++) { const d = addDays(today, -i), late = i % 4 === 1; if (i % 6 !== 5) add(`sample-md${i}`, 'mood', d, { day: d, at: at(d, '08:30').getTime(), v: late ? 2 + (i % 2) : 3 + (i % 3 ? 1 : 0) }); add(`sleep:${d}`, 'sleep', d, { day: d, bed: late ? '00:35' : ['22:50', '23:05', '22:40'][i % 3], up: ['06:55', '07:10', '07:00'][i % 3], quality: late ? 2 : 4 }); }
+  add('sample-j1', 'journal', addDays(today, -1), { day: addDays(today, -1), at: at(addDays(today, -1), '21:40').getTime(), sort: 'evening', prompt: 'What went well today?', text: 'Got the osmosis practical finally straight in my head. Also: soup.' });
+  add('sample-j2', 'journal', addDays(today, -3), { day: addDays(today, -3), at: at(addDays(today, -3), '22:10').getTime(), sort: 'dump', prompt: 'What’s still going round? Get all of it down.', text: 'Ring the dentist. Coursework draft. Find the other glove.' });
+  add('sample-mix', 'mix', first, { name: 'Sunday revision', mix: { piano: 0.55, rain: 0.35, fire: 0.25 }, made: at(first, '12:00').getTime() });
+  [['Hips and hamstrings', 3], ['Hips and hamstrings', 3], ['Desk break', 2], ['Desk break', 3], ['Hips and hamstrings', 3], ['Hips and hamstrings', 2], ['Hips and hamstrings', 3]].forEach(([name, feel], i) => { const d = addDays(today, -2 - i * 3); add(`sample-ls${i}`, 'stretch', d, { day: d, start: at(d, '21:00').getTime(), secs: 480, name, feel, items: [{ id: 'hipflexor', secs: 60 }, { id: 'seatfold', secs: 60 }, { id: 'pigeon', secs: 60 }] }); });
   add('sample-w1', 'water', today, { day: today, ml: 500 });
   add('sample-w2', 'water', today, { day: today, ml: 250 });
   return out;

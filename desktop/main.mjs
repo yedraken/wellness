@@ -70,8 +70,8 @@ else {
   const live = new Map(); // kept hold of, or their buttons stop working
   function notify(n) {
     if (!Notification.isSupported()) return false;
-    const acts = (n.actions ?? []).slice(0, 3), x = new Notification({ title: String(n.title), body: String(n.body), icon: process.platform === 'win32' ? undefined : icon('icon.png'), actions: acts.map((a) => ({ type: 'button', text: String(a.title) })) });
-    const data = { type: n.type, route: n.route, title: n.title, body: n.body }, done = (action) => { live.delete(n.key); if (!['snooze', 'water'].includes(action)) show(); send('notify', { action, data }); };
+    const acts = (n.actions ?? []).slice(0, 4), x = new Notification({ title: String(n.title), body: String(n.body), icon: process.platform === 'win32' ? undefined : icon('icon.png'), actions: acts.map((a) => ({ type: 'button', text: String(a.title) })) });
+    const data = { type: n.type, route: n.route, title: n.title, body: n.body }, done = (action) => { live.delete(n.key); if (!['snooze', 'water', 'later', 'tonight', 'skip'].includes(action)) show(); send('notify', { action, data }); };
     x.on('click', () => done('')); x.on('action', (e, i) => done(acts[e.actionIndex ?? i]?.id ?? ''));
     live.get(n.key)?.x.close(); live.delete(n.key);
     const it = { x, data, actions: acts, done, shown: false }; live.set(n.key, it);

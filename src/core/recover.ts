@@ -15,6 +15,21 @@ export interface Recovery {
   sets: number;
   /** Set by you, not worked out. */
   said?: 'sore' | 'fine';
+  /** What your answers have taught it: over 1 means this one takes you longer than most people. */
+  pace: number;
+  /** What it was before your latest answer. */
+  was?: number;
+  /** The estimate as a range, because it's only that. */
+  between: [number, number] | null;
+}
+/**
+ * How far your answers move the estimate. Still sore when it said you'd be ready, and it leaves longer next time; fine when it
+ * said to rest, and it leaves less. Small steps, and never far from where it started, so one odd day can't throw it.
+ */
+export function learn(now: Pick<Recovery, 'state' | 'pace' | 'last'>, feel: 'sore' | 'fine', at: number): number {
+  if (!now.last || at - now.last > 6 * 24 * HOUR) return now.pace;
+  const k = feel === 'sore' ? (now.state === 'ready' ? 1.12 : now.state === 'nearly' ? 1.05 : 1) : now.state === 'tired' ? 0.9 : now.state === 'nearly' ? 0.96 : 1;
+  return Math.round(Math.min(1.5, Math.max(0.65, now.pace * k)) * 100) / 100;
 }
 
 /**
@@ -50,12 +65,13 @@ export function recovery(sessions: Session[], cardio: Cardio[], sore: Sore[], no
   const out = {} as Record<Muscle, Recovery>;
   for (const { id: m } of MUSCLES) {
     let start = 0, ready = 0, last: number | null = null, sets = 0;
+    const pace = sore.find((x) => x.muscle === m && x.pace)?.pace ?? 1;
     for (const h of hits) {
-      const hours = hoursFor(h.load[m] ?? 0);
+      const hours = hoursFor(h.load[m] ?? 0) * pace;
       if (!hours) continue;
       // Training again before it's ready adds half of what was left.
       const left = Math.max(0, ready - h.at) / HOUR;
-      start = h.at; ready = h.at + Math.min(96, hours + left / 2) * HOUR; last = h.at; sets = h.sets[m] ?? 0;
+      start = h.at; ready = h.at + Math.min(96 * Math.max(1, pace), hours + left / 2) * HOUR; last = h.at; sets = h.sets[m] ?? 0;
     }
     let pct = !last || now >= ready ? 1 : Math.max(0, (now - start) / (ready - start));
     let readyAt: number | null = pct < 1 ? ready : null, said: Recovery['said'];
@@ -64,7 +80,7 @@ export function recovery(sessions: Session[], cardio: Cardio[], sore: Sore[], no
       if (f.feel === 'fine') { pct = 1; readyAt = null; said = 'fine'; }
       else if (now < f.at + 36 * HOUR) { pct = Math.min(pct, 0.3); readyAt = Math.max(ready, f.at + 36 * HOUR); said = 'sore'; }
     }
-    out[m] = { muscle: m, pct, state: pct >= 1 ? 'ready' : pct >= 0.6 ? 'nearly' : 'tired', readyAt, last, sets, said };
+    out[m] = { muscle: m, pct, state: pct >= 1 ? 'ready' : pct >= 0.6 ? 'nearly' : 'tired', readyAt, last, sets, said, pace, was: said ? f?.was : undefined, between: readyAt && last ? [Math.max(now, last + (readyAt - last) * 0.8), last + (readyAt - last) * 1.2] : null };
   }
   return out;
 }

@@ -1,22 +1,24 @@
 import { ArrowDown, ArrowUp, ChevronRight, Clock, Minus, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, DAY_NAMES, dayKey, fromKey, niceDay } from '../core/dates';
 import { exercise, midName } from '../core/exercises';
 import { focus } from '../core/focus';
+import { heatmap } from '../core/revise';
 import { analyse, setsCsv, type Lift, type LiftState } from '../core/overload';
 import { saveFile } from '../app/platform';
 import { adviceFor, usualSlot } from '../app/session';
 import { setProfile, useStore } from '../app/store';
 import { Choice, toast } from './bits';
 import { openPage } from './browse';
+import { Tag } from './Plan';
 import { setText } from './Train';
 
 const many = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const hm = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 const short = (d: string) => fromKey(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-export function ProgressTabs({ cur, go }: { cur: '' | 'lifting' | 'studying'; go: (r: string) => void }) {
-  return <nav className="flex flex-wrap gap-2 mb-6" aria-label="Progress">{([['', 'Overview'], ['lifting', 'Lifting'], ['studying', 'Studying']] as const).map(([id, n]) => <button key={id} className="chip" aria-pressed={cur === id} onClick={() => go(`/progress${id ? `/${id}` : ''}`)}>{n}</button>)}</nav>;
+export function ProgressTabs({ cur, go }: { cur: '' | 'week' | 'lifting' | 'studying'; go: (r: string) => void }) {
+  return <nav className="flex flex-wrap gap-2 mb-6" aria-label="Progress">{([['', 'Overview'], ['week', 'Your week'], ['lifting', 'Lifting'], ['studying', 'Studying']] as const).map(([id, n]) => <button key={id} className="chip" aria-pressed={cur === id} onClick={() => go(id === 'week' ? '/review' : `/progress${id ? `/${id}` : ''}`)}>{n}</button>)}</nav>;
 }
 /** Twelve weeks side by side. Tap or point at one to read it. */
 function Weeks({ data, say, label }: { data: { w: string; v: number; pale?: boolean }[]; say: (v: number) => string; label: string }) {
@@ -82,6 +84,22 @@ export function Lifting() {
   );
 }
 
+/** The last four weeks, split by what it was for. */
+function BySubject() {
+  const st = useStore(), from = addDays(dayKey(), -27), l = st.list('study').filter((s) => s.day >= from), subjects = st.list('subject');
+  const rows = subjects.map((s) => ({ s, m: Math.round(l.filter((x) => x.subject === s.id).reduce((a, x) => a + x.secs, 0) / 60), n: l.filter((x) => x.subject === s.id && x.mins), })).filter((x) => x.m > 0).sort((a, b) => b.m - a.m), max = rows[0]?.m ?? 1;
+  if (!rows.length) return null;
+  return <div className="mt-6"><h3 className="font-semibold mb-2">By subject</h3><ul className="grid gap-3">{rows.map(({ s, m, n }) => <li key={s.id}><span className="flex justify-between gap-3"><span className="min-w-0"><Tag s={s} /></span><span className="text-soft shrink-0">{hm(m)}{n.length >= 3 ? `, ${n.filter((x) => !x.early).length} of ${n.length} blocks finished` : ''}</span></span><span className="block h-2.5 rounded-full bg-sunk mt-1 overflow-hidden" aria-hidden="true"><span className="block h-full rounded-full" style={{ width: `${(m / max) * 100}%`, background: 'var(--mark)' }} /></span></li>)}</ul></div>;
+}
+/** A year of studying, a square a day. */
+function YearMap() {
+  const st = useStore(), h = useMemo(() => heatmap(st.list('study'), dayKey()), [st]), box = useRef<HTMLDivElement>(null), FADE = [0, 0.3, 0.5, 0.75, 1];
+  useEffect(() => { if (box.current) box.current.scrollLeft = box.current.scrollWidth; }, []);
+  const month = (w: (typeof h.weeks)[number], i: number) => { const d = fromKey(w[0].day), was = i ? fromKey(h.weeks[i - 1][0].day) : null; return !was || d.getMonth() !== was.getMonth() ? d.toLocaleDateString('en-GB', { month: 'short' }) : ''; };
+  return <figure className="mt-8"><figcaption className="mb-2"><span className="h-sec block">Your year</span><span className="text-soft">{h.days} day{h.days === 1 ? '' : 's'} with some studying in the last year.{h.best > 1 ? ` The longest run was ${h.best} in a row${h.run > 1 ? `, and you’re on ${h.run} now` : ''}.` : ''}</span></figcaption>
+    <div ref={box} className="overflow-x-auto pb-1" tabIndex={0} role="img" aria-label={`Studying by day over the last year: ${h.days} days in all, longest run ${h.best}`}><div className="inline-grid grid-flow-col auto-cols-[0.75rem] gap-[3px]">{h.weeks.map((w, i) => <div key={w[0].day} className="grid grid-rows-[1rem_repeat(7,0.75rem)] gap-[3px] min-w-0"><span className="text-soft text-[0.75rem] leading-none whitespace-nowrap w-0">{i < h.weeks.length - 2 ? month(w, i) : ''}</span>{w.map((d) => <span key={d.day} title={`${niceDay(d.day)}: ${hm(d.mins)}`} className="rounded-[2px] block relative overflow-hidden bg-sunk">{d.level > 0 && <span className="absolute inset-0" style={{ background: 'var(--mark)', opacity: FADE[d.level] }} />}</span>)}</div>)}</div></div>
+    <p className="flex items-center gap-1.5 text-soft text-[0.875rem] mt-1.5">Less{FADE.map((f, i) => <span key={i} className="size-3 rounded-[2px] bg-sunk relative overflow-hidden" aria-hidden="true">{f > 0 && <span className="absolute inset-0" style={{ background: 'var(--mark)', opacity: f }} />}</span>)}More, up to two hours a day</p></figure>;
+}
 export function Studying({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey(), f = useMemo(() => focus(st.list('study'), today), [st, today]);
   if (!st.list('study').length) return <div><p className="mb-4">Your focus time shows up here once you’ve done a block or two.</p><button className="btn btn-go" onClick={() => go('/study')}>Start one</button></div>;
@@ -89,7 +107,7 @@ export function Studying({ go }: { go: (r: string) => void }) {
   const facts: [string, string][] = [['Focus time', hm(f.mins)], ['Blocks', String(f.blocks)], ['Usual block', hm(f.average)], ['Longest', hm(f.longest)]];
   return (
     <div className="grid pc:grid-cols-2 gap-x-10 gap-y-9 items-start">
-      <section className="min-w-0"><Weeks label="Focus time" data={f.weeks.map((w) => ({ w: w.w, v: w.mins }))} say={hm} /></section>
+      <section className="min-w-0"><Weeks label="Focus time" data={f.weeks.map((w) => ({ w: w.w, v: w.mins }))} say={hm} /><YearMap /></section>
       <div className="grid gap-9 min-w-0">
         {f.next && <section className="panel"><h2 className="wide text-[1.375rem]">{f.next.to > f.next.from ? `Try ${f.next.to} minutes` : `Drop to ${f.next.to} minutes`}</h2><p className="mt-2 mb-3">{f.next.why}</p><button className="btn btn-go" onClick={() => go(`/study?mins=${f.next!.to}`)}>Set up {f.next.to} minutes</button></section>}
         <section><h2 className="h-sec mb-2">The last four weeks</h2><dl className="grid grid-cols-2 gap-x-6 border-y border-line">{facts.map(([k, v]) => <div key={k} className="py-2.5"><dt className="text-soft text-[0.9375rem]">{k}</dt><dd className="num text-[1.25rem]">{v}</dd></div>)}</dl>
@@ -98,6 +116,7 @@ export function Studying({ go }: { go: (r: string) => void }) {
             {f.deep.blocks > 0 && <li><b>{hm(f.deep.mins)}</b> of it was deep focus, and you drifted {f.deep.strays === 0 ? 'not once' : f.deep.strays === 1 ? 'once' : f.deep.strays === 2 ? 'twice' : `${f.deep.strays} times`}{f.deep.strays > 0 && f.deep.mins >= 60 ? `, about ${Math.round((f.deep.strays / (f.deep.mins / 60)) * 10) / 10} an hour` : ''}.</li>}
             {f.best ? <li>You’re best at finishing blocks in the <b>{f.best.name}</b>: {f.best.done} of {f.best.of}. Put the hard stuff there.</li> : f.most && <li>Most of it happens in the <b>{f.most}</b>.</li>}
           </ul>
+          <BySubject />
           {f.deep.blocks === 0 && f.blocks > 2 && <p className="text-soft mt-3">Deep focus holds back everything you haven’t approved. Choose it when you start a block.</p>}</section>
       </div>
     </div>

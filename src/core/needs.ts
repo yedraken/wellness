@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from './dates';
-import type { Body, Fuel, Goal, Meal, Profile } from './types';
+import type { Body, Fuel, Goal, Meal } from './types';
 
 /** Energy in a kilo of body weight change. A long-used average: real changes include water and muscle, hence the wide range. */
 const KCAL_PER_KG = 7700;
@@ -12,24 +12,39 @@ export type Needs =
   | { state: 'odd'; kcal: number }
   | { state: 'ok'; kcal: number; give: number; intake: number; perWeek: number; days: number; food: number; weigh: number; rough: boolean };
 
-export function intake(fuel: Fuel[], meals: Meal[], mode: Profile['fuelMode']): Map<string, number> {
-  const m = new Map<string, number>();
-  if (mode === 'total') fuel.forEach((f) => { if (f.kcal) m.set(f.day, f.kcal); });
-  else meals.forEach((x) => m.set(x.day, (m.get(x.day) ?? 0) + x.kcal));
-  return m;
+export interface DayFood { kcal?: number; protein?: number; /** Where the figure came from: a total you typed in, or the foods added up. */ from: 'total' | 'foods' }
+type Dated<T> = T & { updatedAt?: number };
+/**
+ * What you ate each day. There's one answer for a day, whichever way of logging is switched on: a total you typed in,
+ * or the foods added up. If a day has both, the one you touched last is the one you meant.
+ */
+export function dayFood(fuel: Dated<Fuel>[], meals: Dated<Meal>[]): Map<string, DayFood> {
+  const out = new Map<string, DayFood & { at: number }>();
+  for (const m of meals) {
+    const d = out.get(m.day) ?? { kcal: 0, protein: undefined, from: 'foods' as const, at: 0 };
+    out.set(m.day, { from: 'foods', kcal: d.kcal! + m.kcal, protein: m.protein === undefined ? d.protein : (d.protein ?? 0) + m.protein, at: Math.max(d.at, m.updatedAt ?? 0) });
+  }
+  for (const f of fuel) {
+    if (f.kcal === undefined && f.protein === undefined) continue;
+    const d = out.get(f.day);
+    if (!d || (f.updatedAt ?? 0) >= d.at) out.set(f.day, { from: 'total', kcal: f.kcal, protein: f.protein, at: f.updatedAt ?? 0 });
+  }
+  return new Map([...out].map(([k, { at: _at, ...v }]) => [k, v]));
 }
+/** Calories by day, for working out what you burn. */
+export const intake = (fuel: Dated<Fuel>[], meals: Dated<Meal>[]): Map<string, number> => new Map([...dayFood(fuel, meals)].flatMap(([d, v]) => (v.kcal ? [[d, v.kcal] as const] : [])));
 
 /**
  * What you burn = what you ate, minus what went into (or came out of) your body. The weight side is a
- * straight line through your weigh-ins, so one salty dinner doesn't move it. Today is left out: it isn't over.
+ * straight line through your weigh-ins, so one salty dinner doesn't move it. Food only counts from the first weigh-in up to the
+ * day before the last one: anything eaten outside that can't have shown up on the scales.
  */
 export function needs(body: Body[], eaten: Map<string, number>, today: string): Needs {
-  const to = addDays(today, -1), from = addDays(today, -WINDOW);
+  const from = addDays(today, -WINDOW);
   const w = body.filter((b) => b.kg && b.day >= from && b.day <= today).sort((a, b) => (a.day < b.day ? -1 : 1));
-  const start = w[0]?.day ?? today;
-  // Only food logged between the first and last weigh-in says anything about that change in weight.
-  const food = [...eaten].filter(([d, k]) => k >= 500 && d >= start && d <= to).map(([, k]) => k);
-  const span = w.length ? daysBetween(start, w[w.length - 1].day) : 0;
+  const start = w[0]?.day ?? today, end = w[w.length - 1]?.day ?? today;
+  const food = [...eaten].filter(([d, k]) => k >= 500 && d >= start && d < end).map(([, k]) => k);
+  const span = daysBetween(start, end);
   if (span < MIN_DAYS || w.length < MIN_WEIGH || food.length < MIN_FOOD) return { state: 'waiting', food: food.length, weigh: w.length, days: span };
 
   const x = w.map((b) => daysBetween(start, b.day)), y = w.map((b) => b.kg!), n = x.length;

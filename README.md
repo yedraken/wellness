@@ -1,6 +1,6 @@
 # Wellness
 
-A gym, study, breathing and food companion for Android and PC. It builds each session around the equipment your gym has, has a loop-band version for when you're away, and a 15-minute version for when you can't be bothered.
+A gym, study, sleep, breathing and food companion for Android and PC. It builds each session around the equipment your gym has, has a loop-band version for when you're away, and a 15-minute version for when you can't be bothered.
 
 No account, no server and no adverts. Your data stays on your devices.
 
@@ -14,12 +14,16 @@ No account, no server and no adverts. Your data stays on your devices.
 
 **Moving from the browser to the Windows app:** they keep separate data. In the browser, **Settings > Save a backup**; in the app, set it up, then **Settings > Add from a backup**. If you already sync, choose the same folder in the app and that's it.
 
+## Today
+
+What to do next, and one button to start it, with the equipment and time you've got. **Customise** at the bottom puts the things you use first and hides the rest. The first screen asks what brings you here, and someone who's here to study gets asked about subjects, not dumbbells.
+
 ## Your gym, your way
 
 - **Kit:** the app assumes your gym has everything. Under **Train > Change kit**, take off what it doesn't, or start from nothing and tick what it does. Add your own kit, or a second gym.
 - **Exercises and plans:** make your own exercises, copy and change any plan, or build one from scratch. Add, move or swap exercises mid-workout, and fix past ones under **Train > History**.
 - **Every exercise has its own page:** it moves at the speed you should, says what to do at each point and when to breathe, and shows the usual mistakes beside the right way. There are easier and harder versions, stand-ins, and your own history.
-- **No kit:** choose **No kit** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
+- **No kit:** choose **At home** or **Just my body** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
 
 ## The workouts
 
@@ -30,8 +34,9 @@ Each time you train, say what you've got:
 - **My gym:** the kit you've ticked.
 - **Mix:** that kit and your bands together. The first lift stays plain, then about every other exercise adds a band, often to the same dumbbell or bar. You log the weight and the band.
 - **Bands:** bands, plus what's in the house.
-- **No kit:** your body, plus what's in the house. A rucksack of books is a weight you can add a kilo at a time, and a sturdy table is a row. Say what you have, and roughly how many push-ups you can do, under **Settings > At home**.
-- **Lazy:** about 15 minutes, nothing to set up.
+- **At home:** your body, plus what's in the house. A rucksack of books is a weight you can add a kilo at a time, and a sturdy table is a row. Say what you have, and roughly how many push-ups you can do, under **Settings > At home**.
+- **Just my body:** the floor and nothing else. No table, chair or rucksack.
+- **15-minute session:** five exercises, nothing to set up.
 
 Pick a length as well. The time shows on each, and you can make one your usual:
 
@@ -40,6 +45,8 @@ Pick a length as well. The time shows on each, and you can make one your usual:
 - **Long**, 50 to 80 minutes: an extra set on your two big lifts, and two more exercises for the muscles that got least.
 
 **Doing your own thing:** start a blank workout and type what you're doing. If the app doesn't have it, it guesses the muscles from the name ("tyre flip", "sled drag", "muscle-up") and you tap the body map to correct it. You can count reps, seconds or metres, with or without a weight, and add notes. It counts towards recovery, weekly sets and progress like anything else. Every finished workout shows what it trained, and if you fix an exercise's muscles later, past workouts update too. Activities such as bouldering can say what they worked as well.
+
+**If something hurts:** tap Swap, then **It hurts**. Skipping it comes first, and it stays away for two weeks. Anything else offered leans on the sore part less.
 
 With light kit, each exercise says how to make it hard enough, such as pausing, one and a half reps, or dropping to an easier version on the last set.
 
@@ -87,6 +94,10 @@ There are daily limits so there's nothing to grind, food and weight never earn a
 
 ## Reminders
 
+There are 42 kinds, and new installs start with **A few**. Each part of the app has its own daily allowance, so a busy week of studying can't crowd out training. You can turn whole groups up or down, give one several times a day, and pick a season (exams, holiday, weekends).
+
+Buttons on a reminder start the thing, put it off for 10 minutes or until tonight, or skip it for today. Unless you say otherwise, what's on the lock screen never says what you're studying or how you feel. Nothing rings during a study block.
+
 On Android they arrive with the app closed. If they're late or missing:
 1. Open Reminders and tap **Send a test**.
 2. In your phone's settings, set Wellness to **Unrestricted** battery use. Samsung, Xiaomi and OnePlus phones are strict about this.
@@ -94,9 +105,22 @@ On Android they arrive with the app closed. If they're late or missing:
 
 On a PC they arrive while Wellness is running, and closing its window leaves it running by the clock. Turn on **Start with Windows** under Reminders so a restart doesn't stop them. In a browser they only arrive while the page is open. **Get the calendar file** adds your training days to your normal calendar.
 
-## Study and sounds
+## Mind
 
-Under **Mind** there's a study timer (single blocks or Pomodoro), focus music that keeps changing, and twelve other sounds. The music is played by real instruments, was written for this app ([how](scripts/music/README.md), [credits](docs/CREDITS.md)) and is arranged live by `src/core/music.ts`. It's inside the Android and Windows apps, so it works offline; in a browser each piece downloads the first time you play it. The other sounds are generated on the device.
+Say how you feel and it suggests one thing to do, or go straight to:
+
+- **Study:** a timer (single blocks or Pomodoro), subjects with weekly goals, and exams that work out a plan back from the date. An optional timetable fits it round your week. After a block, write down what you remember without looking; how it went decides when that topic comes back. Topics you left unfinished wait for you.
+- **Breathing and meditation:** five breathing patterns, a builder for your own, 25 meditations in seven themes, and 7 and 30-day programmes. Have it read aloud, chime, or only buzz. There's a black screen for closed eyes, a plain timer with bells, and sessions for sleep end in silence.
+- **Sleep:** a schedule, a quick log, how steady your bedtime is, a dimmed night mode with sounds that fade out, and quiet sounds that come up in the morning. The app has to be open for the morning ones, so keep a real alarm as well.
+- **Routines:** several steps behind one button, such as a wind down or an hour of revision. Six to start from, or make your own.
+- **Journal:** free writing, or prompts for the morning, the evening and a head that won't switch off.
+- **How it's going:** what tends to go with your better days. These are patterns in your own entries, not causes, and it stays quiet until there's enough to go on.
+
+None of it is treatment. If a run of low check-ins turns up, it says where to find help in the UK.
+
+## Sounds
+
+There's focus music that keeps changing and twenty other sounds. Mix them, save as many mixes as you like, and set the levels for music, sounds and voice separately. Six full-screen places each come with a mix. A calmer one can take over in study breaks. The music is played by real instruments, was written for this app ([how](scripts/music/README.md), [credits](docs/CREDITS.md)) and is arranged live by `src/core/music.ts`. It's inside the Android and Windows apps, so it works offline; in a browser each piece downloads the first time you play it. The other sounds are generated on the device.
 
 On Android they keep playing with the screen off, with a Stop button in the notification. If they cut out, set battery use to **Unrestricted** as above.
 
@@ -112,6 +136,12 @@ A small helper, `wellness-watch.exe` ([source](desktop/watch.cs)), looks at whic
 
 The extension asks to read and change all websites because it has to be able to cover any of them. It only acts during a deep focus block, and it records and sends nothing.
 
+## Your data, and backups
+
+**Settings > Save a backup** makes one file with everything. Put a password on it and nobody can read it without that password, including you: it can't be reset. A backup without a password can be read by anyone who has it.
+
+When you delete something, what it said goes too, from backups and the sync file, once they're next saved. Copies you made earlier still have it.
+
 ## Sync
 
 Your phone and PC share one file, `wellness-sync.json`, in your Google Drive. There's no sign-in and no token.
@@ -126,7 +156,7 @@ Settings shows when each device last used the file. If one looks out of date, ch
 
 **Other ways:** a Dropbox or OneDrive folder works the same on a PC, and there's a private GitHub repository option for both. Use a **private** one, such as `wellness-data`, not this one, which is public: the app checks and refuses public ones. You'll need [a token](https://github.com/settings/personal-access-tokens/new) for that repository only, with "Contents: Read and write", on each device.
 
-The sync file and backups aren't encrypted. A GitHub token is never put in either.
+**The sync file isn't encrypted**, and it includes your journal, mood and sleep if you use them. Keep it somewhere only you can open. A GitHub token is never put in it, or in a backup. Which apps pull you away from studying stays on that device.
 
 ## Working on it
 

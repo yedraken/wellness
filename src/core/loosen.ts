@@ -87,6 +87,20 @@ export function tries(logs: StretchLog[], area: Area): Map<string, Try> {
 }
 /** Ones you've done at least twice with ratings, that left you looser. */
 export const helped = (logs: StretchLog[], area: Area): Try[] => [...tries(logs, area).values()].filter((t) => t.rated >= 2 && t.drop >= 0.5).sort((a, b) => b.drop - a.drop);
+/** How much to believe a pattern, from how many times it's happened. Two good sessions might just be two good days. */
+export const sureness = (n: number) => (n < 4 ? 'Early days' : n < 8 ? 'Looking good' : 'Pretty sure');
+export interface Helped { name: string; /** Sessions you rated, one way or another. */ n: number; looser: number; tighter: number; /** Average drop out of ten, where you rated before and after. */ drop: number | null }
+/** Whole routines and muscle sessions, by how you said they left you. Needs two ratings before it says anything. */
+export function routinesHelped(logs: StretchLog[]): Helped[] {
+  const m = new Map<string, { n: number; looser: number; tighter: number; drops: number[] }>();
+  for (const l of logs) {
+    const d = l.before !== undefined && l.after !== undefined ? l.before - l.after : undefined;
+    if (d === undefined && l.feel === undefined) continue;
+    const x = m.get(l.name) ?? { n: 0, looser: 0, tighter: 0, drops: [] }; m.set(l.name, x); x.n++;
+    if (d !== undefined ? d > 0 : l.feel === 3) x.looser++; if (d !== undefined ? d < 0 : l.feel === 1) x.tighter++; if (d !== undefined) x.drops.push(d);
+  }
+  return [...m].filter(([, x]) => x.n >= 2).map(([name, x]) => ({ name, n: x.n, looser: x.looser, tighter: x.tighter, drop: x.drops.length >= 2 ? Math.round((x.drops.reduce((a, b) => a + b, 0) / x.drops.length) * 10) / 10 : null })).sort((a, b) => b.looser / b.n - a.looser / a.n || b.n - a.n);
+}
 /** Anything new first, until you've tried them all; then the ones that helped most, but never the same one twice running. */
 export function order(ids: string[], seen: Map<string, Try>): string[] {
   const latest = Math.max(0, ...ids.map((id) => seen.get(id)?.last ?? 0));

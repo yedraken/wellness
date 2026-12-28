@@ -32,7 +32,7 @@ export function days(l: Log): Map<string, Day> {
   l.mind.forEach((s) => { on(s.day).breathe += s.secs / 60; });
   l.study.forEach((s) => { const d = on(s.day); d.study += s.secs / 60; if (s.finished) d.ticked = true; if (s.deep && !s.early && s.secs >= 890) d.locked++; });
   l.water.forEach((w) => { on(w.day).water += w.ml; });
-  l.sore.forEach((s) => { on(dayKey(s.at)).felt = true; });
+  l.sore.forEach((s) => { if (s.at) on(dayKey(s.at)).felt = true; });
   l.bags.forEach((b) => { on(b.day).bags++; });
   return m;
 }
@@ -137,7 +137,7 @@ function trophies(l: Log, m: Map<string, Day>, r: Run, owned: Set<string>, swept
   const t = (id: string, name: string, about: string, have: number, need: number): Trophy => ({ id, name, about, have: Math.min(have, need), need });
   return [
     t('w1', 'First plate on', 'Finish a workout', n, 1), t('w10', 'Double figures', 'Finish 10 workouts', n, 10), t('w50', 'Half a hundred', 'Finish 50 workouts', n, 50), t('w100', 'The hundred club', 'Finish 100 workouts', n, 100),
-    t('places', 'Works anywhere', 'Train in the gym, with bands, with no kit and on a lazy day', places, 4),
+    t('places', 'Works anywhere', 'Train in four different places, or ways', places, 4),
     t('d3', 'Three in a row', 'Open the app three days running', r.best, 3), t('d7', 'A full week', 'Seven days running', r.best, 7), t('d30', 'A full month', '30 days running', r.best, 30), t('d100', 'Part of the furniture', '100 days running', r.best, 100),
     t('st1', 'An hour looser', 'Stretch for an hour in all', sum((d) => d.stretch), 60), t('st10', 'Touching toes', 'Stretch for 10 hours in all', sum((d) => d.stretch), 600),
     t('s5', 'Head down', 'Study for 5 hours in all', sum((d) => d.study), 300), t('s50', 'Library regular', 'Study for 50 hours in all', sum((d) => d.study), 3000),

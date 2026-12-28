@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { PLACES, type Place } from '../core/types';
 
 export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { id: T; name: ReactNode }[]; onChange: (v: T) => void }) {
   return (
@@ -10,6 +11,8 @@ export function Choice<T extends string | number>({ label, value, options, onCha
     </div>
   );
 }
+/** Six places is too many to sit side by side on a phone. */
+export const PlaceSelect = ({ label, value, onChange }: { label: string; value: Place; onChange: (p: Place) => void }) => <select className="field" aria-label={label} value={value} onChange={(e) => onChange(e.target.value as Place)}>{PLACES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
 export function arrows(e: React.KeyboardEvent<HTMLElement>) {
   const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (!d) return;
@@ -79,9 +82,10 @@ export function Toaster() {
     </div>
   );
 }
-export function Page({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+export function Page({ title, children, aside, back }: { title: string; children: ReactNode; aside?: ReactNode; /** Above the title: the way back to wherever this belongs. */ back?: ReactNode }) {
   return (
-    <div className="px-4 pc:px-8 py-5 max-w-6xl">
+    <div className={`px-4 pc:px-8 max-w-6xl ${back ? 'pt-2 pb-5' : 'py-5'}`}>
+      {back}
       <div className="flex items-end justify-between gap-3 mb-4 flex-wrap"><h1 className="h-page">{title}</h1>{aside}</div>
       {children}
     </div>
