@@ -141,7 +141,7 @@ function extras(out: ReadySlot[], place: Place, p: Profile, today: string): Read
   return add;
 }
 /** Reps and rest for a stand-in, when what the plan asked for doesn't suit it. */
-function dose(s: PlanSlot, o: Exercise, e: Exercise): Pick<PlanSlot, 'lo' | 'hi' | 'rest'> {
+export function dose(s: PlanSlot, o: Exercise, e: Exercise): Pick<PlanSlot, 'lo' | 'hi' | 'rest'> {
   const { lo, hi, rest } = s;
   if (e.range && e.id !== o.id) return { lo: e.range[0], hi: e.range[1], rest: Math.min(rest, 90) };
   if (e.kind === 'time' && o.kind !== 'time') return { lo: 20, hi: 60, rest: 45 };
@@ -199,6 +199,30 @@ export function buildDay(day: PlanDay, place: Place, energy: 1 | 2 | 3, p: Profi
   if (place === 'lazy' || !out.length) return out;
   if (energy === 1) return lighter ? quick(out).map((s) => ({ ...s, sets: Math.min(2, s.sets) })) : quick(out);
   return energy === 3 && !lighter ? [...out, ...extras(out, place, p, today)] : out;
+}
+/** One exercise put in place of another, with the same sets and reps that suit it. */
+export function standIn(s: ReadySlot, to: string, place: Place): ReadySlot {
+  if (to === s.ex) return s;
+  const o = exercise(s.ex), e = exercise(to), { how: _h, ...rest } = s, how = isHome(place) && isLightKit(e) ? howFor(e) : undefined;
+  return { ...rest, ex: to, ...dose(s, o, e), ...(how ? { how } : {}) };
+}
+/** How far down the list of stand-ins a different version goes. Past this they stop being much like the original. */
+const DEPTH = 8;
+/**
+ * The same workout with different exercises: every slot keeps its main muscle and its sets, and gets something you haven't
+ * just been shown. `seen` is everything offered so far, oldest first, so asking again keeps moving and only comes back
+ * round when it's run out. `others` are exercises already in the workout that aren't being changed.
+ */
+export function remix(slots: ReadySlot[], place: Place, p: Profile, today: string, seen: string[] = [], others: string[] = []): ReadySlot[] {
+  const now = slots.map((s) => s.ex), used = [...others], ago = (id: string) => seen.lastIndexOf(id);
+  return slots.map((s, i) => {
+    const o = exercise(s.ex), from = exercise(s.from).primary[0], main = o.primary.includes(from) ? from : o.primary[0];
+    // Nothing another slot still has, so two exercises can't trade places and call it a change.
+    const fits = alternatives(s.ex, place, p, today, [...used, ...now.filter((_, k) => k !== i)]).filter((e) => e.primary[0] === main && (e.pattern !== 'power' || o.pattern === 'power')).slice(0, DEPTH);
+    const best = fits.reduce<Exercise | null>((a, e) => (!a || ago(e.id) < ago(a.id) ? e : a), null);
+    used.push(best?.id ?? s.ex);
+    return best ? standIn(s, best.id, place) : s;
+  });
 }
 /** Hard sets a week for each muscle if you train this often, going round the plan's days in turn. */
 export function weeklySets(days: PlanSlot[][], perWeek: number): Partial<Record<Muscle, number>> {

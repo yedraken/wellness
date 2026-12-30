@@ -61,7 +61,7 @@ export const TYPE_INFO: TypeInfo[] = [
   { id: 'prep', group: 'Training', budget: 'training', name: 'Pack your kit', about: 'The evening before a training day', fields: ['time'] },
   { id: 'nudge', group: 'Training', budget: 'training', name: 'Still time today', about: 'If you haven’t trained yet, offers the 15-minute version', fields: ['time'] },
   { id: 'rest', group: 'Training', budget: 'training', name: 'Rest timer', about: 'Buzzes when it’s time for the next set', fields: [] },
-  { id: 'unfinished', group: 'Training', budget: 'training', name: 'Workout left open', about: 'If you stop logging for 45 minutes', fields: [] },
+  { id: 'unfinished', group: 'Training', budget: 'training', name: 'Workout left open', about: 'A way back to it while you’re in another app, and a nudge if you stop logging for 45 minutes', fields: [] },
   { id: 'week', group: 'Training', budget: 'training', name: 'Week’s nearly over', about: 'Saturday and Sunday, if you can still hit your target', fields: ['time'] },
   { id: 'records', group: 'Training', budget: 'training', name: 'New bests', about: 'The morning after you set one', fields: ['time'] },
   { id: 'recovery', group: 'Training', budget: 'training', name: 'Rest days', about: 'A gentle idea the day after training', fields: ['time'] },
@@ -265,6 +265,8 @@ export function idFor(key: string): number {
 }
 export const REST_ID = 1;
 export const PLAYING_ID = 2;
+/** The way back to your workout while you're in another app. 3 is the test. */
+export const WORKOUT_ID = 4;
 export const STUDY_ID = 10; // and the ones after it, one for each change still to come
 export const STUDY_IDS = 24;
 /** While you're studying, everything except your own reminders waits. Held ones are dropped, not saved up. */

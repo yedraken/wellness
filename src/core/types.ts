@@ -247,7 +247,7 @@ export interface Profile {
 
 export interface Body { day: string; kg?: number; waist?: number; chest?: number; arm?: number; thigh?: number; hips?: number }
 export interface Fuel { day: string; kcal?: number; protein?: number }
-export interface Meal { day: string; name: string; kcal: number; protein?: number }
+export interface Meal { day: string; name: string; kcal: number; protein?: number; /** Which meal it was part of. Not set on anything logged before 1.11. */ when?: import('./calories').MealTime }
 export interface Water { day: string; ml: number }
 export interface Mind { day: string; what: string; secs: number; before?: number; after?: number; /** Which programme this was a day of. */ prog?: string }
 export interface Study { day: string; start: number; secs: number; task?: string; finished?: boolean; /** The length you set, if you set one. */ mins?: number; early?: boolean; /** Deep focus was on, and how often you drifted. */ deep?: boolean; strays?: number; subject?: string; topic?: string; /** What was playing when it started. An empty string is silence. */ sound?: string; /** Whether you said the sound helped. */ helped?: -1 | 0 | 1 }

@@ -5,12 +5,12 @@ import { buildWorkout, readiest, SPLITS } from '../core/build';
 import { dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { defaultSlot, estMinutes, type PlanSlot } from '../core/plans';
-import { alternatives } from '../core/swap';
 import { MUSCLES, type Muscle, type Place } from '../core/types';
 import { startFree } from '../app/session';
 import { useStore } from '../app/store';
-import { Choice, Page, PlaceSelect, toast } from './bits';
+import { Choice, Page, PlaceSelect } from './bits';
 import { Thumb } from './Move';
+import { SwapReady } from './Alternatives';
 import { useRecovery } from './Recovery';
 
 /** Pick muscles and a length, get a workout from your own gym's kit. */
@@ -19,7 +19,7 @@ export function Build({ query, go }: { query: URLSearchParams; go: (r: string) =
   const asked = (query.get('m') ?? '').split(',').filter((m): m is Muscle => MUSCLES.some((x) => x.id === m));
   const [ms, setMs] = useState<Muscle[]>(asked.length ? asked : readiest(rec));
   const [mins, setMins] = useState(45); const [place, setPlace] = useState<Place>('gym'); const [turn, setTurn] = useState(0);
-  const [mine, setMine] = useState<PlanSlot[] | null>(null);
+  const [mine, setMine] = useState<PlanSlot[] | null>(null); const [swap, setSwap] = useState<number | null>(null);
   const made = useMemo(() => buildWorkout(ms, mins, place, st.profile, st.sessions, today, turn), [ms, mins, place, turn, st.profile, st.sessions, today]);
   const slots = mine ?? made;
   const again = <T,>(f: (v: T) => void) => (v: T) => { f(v); setMine(null); };
@@ -41,13 +41,14 @@ export function Build({ query, go }: { query: URLSearchParams; go: (r: string) =
           {resting.length > 0 && <p className="mt-2">Your {resting.join(' and ')} may still be resting. Go easy, or pick something else.</p>}
           <ol className="rows border-y border-line my-3">{slots.map((s, i) => { const e = exercise(s.ex); return (
             <li key={s.ex} className="flex items-center gap-2 py-2"><Thumb e={e} size={56} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ` ${counts(e).unit}` : ''}{e.sides ? ' each side' : ''}</span></span>
-              <button className="icon-btn" aria-label={`Swap ${e.name}`} onClick={() => { const a = alternatives(s.ex, place, st.profile, today, slots.map((x) => x.ex))[0]; if (!a) { toast('Nothing else here works that muscle'); return; } setMine(slots.map((x, k) => (k === i ? { ...defaultSlot(a), sets: x.sets } : x))); }}><RefreshCw size={19} /></button>
+              <button className="icon-btn" aria-label={`Swap ${e.name}`} onClick={() => setSwap(i)}><RefreshCw size={19} /></button>
               <button className="icon-btn -ml-2" aria-label={`Leave out ${e.name}`} onClick={() => setMine(slots.filter((_, k) => k !== i))}><X size={20} /></button></li>); })}
             {!slots.length && <li className="py-3 text-soft">{ms.length ? 'Nothing fits that with your kit. Try another place or muscle.' : 'Pick at least one muscle.'}</li>}</ol>
           <button className="btn btn-go w-full" disabled={!slots.length || !!st.active} onClick={() => { startFree(place, name, slots); go('/session'); }}>Start this workout</button>
           {st.active && <p className="text-soft mt-2">Finish the workout you’ve got open first.</p>}
         </section>
       </div>
+      {swap !== null && slots[swap] && <SwapReady id={slots[swap].ex} place={place} used={slots.map((x) => x.ex)} onClose={() => setSwap(null)} onPick={(to) => { setMine(slots.map((x, k) => (k === swap ? { ...defaultSlot(exercise(to)), sets: x.sets } : x))); setSwap(null); }} />}
     </Page>
   );
 }

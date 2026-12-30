@@ -22,6 +22,8 @@ What to do next, and one button to start it, with the equipment and time you've 
 
 - **Kit:** the app assumes your gym has everything. Under **Train > Change kit**, take off what it doesn't, or start from nothing and tick what it does. Add your own kit, or a second gym.
 - **Exercises and plans:** make your own exercises, copy and change any plan, or build one from scratch. Add, move or swap exercises mid-workout, and fix past ones under **Train > History**.
+- **Don't fancy it?** **Give me different exercises** on Today swaps the whole workout for another version with the same muscles and sets, as many times as you like. Tap the arrows beside one exercise to change just that. Swap lists everything you can do that works the same muscles, or **Choose my own** to pick or add anything. **Don't like it** keeps an exercise away for good and puts your choice in the plan.
+- **Leaving part-way:** a bar on every other screen takes you back to your workout, and so does opening the app again. On Android there's a silent notification too, if reminders are on.
 - **Every exercise has its own page:** it moves at the speed you should, says what to do at each point and when to breathe, and shows the usual mistakes beside the right way. There are easier and harder versions, stand-ins, and your own history.
 - **No kit:** choose **At home** or **Just my body** on Today, or the No kit plan. Each bodyweight move has a harder one waiting.
 
@@ -70,6 +72,8 @@ Tick sets as you do them, with the weight, reps and how many you had left. **Pro
 - **You choose:** building up, holding, or a lighter week. That changes the weights and sets you're given. After a lighter week you go back to your real weights.
 - **Weight lifted and sets**, week by week, with last week against your usual.
 - **Every set as a spreadsheet file.**
+
+**Progress > Calories** shows what you eat over 4 weeks, 3 months, 6 months, a year or everything: averages against your target and the stretch before, weekends against weekdays, which meals and foods add up most, your weight over the same time, and a rough figure for what training used (from the [2024 Compendium of Physical Activities](https://pacompendium.com/), your weight and how long you went). It exports as a spreadsheet.
 
 After each workout there's a comparison with last time. **Progress > Studying** does the same for focus: time by week, how many blocks you see through, how often you drift in deep focus, when you're at your best, and when to try a longer block.
 

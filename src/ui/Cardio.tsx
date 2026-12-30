@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { about, cardioBurn, weightOn } from '../core/burn';
 import { activeMinutes, CARDIO_KINDS, cardioName, EFFORTS, pace } from '../core/cardio';
 import { addDays, at, clock, dayKey, niceDay, weekStart } from '../core/dates';
 import { guessFrom } from '../core/guess';
@@ -31,6 +32,7 @@ export function CardioTab() {
   /** Fills the form in, keeping any muscles you've already chosen for it. */
   const load = (x: Draft) => { setTyping(own(x)); setTouched(!!x.main?.length); setD(x); };
   const name = (what: string) => { const g = touched ? null : guessFrom(what); set({ what, ...(touched ? {} : { main: g?.primary, help: g?.secondary }) }); };
+  const kgOn = weightOn(st.list('body')), burnt = (c: Cardio) => { const v = profile.needsOff ? null : cardioBurn(c, kgOn(c.day)); return v ? `, ${c.kcal ? '' : 'about '}${c.kcal ?? about(v)} kcal` : ''; };
   const wk = activeMinutes(list, weekStart(today));
   const weeks = Array.from({ length: 6 }, (_, i) => addDays(weekStart(today), -7 * (5 - i))).map((w) => ({ w, m: activeMinutes(list, w) }));
   const save = () => {
@@ -70,7 +72,7 @@ export function CardioTab() {
           <label className="flex items-center justify-between gap-3 mt-4"><span>Count cardio towards my week<span className="block text-soft text-[0.9375rem]">20 minutes or more puts a plate on the bar</span></span><Switch label="Count cardio towards my week" on={!!profile.cardioCounts} onChange={(v) => setProfile({ cardioCounts: v })} /></label></section>
         <section><h2 className="h-sec mb-1">Your log</h2>
           {!list.length && <p className="text-soft">Anything you save shows up here.</p>}
-          <ul className="rows">{list.slice(0, n).map((c) => <li key={c.id} className="flex items-center gap-1"><button className="flex-1 min-w-0 text-left py-2.5" onClick={() => { const { updatedAt: _u, start: _s, ...x } = c; load(x); window.scrollTo({ top: 0 }); }}><span className="block font-medium">{cardioName(c.what)}</span><span className="block text-soft text-[0.9375rem]">{niceDay(c.day)}, {c.mins} min{c.km ? `, ${c.km} km` : ''}{pace(c) ? `, ${pace(c)}` : ''}</span></button><button className="icon-btn" aria-label={`Delete ${cardioName(c.what)} on ${niceDay(c.day)}`} onClick={() => { remove(c.id); toast('Deleted', () => restore(c.id)); }}><Trash2 size={19} /></button></li>)}</ul>
+          <ul className="rows">{list.slice(0, n).map((c) => <li key={c.id} className="flex items-center gap-1"><button className="flex-1 min-w-0 text-left py-2.5" onClick={() => { const { updatedAt: _u, start: _s, ...x } = c; load(x); window.scrollTo({ top: 0 }); }}><span className="block font-medium">{cardioName(c.what)}</span><span className="block text-soft text-[0.9375rem]">{niceDay(c.day)}, {c.mins} min{c.km ? `, ${c.km} km` : ''}{pace(c) ? `, ${pace(c)}` : ''}{burnt(c)}</span></button><button className="icon-btn" aria-label={`Delete ${cardioName(c.what)} on ${niceDay(c.day)}`} onClick={() => { remove(c.id); toast('Deleted', () => restore(c.id)); }}><Trash2 size={19} /></button></li>)}</ul>
           {list.length > n && <button className="btn mt-3" onClick={() => setN(n + 20)}>Show older</button>}</section>
       </div>
     </div>

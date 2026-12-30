@@ -8,7 +8,7 @@ import { historyOf, suggest, type Suggestion } from '../core/progress';
 import { lastSessionDay, nextPlanDay } from '../core/stats';
 import { howFor } from '../core/ladder';
 import { bandLadder, isPack } from '../core/loads';
-import { buildDay, isLightKit, onlyNeeds, refit, swapKey, type ReadySlot } from '../core/swap';
+import { buildDay, canDo, hidden, isAvoided, isLightKit, onlyNeeds, refit, remix, standIn, swapKey, type ReadySlot } from '../core/swap';
 import { isHome, type Place, type Session, type SetLog, type SlotLog } from '../core/types';
 import { local } from './platform';
 import { restOver, restStart, restStop } from './notifier';
@@ -35,7 +35,36 @@ const makeSlot = (r: ReadySlot): SlotLog => ({ slot: r.from, exercise: r.ex, lo:
 export function readyDay(place: Place, energy: 1 | 2 | 3, dayId?: string) {
   const s = state(), pl = plan(s.profile.plan);
   const day = pl.list.find((d) => d.id === dayId) ?? nextPlanDay(s.profile, s.sessions);
-  return { day, slots: buildDay(day, place, energy, s.profile, today()) };
+  const base = buildDay(day, place, energy, s.profile, today()), key = [pl.id, day.id, place, energy].join('|'), m = mixFor(key, base);
+  return { day, base, key, changed: !!m, slots: m ? base.map((x, i) => (usable(m.picks[i], place) ? standIn(x, m.picks[i], place) : x)) : base };
+}
+
+// ── Changing today's workout before it starts. Kept on this device for the day, and only for that workout in that place and size.
+interface Mix { day: string; key: string; /** What the plan gave, so a change to the plan drops this. */ base: string[]; picks: string[]; seen: string[] }
+const usable = (id: string, place: Place) => { const p = state().profile; return !hidden(id, p) && !isAvoided(id, p, today()) && (place !== 'lazy' || canDo(exercise(id), place, p)); };
+const mixFor = (key: string, base: ReadySlot[]): Mix | null => { const m = local.get<Mix | null>('mix', null); return m && m.day === today() && m.key === key && m.base.join() === base.map((x) => x.ex).join() ? m : null; };
+/** Keeps a new version, and hands back a way to undo it. */
+function keepMix(m: Mix | null): () => void { const was = local.get<Mix | null>('mix', null); local.set('mix', m); return () => local.set('mix', was); }
+/** The same muscles and sets with different exercises. Ask again for another version. */
+export function shuffleDay(place: Place, energy: 1 | 2 | 3, dayId?: string): { changed: number; undo: () => void } {
+  const { base, key, slots } = readyDay(place, energy, dayId), now = slots.map((x) => x.ex), was = mixFor(key, base)?.seen ?? now;
+  const next = remix(base, place, state().profile, today(), was).map((x) => x.ex);
+  return { changed: next.filter((x, i) => x !== now[i]).length, undo: keepMix({ day: today(), key, base: base.map((x) => x.ex), picks: next, seen: [...was, ...next].slice(-200) }) };
+}
+export const planVersion = () => keepMix(null);
+/** Swaps one exercise before you start: just today, or from now on. Returns whether your plan could take it, and an undo. */
+export function swapReady(place: Place, energy: 1 | 2 | 3, dayId: string | undefined, i: number, to: string, always: boolean): { kept: boolean; undo: () => void } {
+  const { base, key, slots } = readyDay(place, energy, dayId), { swaps, prefs } = state().profile, picks = slots.map((x, k) => (k === i ? to : x.ex)), seen = mixFor(key, base)?.seen ?? base.map((x) => x.ex);
+  const kept = always && keepSwap(place, slots[i].from, slots[i].ex, to);
+  // Changing the plan changes what today starts from, so work out what's still different.
+  const now = readyDay(place, energy, dayId), undo = keepMix(now.base.length === picks.length && now.base.some((x, k) => x.ex !== picks[k]) ? { day: today(), key, base: now.base.map((x) => x.ex), picks, seen: [...seen, to] } : null);
+  return { kept, undo: () => { if (always) setProfile({ swaps, prefs }); undo(); } };
+}
+/** You don't like it: it isn't offered again, and your plan uses the new one here instead. False if your kit can't do the new one, so it can't be the usual. */
+function keepSwap(place: Place, from: string, was: string, to: string): boolean {
+  const p = state().profile, can = canDo(exercise(to), place, p), { [swapKey(place, from)]: _x, ...rest } = p.swaps;
+  setProfile({ prefs: { ...p.prefs, [was]: { ...p.prefs[was], hide: true, fav: undefined }, [to]: { ...p.prefs[to], hide: undefined } }, swaps: can && to !== from ? { ...rest, [swapKey(place, from)]: to } : rest });
+  return can;
 }
 function open(place: Place, energy: 1 | 2 | 3, about: { plan: string; planDay: string; name: string }, slots: SlotLog[], length: 1 | 2 | 3 = energy) {
   wakeSound();
@@ -63,6 +92,7 @@ export function startSession(place: Place, energy: 1 | 2 | 3, dayId?: string): v
   if (s.active) return;
   const { day, slots } = readyDay(place, energy, dayId);
   open(place, energy, { plan: plan(s.profile.plan).id, planDay: day.id, name: day.name }, slots.map(makeSlot));
+  local.set('mix', null);
 }
 function edit(f: (s: Session) => Session) {
   const a = state().active;
@@ -126,7 +156,23 @@ export function skipHurt(i: number): () => void {
   stopRest(); skipSlot(i, true); rest2weeks(l.exercise);
   return () => { skipSlot(i, false); setProfile({ avoid: was }); };
 }
-export type Why = 'taken' | 'missing' | 'hurts' | 'fancy';
+export type Why = 'taken' | 'missing' | 'hurts' | 'fancy' | 'dislike';
+
+let shown: { id: string; seen: string[] } | null = null;
+const untouched = (l: SlotLog) => !l.skipped && !l.sets.some((s) => s.done);
+export const canShuffle = (s: Session) => s.slots.some(untouched);
+/** Different exercises for everything you haven't started. Same muscles, same number of sets. */
+export function shuffleLeft(): { changed: number; undo: () => void } {
+  const a = state().active;
+  if (!a) return { changed: 0, undo: () => {} };
+  const was = a.slots, at = was.flatMap((l, i) => (untouched(l) ? [i] : [])), seen = shown?.id === a.id ? shown.seen : was.map((l) => l.exercise);
+  const next = remix(at.map((i) => ({ ex: was[i].exercise, from: was[i].slot, sets: was[i].sets.length, lo: was[i].lo, hi: was[i].hi, rest: was[i].rest })), a.place, state().profile, today(), seen, was.filter((l) => !untouched(l)).map((l) => l.exercise));
+  shown = { id: a.id, seen: [...seen, ...next.map((x) => x.ex)].slice(-200) };
+  const made = new Map(at.flatMap((i, k) => (next[k].ex === was[i].exercise ? [] : [[i, { ...makeSlot(next[k]), reason: 'fancy' } as SlotLog] as const])));
+  edit((s) => ({ ...s, slots: s.slots.map((l, i) => made.get(i) ?? l) }));
+  // Undo leaves alone anything you've since started, moved or swapped.
+  return { changed: made.size, undo: () => edit((s) => ({ ...s, slots: s.slots.map((l, i) => (made.get(i)?.exercise === l.exercise && untouched(l) ? was[i] : l)) })) };
+}
 /** Swaps an exercise. Finished sets of the old one stay in your log. */
 export function swapSlot(i: number, to: string, why: Why): string | undefined {
   const st = state(), a = st.active;
@@ -141,6 +187,7 @@ export function swapSlot(i: number, to: string, why: Why): string | undefined {
   const fresh: SlotLog = { slot: l.slot, exercise: to, lo, hi, rest, reason: why, how: light(a.place, to), sets: blankSets(to, left, adviceFor(to, lo, hi)) };
   edit((s) => ({ ...s, slots: s.slots.flatMap((x, k) => (k !== i ? [x] : done.length ? [{ ...x, sets: done }, fresh] : [fresh])) }));
   if (why === 'hurts') rest2weeks(l.exercise);
+  if (why === 'dislike') keepSwap(a.place, l.slot, l.exercise, to);
   // "Not here" means this gym never has it, so remember. "Taken" is only today.
   if (why === 'missing') {
     const kit = a.place === 'gym' ? onlyNeeds(from) : null, g = st.profile.gym;

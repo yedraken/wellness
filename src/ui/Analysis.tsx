@@ -17,8 +17,8 @@ const many = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const hm = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 const short = (d: string) => fromKey(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-export function ProgressTabs({ cur, go }: { cur: '' | 'week' | 'lifting' | 'studying'; go: (r: string) => void }) {
-  return <nav className="flex flex-wrap gap-2 mb-6" aria-label="Progress">{([['', 'Overview'], ['week', 'Your week'], ['lifting', 'Lifting'], ['studying', 'Studying']] as const).map(([id, n]) => <button key={id} className="chip" aria-pressed={cur === id} onClick={() => go(id === 'week' ? '/review' : `/progress${id ? `/${id}` : ''}`)}>{n}</button>)}</nav>;
+export function ProgressTabs({ cur, go }: { cur: '' | 'week' | 'lifting' | 'calories' | 'studying'; go: (r: string) => void }) {
+  return <nav className="flex flex-wrap gap-2 mb-6" aria-label="Progress">{([['', 'Overview'], ['week', 'Your week'], ['lifting', 'Lifting'], ['calories', 'Calories'], ['studying', 'Studying']] as const).map(([id, n]) => <button key={id} className="chip" aria-pressed={cur === id} onClick={() => go(id === 'week' ? '/review' : `/progress${id ? `/${id}` : ''}`)}>{n}</button>)}</nav>;
 }
 /** Twelve weeks side by side. Tap or point at one to read it. */
 function Weeks({ data, say, label }: { data: { w: string; v: number; pale?: boolean }[]; say: (v: number) => string; label: string }) {

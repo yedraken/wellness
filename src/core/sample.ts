@@ -12,7 +12,7 @@ export function sampleRecords(now: number): Rec[] {
   const today = dayKey(now);
   const out: Rec[] = [];
   const add = (id: string, kind: Rec['kind'], day: string, data: unknown) => out.push({ id, kind, updatedAt: at(day, '20:00').getTime(), data } as Rec);
-  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, plates: ['donut', 'vinyl', 'galaxy', 'orange', 'lava'], bar: 'barcopper', tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'total', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true, main: 'train', sleep: { bed: '22:45', wake: '07:00' }, timetable: { on: true, days: [1, 2, 3, 4, 5], time: '16:00', mins: 50, block: 25 } };
+  const p: Profile = { name: '', plan: 'full3', trainDays: [1, 3, 5], bands: DEFAULT_BANDS, hasAnchor: true, gym: DEFAULT_GYM, gymId: 'main', gymName: 'My gym', gyms: [], prefs: { dbcurl: { fav: true } }, plates: ['donut', 'vinyl', 'galaxy', 'orange', 'lava'], bar: 'barcopper', tight: ['hipflexors', 'hamstrings', 'calves'], goal: 'hold', swaps: {}, avoid: {}, fuelMode: 'meals', kcalTarget: 2500, proteinTarget: 150, waterTarget: 2000, setupDone: true, main: 'train', sleep: { bed: '22:45', wake: '07:00' }, timetable: { on: true, days: [1, 2, 3, 4, 5], time: '16:00', mins: 50, block: 25 } };
   add('profile', 'profile', today, p);
   const start: Record<string, number> = { squat: 60, bench: 45, cablerow: 40, legcurlm: 25, dblateral: 6, rdl: 60, dbohp: 14, pulldown: 40, legpress: 90, dbcurl: 8, pushdown: 15, bss: 10, incdb: 16, dbrow: 18, hipthrust: 60, facepull: 15, calfm: 40 };
   const load: Record<string, { kg: number; r: number }> = {};
@@ -44,9 +44,14 @@ export function sampleRecords(now: number): Rec[] {
     const i = Math.round((fromKey(d).getTime() - fromKey(first).getTime()) / 86_400_000);
     if (dow === 0 && i > 10) add(`sample-c${i}`, 'cardio', d, { day: d, start: at(d, '10:15').getTime(), what: 'run', mins: 26 + (i % 5), km: Math.round((4.2 + i * 0.02) * 10) / 10, effort: 2 });
     if (i % 3 === 0) add(`body:${d}`, 'body', d, { day: d, kg: Math.round((81.6 - i * 0.035 + Math.sin(i * 1.7) * 0.5) * 10) / 10 });
-    if (i % 6) add(`fuel:${d}`, 'fuel', d, { day: d, kcal: 2380 + ((i * 137) % 330), protein: 128 + ((i * 29) % 38) });
+    if (i % 6 && d < addDays(today, -10)) add(`fuel:${d}`, 'fuel', d, { day: d, kcal: 2380 + ((i * 137) % 330), protein: 128 + ((i * 29) % 38) });
     if (i % 2) add(`sample-m${i}`, 'mind', d, { day: d, what: i % 4 === 1 ? 'cooldown' : 'even', secs: 180, before: 3, after: 4 });
   }
+  // Most of a year of food and weight before that, slowly coming down, with bigger weekends.
+  for (let i = 1; i <= 290; i++) { const d = addDays(first, -i), late = [0, 6].includes(fromKey(d).getDay()); if (i % 9) add(`fuel:${d}`, 'fuel', d, { day: d, kcal: 2400 + i + ((i * 137) % 300) + (late ? 260 : 0), protein: 112 + ((i * 29) % 40) }); if (i % 4 === 0) add(`body:${d}`, 'body', d, { day: d, kg: Math.round((81.6 + i * 0.011 + Math.sin(i * 1.7) * 0.5) * 10) / 10 }); }
+  // The last ten days food by food, so there's something to say about meals.
+  const EAT: [string, number, number, 'breakfast' | 'lunch' | 'dinner' | 'snack'][][] = [[['Porridge and banana', 420, 15, 'breakfast'], ['Eggs on toast', 480, 28, 'breakfast']], [['Chicken wrap', 610, 42, 'lunch'], ['Lentil soup and bread', 520, 24, 'lunch'], ['Leftover chilli', 640, 41, 'lunch']], [['Pasta bolognese', 820, 44, 'dinner'], ['Salmon, rice and greens', 760, 46, 'dinner'], ['Chicken curry', 880, 48, 'dinner']], [['Protein shake', 240, 30, 'snack'], ['Peanut butter toast', 330, 12, 'snack'], ['Chocolate', 260, 3, 'snack']]];
+  for (let i = 1; i <= 10; i++) { const d = addDays(today, -i); EAT.forEach((l, k) => { const [name, kcal, protein, when] = l[(i + k) % l.length]; add(`sample-e${i}-${k}`, 'meal', d, { day: d, name, kcal, protein, when }); }); add(`sample-e${i}-x`, 'meal', d, { day: d, name: 'Tea and a biscuit', kcal: 170, protein: 3, when: 'snack' }); }
   // A quick extra yesterday, so the recovery map has something resting on it.
   const y = addDays(today, -1);
   if (!p.trainDays.includes(fromKey(y).getDay())) {

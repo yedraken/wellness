@@ -3,11 +3,12 @@ import { lengthOf, placeOf } from '../core/types';
 import { Catch } from './Catch';
 import { LoosenPage } from './Loosen';
 import { Apple, Award, Bell, Brain, ChartNoAxesColumn, Dumbbell, House, Settings as Gear } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { startNotifier } from '../app/notifier';
 import { isAndroid, isPreview } from '../app/platform';
 import { endSample, isSample, state, storageProblem, useStore } from '../app/store';
-import { startSession } from '../app/session';
+import { getRest, onRest, startSession } from '../app/session';
+import { sessionName } from '../core/plans';
 import { addWater, Today } from './Today';
 import { Breathe, Meditate, ProgrammePage } from './Breathe';
 import { JournalPage } from './Journal';
@@ -43,10 +44,21 @@ import { useNow } from './Session';
 
 const NAV = [['/', 'Today', House], ['/train', 'Train', Dumbbell], ['/mind', 'Mind', Brain], ['/food', 'Food', Apple], ['/progress', 'Progress', ChartNoAxesColumn]] as const;
 const read = () => decodeURI(location.hash.slice(1)) || '/';
+/** Opening the app in the middle of a workout goes straight back to it. After a few hours it's more likely forgotten than going. */
+const STILL_GOING = 4 * 3_600_000;
+const begin = () => { const a = state().active; if (!location.hash.slice(1) && a && Date.now() - a.lastTouch < STILL_GOING) location.hash = '/session'; return read(); };
 export const go = (r: string) => { if (read() === r) window.scrollTo(0, 0); else location.hash = r; };
 
 /** How many gym bags there are to open. */
 function Waiting({ cls }: { cls: string }) { const n = useRewards().ready.length, locked = useStudy()?.phase === 'focus'; return n && !locked ? <span className={`absolute ${cls} grid place-items-center min-w-5 h-5 px-1 rounded-full bg-yellow text-rubber text-[0.75rem] font-bold pointer-events-none`}><span className="sr-only">Bags to open: </span>{n}</span> : null; }
+/** The way back to your workout, on every screen but its own. While you're resting, the rest timer does this job instead. */
+function WorkoutBar({ top }: { top: string }) {
+  const { active: a } = useStore(), resting = !!useSyncExternalStore(onRest, getRest), on = !!a && !resting && top !== '/session';
+  const now = useNow(15_000, on);
+  if (!a || !on) return null;
+  const sets = a.slots.flatMap((l) => (l.skipped ? l.sets.filter((s) => s.done) : l.sets)), done = sets.filter((s) => s.done).length;
+  return <a href="#/session" className="floor border-t-2 border-line flex items-center gap-3 px-4 min-h-14 no-underline"><Dumbbell size={21} className="text-yellow shrink-0" aria-hidden="true" /><span className="flex-1 min-w-0"><span className="block truncate font-semibold text-chalk leading-tight">{sessionName(a)}</span><span className="block truncate text-soft text-[0.875rem] leading-tight">{sets.length ? `${done} of ${sets.length} sets, ` : ''}{Math.max(0, Math.round((now - a.start) / 60_000))} min in</span></span><span className="font-semibold text-link">Back to workout</span></a>;
+}
 /** What's still going when you've moved to another screen. */
 function NowBar({ top }: { top: string }) {
   const r = useStudy(), a = useAmbient(), running = !!r && (r.phase === 'focus' || r.phase === 'break');
@@ -57,7 +69,7 @@ function NowBar({ top }: { top: string }) {
 }
 export function App() {
   const st = useStore();
-  const [route, setRoute] = useState(read);
+  const [route, setRoute] = useState(begin);
   const main = useRef<HTMLElement>(null), first = useRef(true);
   useEffect(() => { const f = () => setRoute(read()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [path, q] = route.split('?'), seg = path.split('/').filter(Boolean);
@@ -116,7 +128,7 @@ export function App() {
         {isSample() && <div className="bg-yellow text-rubber px-4 py-1.5 flex items-center justify-between gap-3"><span className="font-medium py-1">{isPreview ? 'Preview with made-up data. Nothing you do here is kept.' : 'Sample data. Nothing you do here is kept.'}</span>{!isPreview && <button className="min-h-11 font-bold underline shrink-0" onClick={() => void endSample().then(() => go('/'))}>Leave</button>}</div>}
         {storageProblem && <p role="alert" className="bg-surface text-bad px-4 py-3 border-b border-line">{storageProblem}</p>}
         <main ref={main} id="main" tabIndex={-1} className="flex-1 outline-none [&>*]:min-h-full flex flex-col [&>*]:flex-1 [&>*]:w-full"><Catch at={path}>{screen}</Catch></main>
-        <div className="sticky bottom-0 z-20"><NowBar top={top} /><RestBar />
+        <div className="sticky bottom-0 z-20"><NowBar top={top} /><WorkoutBar top={top} /><RestBar away={top !== '/session'} />
           <nav aria-label="Main" className="floor pc:hidden grid grid-cols-5 border-t border-line pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]">{NAV.map(([to, n, I]) => link(to, n, I, 'flex flex-col items-center justify-center gap-0.5 min-h-16 text-[0.8125rem]'))}</nav></div>
       </div>
       <Toaster /><StudyExtras /><Cheers top={top} sub={seg[1]} />

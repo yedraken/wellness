@@ -1,8 +1,8 @@
 import { counts } from '../core/amount';
-import { ArrowDown, ArrowUp, Bell, BookOpen, Brain, ChevronRight, Droplet, Eye, EyeOff, NotebookPen, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, BookOpen, Brain, ChevronRight, Droplet, Eye, EyeOff, NotebookPen, RefreshCw, Shuffle, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { DAY_NAMES, dayKey, fromKey, weekStart, addDays } from '../core/dates';
-import { exercise } from '../core/exercises';
+import { exercise, midName } from '../core/exercises';
 import { bandLabel } from '../core/loads';
 import { whenText } from '../core/notify';
 import { estMinutes, plan as getPlan, sessionName } from '../core/plans';
@@ -13,13 +13,14 @@ import { sessionsIn, streak, weeklyTarget } from '../core/stats';
 import { LENGTHS, lengthOf, placeOf, PLACES, type Place } from '../core/types';
 import { isOn, onPlan, upcoming } from '../app/notifier';
 import { dueNow, lastNight, moodNow, nextSlot, setMoodNow } from '../app/mind';
-import { adviceFor, readyDay, repeatSession, startFree, startSession } from '../app/session';
+import { adviceFor, planVersion, readyDay, repeatSession, shuffleDay, startFree, startSession, swapReady } from '../app/session';
 import { put, setProfile, uid, useStore, remove } from '../app/store';
 import { canNotify } from '../app/platform';
 import { WeekBar } from './art';
 import { GymSwitch, HomeKit, kitLine, KitPicker } from './Kit';
 import { BandEditor } from './Settings';
 import { Sheet, toast } from './bits';
+import { SwapReady } from './Alternatives';
 import { MoodFaces } from './Mind';
 import { Thumb } from './Move';
 import { openPage } from './browse';
@@ -78,11 +79,13 @@ function Customise({ cards, onClose }: { cards: Card[]; onClose: () => void }) {
 function NextWorkout({ go, query, lead }: { go: Go; query: URLSearchParams; lead: boolean }) {
   const st = useStore(), today = dayKey(), check = st.get('checkin', `checkin:${today}`), lastPlace = st.sessions.find((s) => s.status === 'done' && s.place !== 'lazy')?.place, asked = query.get('place') as Place | null;
   const [place, setP] = useState<Place>(asked && PLACES.some((p) => p.id === asked) ? asked : placeOf(check?.place ?? lastPlace).id), [energy, setE] = useState<1 | 2 | 3>(lengthOf(check?.energy ?? st.profile.length)), [dayId, setDay] = useState<string | undefined>(query.get('day') ?? undefined);
-  const [other, setOther] = useState(false), [kit, setKit] = useState(false), [open, setOpen] = useState(false);
-  const wk = sessionsIn(weekStart(today), st.training), trained = wk.some((s) => s.day === today), { day, slots } = readyDay(place, energy, dayId), sets = slots.reduce((a, s) => a + s.sets, 0);
+  const [other, setOther] = useState(false), [kit, setKit] = useState(false), [open, setOpen] = useState(false), [swap, setSwap] = useState<number | null>(null), [, again] = useState(0);
+  const wk = sessionsIn(weekStart(today), st.training), trained = wk.some((s) => s.day === today), { day, slots, changed } = readyDay(place, energy, dayId), sets = slots.reduce((a, s) => a + s.sets, 0);
   const due = useMemo(() => { const v = analyse(st.training, st.profile, today).verdict; return v.kind === 'deload' ? v.reasons.join(' ') : null; }, [st, today]);
   const isDay = st.profile.trainDays.includes(fromKey(today).getDay()), nextDay = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n)).find((d) => st.profile.trainDays.includes(fromKey(d).getDay()));
   // What you pick is what today means everywhere: here, repeating an old workout, and the Start button on a reminder.
+  const redo = (undo: () => void) => () => { undo(); again((n) => n + 1); };
+  const shuffle = () => { const r = shuffleDay(place, energy, dayId); setOpen(true); again((n) => n + 1); if (r.changed) toast(`${r.changed} exercise${r.changed === 1 ? '' : 's'} changed. Same muscles, same sets`, redo(r.undo)); else toast('Nothing else works those muscles with this kit'); };
   const pick = (p: Place, e: 1 | 2 | 3) => { setP(p); setE(e); put(`checkin:${today}`, 'checkin', { day: today, place: p, energy: e }); };
   if (st.active) return <section className="panel"><h2 className="h-sec">Your workout’s still open</h2><p className="text-soft mt-1 mb-4">Everything you’ve ticked is saved.</p><button className="btn btn-go w-full" onClick={() => go('/session')}>Carry on</button></section>;
   return (
@@ -96,16 +99,21 @@ function NextWorkout({ go, query, lead }: { go: Go; query: URLSearchParams; lead
         {!slots.length && <p className="mt-3">{day.slots.length ? 'Nothing here matches your kit. Tick some equipment in Settings, or pick the 15-minute session.' : 'This day’s empty. Add some exercises to it under Train.'}</p>}
         <button className={`btn ${lead || isDay ? 'btn-go' : ''} w-full mt-4`} disabled={!slots.length} onClick={() => { startSession(place, energy, dayId ?? day.id); go('/session'); }}>Start workout</button>
         <div className="grid grid-cols-2 gap-2 mt-2"><button className="btn !px-2" aria-expanded={open} disabled={!slots.length} onClick={() => setOpen(!open)}>{open ? 'Hide exercises' : 'Review exercises'}</button><button className="btn !px-2" onClick={() => setOther(true)}>Something else</button></div>
+        {slots.length > 0 && <button className="btn w-full mt-2" onClick={shuffle}><Shuffle size={18} aria-hidden="true" />{changed ? 'Try another version' : 'Give me different exercises'}</button>}
+        {changed && <p className="text-soft text-[0.9375rem] mt-2">Changed for today. <button className="underline text-link min-h-11" onClick={() => { const undo = planVersion(); again((n) => n + 1); toast('Back to your plan’s exercises', redo(undo)); }}>Go back to the plan’s</button></p>}
       </div>
       {open && <div className="mt-3">
         <p className="text-soft text-[0.9375rem]">{place !== 'lazy' && energy !== 2 ? LENGTHS[energy - 1].hint : PLACES.find((p) => p.id === place)!.hint}.{place !== 'lazy' && energy !== (st.profile.length ?? 2) && <> <button className="underline text-link min-h-11" onClick={() => { const was = st.profile.length; setProfile({ length: energy }); toast(`${LENGTHS[energy - 1].name} is now your usual`, () => setProfile({ length: was })); }}>Make it my usual</button></>}</p>
         {!['lazy', 'body'].includes(place) && <button className="w-full min-h-11 flex items-center justify-between gap-3 text-left" onClick={() => setKit(true)}><span className="text-soft min-w-0">{kitLine(place, st.profile)}</span><span className="text-link font-medium shrink-0">Change kit</span></button>}
-        <ol className="rows my-2 border-y border-line">{slots.map((s) => { const e = exercise(s.ex), a = adviceFor(s.ex, s.lo, s.hi); return (
-          <li key={s.ex}><button className="w-full text-left py-2 flex items-center gap-3" onClick={() => openPage('ex', s.ex, slots.map((x) => x.ex), day.name)}>
+        <ol className="rows my-2 border-y border-line">{slots.map((s, i) => { const e = exercise(s.ex), a = adviceFor(s.ex, s.lo, s.hi); return (
+          <li key={s.ex} className="flex items-center"><button className="flex-1 min-w-0 text-left py-2 flex items-center gap-3" onClick={() => openPage('ex', s.ex, slots.map((x) => x.ex), day.name)}>
             <Thumb e={e} size={52} /><span className="min-w-0 flex-1"><span className="font-semibold">{e.name}</span><span className="block text-soft text-[0.9375rem]">{s.sets} × {s.lo}–{s.hi}{e.kind === 'time' ? ` ${counts(e).unit}` : ''}{e.sides ? ' each side' : ''}</span></span>
             <span className="text-right shrink-0 max-w-[45%]">{a.kg !== undefined ? <span className="num">{a.kg} kg</span> : a.band ? <span className="font-medium">{bandLabel(a.band, st.profile.bands)}</span> : e.kind === 'time' ? <span className="num">{a.target} s</span> : e.kind === 'bodyweight' ? <span className="num">{a.target} reps</span> : <span className="text-soft">Find your weight</span>}
               {a.move === 'up' && <span className="block text-good text-[0.9375rem] font-semibold">Going up</span>}{a.move === 'back' && <span className="block text-soft text-[0.9375rem]">Easing back</span>}</span>
-          </button></li>); })}</ol></div>}
+          </button><button className="icon-btn -mr-2" aria-label={`Swap ${e.name}`} onClick={() => setSwap(i)}><RefreshCw size={19} aria-hidden="true" /></button></li>); })}</ol></div>}
+      {swap !== null && slots[swap] && <SwapReady always id={slots[swap].ex} place={place} used={slots.map((x) => x.ex)} onClose={() => setSwap(null)} onPick={(to, always) => {
+        const was = midName(exercise(slots[swap].ex).name), r = swapReady(place, energy, dayId, swap, to, always), name = midName(exercise(to).name); setSwap(null); again((n) => n + 1);
+        toast(!always ? `Swapped to ${name} for today` : r.kept ? `${exercise(to).name} instead of ${was} from now on` : `Swapped for today. ${exercise(to).name} needs kit you haven’t ticked, so it can’t be your usual`, redo(r.undo)); }} />}
       {due && <div className="panel mt-4"><h3 className="h-sec">Time for a lighter week?</h3><p className="mt-1 mb-3">{due} Seven days of fewer sets and about 10% less weight lets your joints catch up.</p><button className="btn btn-sm" onClick={() => { setProfile({ lighterUntil: addDays(today, 7) }); toast('Lighter week on until ' + DAY_NAMES[fromKey(addDays(today, 7)).getDay()], () => setProfile({ lighterUntil: undefined })); }}>Start a lighter week</button></div>}
       {st.profile.lighterUntil && st.profile.lighterUntil > today && <p className="mt-3 text-soft">Lighter week until {DAY_NAMES[fromKey(st.profile.lighterUntil).getDay()]}. <button className="underline text-link min-h-11" onClick={() => setProfile({ lighterUntil: today })}>End it now</button></p>}
       {kit && <KitSheet place={place} onClose={() => setKit(false)} />}

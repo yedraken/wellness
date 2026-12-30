@@ -4,7 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { activeMinutes } from '../core/cardio';
 import { addDays, dayKey, weekStart } from '../core/dates';
 import { exercise } from '../core/exercises';
-import { ACTION_NAMES, ACTIONS, holdDuring, planNotifications, MINDS, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, type ActionId, type Planned } from '../core/notify';
+import { ACTION_NAMES, ACTIONS, holdDuring, planNotifications, MINDS, PLAYING_ID, REST_ID, STUDY_ID, STUDY_IDS, whenText, WORKOUT_ID, type ActionId, type Planned } from '../core/notify';
 import { focusRounds, type Running } from '../core/pomodoro';
 import { recovery } from '../core/recover';
 import { neediest, weekly, yours } from '../core/stretch';
@@ -129,7 +129,7 @@ export function replan(): Promise<void> {
     if (sig === lastSent) return;
     const keep = new Set(want.map((n) => n.id));
     const { notifications } = await ln.getPending();
-    const gone = notifications.filter((n) => n.id !== REST_ID && !(n.id >= STUDY_ID && n.id < STUDY_ID + STUDY_IDS) && n.id !== PLAYING_ID && !keep.has(n.id)).map((n) => ({ id: n.id }));
+    const gone = notifications.filter((n) => n.id !== REST_ID && !(n.id >= STUDY_ID && n.id < STUDY_ID + STUDY_IDS) && n.id !== PLAYING_ID && n.id !== WORKOUT_ID && !keep.has(n.id)).map((n) => ({ id: n.id }));
     if (gone.length) await ln.cancel({ notifications: gone });
     const soon = want.filter((n) => n.at > Date.now() + 500);
     if (soon.length) await ln.schedule({ notifications: soon.map((n) => native(worded(n))) });
@@ -189,6 +189,17 @@ export function restOver(next: string) {
   if (!isAndroid && !looking() && enabledHere() && state().notify.types.rest.on && canNotify && allowed()) void show({ title: 'Rest’s over', body: next, type: 'rest', route: '/train', key: 'rest' });
 }
 
+/** Leave the app mid-workout and there's a quiet line in the notifications that takes you straight back. It goes when you do. */
+async function wayBack() {
+  if (!isAndroid) return;
+  const a = state().active, show = !looking() && !!a && enabledHere() && !isSample() && state().notify.types.unfinished.on;
+  try {
+    if (!show) { await ln.cancel({ notifications: [{ id: WORKOUT_ID }] }); return; }
+    const sets = a.slots.flatMap((l) => (l.skipped ? l.sets.filter((s) => s.done) : l.sets)), done = sets.filter((s) => s.done).length;
+    await ln.schedule({ notifications: [{ id: WORKOUT_ID, title: 'Your workout’s still going', body: `${done} of ${sets.length} sets done. Tap to carry on.`, channelId: 'workout', extra: { type: 'workout', route: '/session' }, smallIcon: 'ic_stat_wellness', iconColor: '#1F55C4', autoCancel: true }] });
+  } catch { /* the bar in the app still takes you back */ }
+}
+
 /** The end of each study block and break still to come. Like the rest timer: a second late, and dropped if you're looking at the app. */
 let studyIds: number[] = [];
 let studyQueue = Promise.resolve();
@@ -230,11 +241,12 @@ function received(action: string, data: { type?: string; route?: string; title?:
 export async function startNotifier(h: Handler): Promise<void> {
   handler = h;
   onWrite(() => { clearTimeout(timer); timer = setTimeout(() => void replan(), 1200); });
-  onLook(() => { if (looking()) void refresh(); });
+  onLook(() => { if (looking()) void refresh(); void wayBack(); });
   if (isAndroid) {
     try {
         await Promise.all([
         ln.createChannel({ id: 'playing', name: 'Sounds playing', description: 'Shown while a sound is on, with a Stop button', importance: 2 }),
+        ln.createChannel({ id: 'workout', name: 'Workout in progress', description: 'A silent way back to your workout while you’re in another app', importance: 2 }),
         ln.createChannel({ id: 'rest', name: 'Timers', description: 'Rest between sets, study blocks and breaks', importance: 5, vibration: true, visibility: 1 }),
         ln.createChannel({ id: 'training', name: 'Training', description: 'Training days, kit and new bests', importance: 4, vibration: true }),
         ln.createChannel({ id: 'habits', name: 'Food, water and movement', importance: 3 }),
@@ -254,6 +266,6 @@ export async function startNotifier(h: Handler): Promise<void> {
     const q = new URLSearchParams(location.search);
     if (q.has('n')) { try { const d = JSON.parse(q.get('n')!); received(q.get('a') ?? '', d); } catch { /* ignore */ } history.replaceState(null, '', location.pathname + location.hash); }
   }
-  await refresh();
+  await refresh(); void wayBack();
 }
 async function refresh() { if (isAndroid) exact = await exactAllowed(); await replan(); }

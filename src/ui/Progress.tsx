@@ -9,10 +9,11 @@ import { LineChart, MuscleBars } from './charts';
 import { NumField, Page, toast } from './bits';
 import { Lifting, ProgressTabs, Studying } from './Analysis';
 import { openPage } from './browse';
+import { Calories } from './Calories';
 
 export function Progress({ tab, go }: { tab?: string; go: (r: string) => void }) {
-  const cur = tab === 'lifting' || tab === 'studying' ? tab : '';
-  return <Page title="Progress"><ProgressTabs cur={cur} go={go} />{cur === 'lifting' ? <Lifting /> : cur === 'studying' ? <Studying go={go} /> : <Overview go={go} />}</Page>;
+  const cur = tab === 'lifting' || tab === 'studying' || tab === 'calories' ? tab : '';
+  return <Page title="Progress"><ProgressTabs cur={cur} go={go} />{cur === 'lifting' ? <Lifting /> : cur === 'calories' ? <Calories go={go} /> : cur === 'studying' ? <Studying go={go} /> : <Overview go={go} />}</Page>;
 }
 function Overview({ go }: { go: (r: string) => void }) {
   const st = useStore(), today = dayKey();

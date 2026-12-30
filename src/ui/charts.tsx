@@ -1,6 +1,7 @@
 import { amount, counts } from '../core/amount';
 import { useRef, useState } from 'react';
-import { fromKey } from '../core/dates';
+import type { Bucket } from '../core/calories';
+import { dayKey, fromKey, niceDay } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { historyOf, working } from '../core/progress';
 import { e1rm } from '../core/stats';
@@ -58,5 +59,34 @@ export function MuscleBars({ sets }: { sets: Record<Muscle, number> }) {
           <span>{m.name}</span><span className="relative h-full"><span className="absolute inset-y-0 border-l border-dashed border-soft" style={{ left: `${(10 / max) * 100}%` }} /><span className="absolute left-0 top-1/2 -translate-y-1/2 h-3.5 rounded-r-[4px]" style={{ width: `${(n / max) * 100}%`, background: 'var(--mark)' }} /></span><span className="num text-right">{n % 1 ? n.toFixed(1) : n}</span>
         </div>); })}
     </div>
+  );
+}
+/** A clean step for an axis from nothing up to `max`, in three or four lines. */
+const stepFor = (max: number) => { const raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw * 0.8)!; };
+/** A bar for each day, week or month. Point, tap or use the arrow keys to read one. Hollow ones are still going or only half logged. */
+export function BarChart({ data, label, by, say, target }: { data: Bucket[]; label: string; by: 'day' | 'week' | 'month'; say: (v: number) => string; target?: number }) {
+  const last = data.reduce((a, d, i) => (d.v !== null ? i : a), data.length - 1), [at, setAt] = useState<number | null>(null), plot = useRef<HTMLDivElement>(null);
+  const i = at !== null && at < data.length ? at : last, d = data[i], top = Math.max(1, target ?? 0, ...data.map((x) => x.v ?? 0)), step = stepFor(top), max = Math.ceil(top / step) * step;
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step), pc = (v: number) => `${(v / max) * 100}%`;
+  const when = (b: Bucket, tight?: boolean) => (by === 'day' ? (tight ? short(b.from) : niceDay(b.from)) : by === 'week' ? `${tight ? '' : 'Week of '}${short(b.from)}` : fromKey(b.from).toLocaleDateString('en-GB', { month: 'short', ...(tight && data.length <= 12 ? {} : { year: 'numeric' }) }));
+  const note = (b: Bucket) => (!b.part ? '' : by !== 'day' || b.to > dayKey() ? ', so far' : ', half logged');
+  const move = (x: number) => { const r = plot.current!.getBoundingClientRect(); setAt(Math.min(data.length - 1, Math.max(0, Math.floor(((x - r.left) / r.width) * data.length)))); };
+  const seen = data.filter((x) => x.v !== null);
+  return (
+    <figure>
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 mb-3"><span className="font-medium">{label}</span><span aria-live="polite"><span className="num">{d.v === null ? 'Nothing logged' : say(d.v)}</span> <span className="text-soft">{when(d)}{note(d)}</span></span></figcaption>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+        <div className="relative h-44 text-soft text-[0.8125rem] leading-none" aria-hidden="true"><span className="invisible">{max.toLocaleString('en-GB')}</span>{ticks.map((t) => <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: pc(t) }}>{t.toLocaleString('en-GB')}</span>)}</div>
+        <div ref={plot} className="relative h-44 touch-pan-y" tabIndex={0} role="img" aria-label={`${label}. ${seen.length ? `${when(seen[0])}: ${say(seen[0].v!)}. ${when(seen[seen.length - 1])}: ${say(seen[seen.length - 1].v!)}.` : 'Nothing logged.'} The numbers are in the table below.`}
+          onPointerMove={(e) => move(e.clientX)} onPointerDown={(e) => move(e.clientX)} onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(null)} onBlur={() => setAt(null)} onKeyDown={(e) => { const k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (k) { e.preventDefault(); setAt(Math.min(data.length - 1, Math.max(0, i + k))); } }}>
+          {ticks.map((t) => <span key={t} className="absolute inset-x-0 border-t border-line" style={{ bottom: pc(t) }} />)}
+          <div className="absolute inset-0 flex items-end gap-[2px]">{data.map((x, k) => <span key={x.from} className="flex-1 min-w-0 h-full flex items-end justify-center">{x.v !== null && <span className="w-full max-w-6 rounded-t-[4px]" style={{ height: `max(2px, ${pc(x.v)})`, opacity: at === null || k === i ? 1 : 0.5, ...(x.part ? { border: '2px solid var(--mark)', borderBottom: 0 } : { background: 'var(--mark)' }) }} />}</span>)}</div>
+          {target ? <span className="absolute inset-x-0 border-t-[1.5px] border-dashed border-soft pointer-events-none" style={{ bottom: pc(target) }} /> : null}
+        </div>
+        <span /><div className="flex justify-between text-soft text-[0.8125rem] mt-1.5"><span>{when(data[0], true)}</span><span>{by === 'day' ? 'Today' : by === 'week' ? 'This week' : 'This month'}</span></div>
+      </div>
+      {(target || seen.some((x) => x.part)) && <p className="flex flex-wrap gap-x-4 text-soft text-[0.875rem] mt-2">{target ? <span className="inline-flex items-center gap-1.5"><span className="w-5 border-t-[1.5px] border-dashed border-soft" aria-hidden="true" />Target, {say(target)}</span> : null}{seen.some((x) => x.part) && <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[3px] border-2 border-[var(--mark)]" aria-hidden="true" />{by === 'day' ? 'Today so far, or half logged' : 'Still going'}</span>}</p>}
+      <details><summary className="min-h-11 inline-flex items-center text-link">See the numbers</summary><table className="w-full max-w-sm"><tbody>{[...seen].reverse().map((x) => <tr key={x.from} className="border-t border-line"><th className="text-left font-normal py-1.5">{when(x)}{note(x)}</th><td className="text-right">{say(x.v!)}</td></tr>)}</tbody></table></details>
+    </figure>
   );
 }
