@@ -719,6 +719,25 @@ await step('Food: changing how you log never hides what you’ve logged, and add
   await p.getByRole('radio', { name: 'Day total' }).click(); await p.waitForSelector('table >> text=2749'); await p.waitForSelector('text=Added up from the 2 foods'); await p.getByRole('radio', { name: 'Each food' }).click(); await p.locator('[aria-label="Remove Toast"]').click(); await p.waitForSelector('table >> text=2549');
   await c.close();
 });
+await step('Food: a lower daily correction survives adding a snack, a restart and undoing a removal', async () => {
+  const { c, p } = await open(); await setup(p, false); await p.goto(URL + '#/food');
+  const values = async (kcal, protein) => {
+    await p.getByRole('textbox', { name: 'Calories' }).first().fill(kcal);
+    await p.getByRole('textbox', { name: 'Protein' }).first().fill(protein);
+  };
+  const meal = async (name, kcal, protein) => {
+    await p.getByLabel('Food', { exact: true }).fill(name); await values(kcal, protein);
+    await p.click('button:has-text("Add food")');
+  };
+  await p.getByRole('radio', { name: 'Each food' }).click(); await meal('Lunch', '1200', '60');
+  await p.getByRole('radio', { name: 'Day total' }).click(); await values('1000', '45');
+  await p.getByRole('radio', { name: 'Each food' }).click(); await meal('Toast', '100', '5');
+  await p.reload(); await p.waitForSelector('table >> text=1100'); await p.waitForSelector('table >> text=50 g');
+  await p.getByLabel('Remove Toast').click(); await p.waitForSelector('table >> text=1000');
+  await p.click('[role=status] >> text=Undo'); await p.waitForSelector('table >> text=1100');
+  await p.click('text=Use the foods instead'); await p.waitForSelector('table >> text=1300');
+  await c.close();
+});
 await step('Repeating a workout uses the kit you’ve picked today', async () => {
   const { c, p } = await open(); await setup(p, false); await p.click('button:has-text("Start workout")'); await p.locator('input[aria-label="Weight for set 1"]').first().fill('40'); await p.getByRole('button', { name: 'Set 1 done' }).first().click(); await p.click('button:has-text("Finish")'); await p.click('text=Finish and save'); await p.waitForSelector('text=/this week/');
   await p.goto(`${URL}#/`); await p.getByLabel('Equipment').selectOption('body'); await p.click('button:has-text("Something else")'); await p.click('text=/^Repeat /'); await p.waitForSelector('text=Just my body, 0 min in'); await p.waitForSelector('text=1 swapped to fit your kit'); assert.ok(!/Barbell|Machine|Dumbbell|Cable|Rucksack|Chair/.test(await p.locator('ol > li').first().innerText())); await p.waitForSelector('text=0 of 3 sets done'); // the three that were planned, not the one that got done
