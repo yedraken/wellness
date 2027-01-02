@@ -1,0 +1,47 @@
+# Wellness implementation and continuation guide
+
+Branch `codex/wellness-critical` started at `58658ad` (v1.11.0) of [yedraken/wellness](https://github.com/yedraken/wellness). Work in this branch. See [existing specification](SPECIFICATION-v3.md) for product context. This document sets the delivery order for the next iterations.
+
+## Resume in Claude or another editor
+
+> Read docs/IMPLEMENTATION.md and inspect git status, git log and the diff from the merge base with main. Keep existing user edits. Continue the first unchecked critical item, run the relevant regression tests and update this checklist with evidence at each checkpoint. Then work through High before Medium. Keep data readable on existing installations. Report device checks separately from automated checks. Do not publish a release as part of development.
+
+For a new checkout, use `git clone --branch codex/wellness-critical https://github.com/yedraken/wellness.git`. In an existing clone, fetch origin and switch to the branch when the working tree is clean. Use Node 24, npm ci, npm run typecheck, npm test, npm run build, npx playwright install chromium and npm run e2e. The browser suite also accepts ONLY as a case-insensitive step-name pattern. Run npm run e2e:desktop and npm run e2e:extension for integration changes. Android and Windows still need real-device checks. Use synthetic records and local test folders only.
+
+## Product boundaries
+
+Keep local operation, no mandatory account, selectable features, no adverts, Android, Windows and browser support. Do not renumber exercises, move a saved personal record to a different lift, or overwrite a custom exercise. Keep sync v1 compatible and preserve unknown record kinds. Avoid release changes to package.json and main. Before release export a locked test backup, rehearse upgrade and restore on copies and compare counts and representative records. If a checkpoint regresses, revert its isolated commit on a development branch. Keep user data in place. Never resolve a conflict by deleting a database.
+
+## Critical
+
+- [ ] C1. Backup and sync integrity. In src/core/merge.ts and src/app/store.ts, reject structurally broken records, retain scrubbed deletion markers beyond six months and avoid a successful merge report on failed persistence. Count actual inserts, edits and deletions in src/app/sync.ts. Test duplicates, older records, stale devices, failed writes, retry and local edits during a merge. Keep locked manual backups working. Explain the existing readable sync file in Settings. A future encrypted sync format needs explicit migration and multi-version support.
+- [ ] C2. Search and kit. In Picker, Kit and the shared core matchers, support commercial station labels, aliases, punctuation, alternate spellings, actual equipment and muscle filters. One pec deck station enables two separate exercises, pecdeck for chest and revpec for rear delts. Search both directions. Explain when kit hides a result. Ensure a new gym item does not silently enable itself on a saved limited gym.
+- [ ] C3. Exercise coverage. Prioritise machines, Smith and cables with genuine differences in setup, movement or load. For each exercise define stable ID, needs alternatives, primary and secondary muscles, pattern, load type, sidedness, instructions, range, motion, common mistakes and regression tests. Check type-specific progression and count all new entries. Avoid counting aliases. Expand in reviewed batches toward 550–650 useful entries, subject to quality.
+- [ ] C4. Programming. In swap.ts and build.ts, rank equivalent movements before weaker matches, retain exclusions for pain, preferences and available kit, avoid near-duplicate slots and rotate beyond the first eight when comparable options exist. Give a busy-station choice scoped to this swap. Preserve sets, follow the selected movement's rep range and avoid carrying over kilos. Verify all plans, places and limited kit.
+- [ ] C5. Animation accuracy. Check moves.ts, steps.ts, technique.ts and Move.tsx together. Separate upward and downward cable paths, incline and decline presses and seated versus lying setups. Demonstrate the dual station with real alternate views using a shared rep phase. Keep scrubbing, slow speed, pause, breathing, mistake overlays and reduced motion. Test reach, clipping and visual differences at start, middle and end. Review compact and full-size players.
+- [ ] C6. Validate a complete journey. Configure a gym with only the dual station, search by the printed name, inspect both demos, change kit, swap during a session, save and restore a backup, reopen and check history. Try small phones and large screens. Extend coverage in tests/e2e.mjs and tests/*.test.ts.
+
+## High, after critical work
+
+1. More angles and catalogue depth. Add front and side squats, head-end and side bench press, rear and side pulldowns, then leg press, rows, deadlifts and curls. Use original geometry with the same movement phase. Never mirror an image to simulate another camera. Check left/right switching independently. Expand free weights, band and home variants in curated batches. Log unmatched searches locally only with user control.
+2. Food. Reconcile manual totals with foods when a correction lowers a total. Example: 1,200 kcal of meals corrected to 1,000 plus a new 100 should have a clear 1,100 outcome or an explicit choice. Test undo, protein and sync. Offer complete/partial day status alongside the current 500 kcal heuristic. Label missing data in charts. Explore recipes, servings, copy day, macros and optional barcode lookup with UK coverage and offline fallback.
+3. Recovery and progress. Trace working sets through recover.ts, progress.ts, stats.ts and Progress. Test warm-ups, asymmetric sets, weighted bodyweight, assistance, holds, logged cardio, deloads and edited history. Show assumptions and the contribution of user feedback. Keep estimates distinct from measurements. Add trend comparisons, per-lift records and a weekly review with selectable periods.
+4. Sleep. Store optional dated instants or elapsed duration for new logs to handle clock changes and travel. Preserve past local times and avoid retroactive guessing. Test overnight, naps, split sleep, shift work and both Europe/London clock changes. Keep mood and sleep comparisons descriptive and show sample sizes.
+5. Cardio. Audit existing cardio types, units and energy estimates. Add distance, pace, intervals, repeatable sessions and personal bests where missing. Test pause, resume, backgrounding and cardio contributions to recovery. Consider gradual running programmes and optional wearable imports with deduplication.
+6. Today, performance and access. Keep customisable ordering and hidden cards. Prototype one next action, an upcoming schedule and a weekly review. Test keyboard, screen reader, contrast, large text, motion preferences, offline cold start and multi-year synthetic histories before and after changes. Record median timings on the same devices.
+
+## Medium, later
+
+- Mobility and stretches. Review pose accuracy, sided timers and accessible alternatives. Connect optional warm-ups and cooldowns to trained muscles.
+- Study and reminders. Test snoozes during deep focus, skipped days, quiet-hour exceptions, restart, daylight saving, long timers and lock-screen privacy. Explicitly decide which custom alerts may interrupt. Add missed-session replanning, exam workload balancing and timer presets.
+- Mind, journal and audio. Consider local search, tags, optional device lock and clearer report wording. Check background playback, fade transitions, interruptions and battery use. Keep personal content out of previews by default.
+- Rewards. Review streak recovery, challenge variety, duplicate awards after sync and opt-out behaviour. Keep food and weight outside the reward system.
+
+## Design references
+
+- [Dual station](https://www.lifefitness.com/en-gb/catalog/strength-training/selectorized/axiom-series-pectoral-fly-rear-deltoid), [low row](https://www.lifefitness.com/en-gb/catalog/strength-training/plate-loaded/plate-loaded-iso-lateral-low-row) and [kneeling curl](https://www.lifefitness.com/en-gb/catalog/strength-training/selectorized/hammer-strength-mts-kneeling-leg-curl) for names and machine distinctions.
+- [Hevy library](https://www.hevyapp.com/features/exercise-library/) and [Fitbod equipment substitutions](https://fitbod.me/blog/equipment-planning-for-home-gym-travel-workouts/) for discoverability ideas. Do not import third-party artwork or routines.
+
+## Checkpoint log
+
+Initial planning checkpoint. Implementation and verification pending.
