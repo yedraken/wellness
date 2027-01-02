@@ -4,7 +4,7 @@ import type { FlyView } from '../core/fly';
 import { MuscleThumb } from './Muscles';
 import { Check, ChevronDown, ExternalLink, Pause, Play, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { frame, jointAt, moveFor, noPicture, movePeriod, type Ink, type Joint, type Move, type Shape } from '../core/moves';
+import { alternateView, frame, jointAt, moveFor, noPicture, movePeriod, type Ink, type Joint, type Move, type Shape } from '../core/moves';
 import { steps, tempoText, type Steps } from '../core/steps';
 import { coaching, type Fault } from '../core/technique';
 import type { Exercise } from '../core/types';
@@ -67,15 +67,16 @@ function Drawn({ e, not, size = 60, bad, fill }: ThumbProps) {
 }
 
 /** The moving picture. `bad` marks the joint in red, otherwise it's the thing to watch. */
-export function Stage({ e, not, beside, at, bad, on = true, label, t: held, flip, tall }: { /** Leaves room for the controls under it on a phone. */ tall?: boolean; /** Mirrored, for the other side. */ flip?: boolean; /** Shows this moment instead of playing by itself. */ t?: number; e: Exercise; not?: Partial<Move>; /** What it's shown next to, so both are drawn to the same scale. */ beside?: Partial<Move>[]; at?: Joint; bad?: boolean; on?: boolean; label: string }) {
-  const m = moveFor(e), own = useRep(not?.secs ?? movePeriod(m), held === undefined && on && !still()), t = held ?? own;
-  const box = useMemo(() => crop(span(e, m, [not, ...(beside ?? [])]), 12), [e, m, not, beside]);
-  const p = at ? jointAt(m, t, at, not) : null;
-  const trail = at && !bad ? Array.from({ length: 9 }, (_, i) => jointAt(m, i / 8, at, not)) : [];
+export function Stage({ e, not: mistake, camera, beside, at, bad, on = true, label, t: held, flip, tall }: { camera?: Partial<Move>; /** Leaves room for the controls under it on a phone. */ tall?: boolean; /** Mirrored, for the other side. */ flip?: boolean; /** Shows this moment instead of playing by itself. */ t?: number; e: Exercise; not?: Partial<Move>; /** What it's shown next to, so both are drawn to the same scale. */ beside?: Partial<Move>[]; at?: Joint; bad?: boolean; on?: boolean; label: string }) {
+  const override = camera ?? mistake;
+  const m = moveFor(e), own = useRep(override?.secs ?? movePeriod(m), held === undefined && on && !still()), t = held ?? own;
+  const box = useMemo(() => crop(span(e, m, [override, ...(beside ?? [])]), 12), [e, m, override, beside]);
+  const p = at ? jointAt(m, t, at, override) : null;
+  const trail = at && !bad ? Array.from({ length: 9 }, (_, i) => jointAt(m, i / 8, at, override)) : [];
   const far = trail.length ? Math.max(...trail.map((q) => Math.hypot(q[0] - trail[0][0], q[1] - trail[0][1]))) : 0;
   return (
     <svg viewBox={box} className={`w-full block rounded-md bg-[#1a1e21] ${flip ? '-scale-x-100' : ''} ${tall ? 'max-h-[33dvh] pc:max-h-[60dvh]' : ''}`} role="img" aria-label={label}>
-      {frame(e, t, m, not).map(draw)}
+      {frame(e, t, m, override).map(draw)}
       {far > 14 && <polyline points={trail.map((q) => q.join(',')).join(' ')} fill="none" stroke="#8db2ff" strokeWidth="1.8" strokeDasharray="1 5" strokeLinecap="round" />}
       {p && <circle cx={p[0]} cy={p[1]} r="12.5" fill="none" stroke={bad ? '#ff6b5e' : '#8db2ff'} strokeWidth="2.6" />}
     </svg>
@@ -106,6 +107,8 @@ export function Trainer(p: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
 function Moving({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
   const id = moveFor(e), s = steps(e), c = coaching(e), rep = useMemo(() => parts(s, movePeriod(id)), [s, id]);
   const [view, setView] = useState<FlyView>('Front');
+  const alternate = useMemo(() => alternateView(e.id), [e.id]);
+  const [across, setAcross] = useState(false);
   const dual = id === 'pecdeck' || id === 'revpec';
   const label = `${e.name}, done well. ${c.see}.`;
   const total = rep.reduce((a, p) => a + p.secs, 0);
@@ -129,6 +132,13 @@ function Moving({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
         <div className="p-2"><Choice<FlyView> label="Viewing angle" value={view} onChange={setView}
           options={[{ id: 'Front', name: 'Front' }, { id: 'Side', name: 'Side' }, { id: 'Above', name: 'Above' }]} /></div>
         <Fly view={view} rear={id === 'revpec'} t={t} label={label} />
+      </> : alternate?.camera ? <>
+        <div className="p-2"><Choice label="Viewing angle" value={across ? 1 : 0} onChange={(v) => setAcross(v === 1)}
+          options={[{ id: 0, name: 'Side' }, { id: 1, name: alternate.camera.name }]} /></div>
+        <div className="aspect-[200/172] flex items-center bg-[#1a1e21] [&>svg]:h-full">
+          <Stage e={e} at={c.watch} t={t} camera={across ? alternate : undefined}
+            label={label + ' ' + (across ? alternate.camera.name : 'Side') + ' view.'} />
+        </div>
       </> : <Stage e={e} at={c.watch} t={t} label={label} />}
       <div className="px-4 pt-2.5 pb-3">
         <div className="flex items-baseline justify-between gap-3" aria-hidden="true"><span className="wide text-[1.5rem]">{say}</span>{breath && <span className="text-soft shrink-0">{breath}</span>}</div>

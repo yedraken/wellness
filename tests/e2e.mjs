@@ -314,6 +314,24 @@ await step('Your gym: everything to start with, and taking kit off changes what 
   const names = await p.locator('ol li').allInnerTexts(); assert.ok(names.length >= 5); assert.ok(!names.some((n) => /Barbell|Cable|Machine|Seated leg|Leg press/.test(n)), names.join(', '));
   await c.close();
 });
+await step('Extra views: squats, presses and pulldowns preserve a scrubbed position and player height', async () => {
+  const { c, p } = await open({ reducedMotion: 'reduce' });
+  await setup(p, false);
+  for (const [id, angle] of [['squat', 'Front'], ['dbbench', 'Head end'], ['pulldown', 'Rear']]) {
+    await p.goto(URL + '#/ex/' + id);
+    const slider = p.getByLabel('Move through one rep'), pic = p.locator('svg[role=img]').first();
+    await slider.fill('460');
+    const initial = await pic.innerHTML(), y = (await slider.boundingBox()).y;
+    await p.getByRole('radio', { name: angle, exact: true }).click();
+    assert.ok((await pic.getAttribute('aria-label')).includes(angle + ' view'));
+    assert.notEqual(await pic.innerHTML(), initial);
+    assert.equal((await slider.boundingBox()).y, y);
+    await p.getByRole('radio', { name: 'Side', exact: true }).click();
+    assert.equal(await pic.innerHTML(), initial);
+    assert.equal(await slider.inputValue(), '460');
+  }
+  await c.close();
+});
 await step('Technique: the picture moves, pauses, and shows each mistake beside the right way', async () => {
   const { c, p } = await open();
   await setup(p, false); await p.click('button:has-text("Start workout")'); await p.click('text=Technique and mistakes');

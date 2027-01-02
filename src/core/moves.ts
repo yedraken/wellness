@@ -24,6 +24,7 @@ export interface Pose {
 }
 export type Prop = ['line', number, number, number, number, number?] | ['box', number, number, number, number] | ['dot', number, number, number];
 export interface Move {
+  camera?: { name: 'Head end' | 'Front' | 'Rear'; grip: number; converge?: boolean };
   v?: 'f' | 'e'; // front, or from the head end of a bench
   k: Pose[];
   /** The far elbow or knee, when it bends the other way. */
@@ -313,10 +314,51 @@ function mixPose(a: Pose, b: Pose, t: number): Pose {
   const pt = (k: 'a' | 'r' | 'a2' | 'r2' | 'f' | 'f2') => { const x = a[k] ?? (k === 'f2' ? a.f : k === 'a2' ? a.a : undefined), y = b[k] ?? (k === 'f2' ? b.f : k === 'a2' ? b.a : undefined); return a[k] || b[k] ? (x && y ? mixP(x, y, t) : x ?? y) : undefined; };
   return { h: mixP(a.h, b.h, t), l: num('l'), t: num('t'), t2: num('t2'), n: num('n'), s: num('s'), w: num('w'), b: num('b'), kx: num('kx'), q: a.q && b.q ? mixP(a.q, b.q, t) : undefined, q2: a.q2 && b.q2 ? mixP(a.q2, b.q2, t) : undefined, a: pt('a'), r: pt('r'), a2: a.a2 || b.a2 ? pt('a2') : undefined, r2: pt('r2'), f: pt('f'), f2: a.f2 || b.f2 ? pt('f2') : undefined };
 }
+// A second camera is only offered on lifts with an explicit stance and grip.
+const pullGrips = new Map([['pulldown', 24], ['widepulldown', 30], ['underpull', 16], ['neutralpull', 16], ['closepulldown', 7]]);
+export function alternateView(id: string): Partial<Move> | undefined {
+  if (id === 'squat' || id === 'frontsquat')
+    return { v: 'f', camera: { name: 'Front', grip: id === 'squat' ? 29 : 18 } };
+  if (id === 'bench' || id === 'dbbench')
+    return { v: 'e', props: [], camera: { name: 'Head end', grip: 29, converge: id === 'dbbench' } };
+  const grip = pullGrips.get(id);
+  if (grip) return { v: 'f', props: [], seat: true, camera: { name: 'Rear', grip } };
+}
+
+/** Keep the vertical positions from the side pose. Supply the widths the side camera
+ * cannot see, including the narrowing path of the dumbbells and the stance of the squat. */
+function across(m: Move, p: Pose, t: number): Fig {
+  const { name, grip, converge } = m.camera!;
+  const g = solve({ ...m, v: undefined }, p);
+  const pair = (x: number, y: number): [P, P] => [[100 + x, y], [100 - x, y]];
+  const sh = g.sh[0][1], hand = g.hand[0][1];
+  g.sh = pair(14, sh);
+  g.hip = pair(8, g.hip[0][1]);
+  g.head = [100, name === 'Head end' ? sh : g.head[1]];
+  g.mid = [100, g.mid[1]];
+  g.foot = pair(name === 'Front' ? 16 : 13, g.foot[0][1]);
+  g.knee = pair(name === 'Front' ? 12 + t * 5 : 13, g.knee[0][1]);
+  if (name === 'Front') {
+    const back = m.w === 'back';
+    g.hand = pair(grip, sh);
+    g.el = pair(back ? 27 : 22, sh + (back ? 17 : 4));
+  } else if (name === 'Head end') {
+    const x = converge ? lerp(10, grip, t) : grip;
+    g.hand = pair(x, hand);
+    g.el = pair(lerp((14 + x) / 2, grip, t), hand + 20);
+  } else {
+    g.hand = pair(grip, hand);
+    g.el = pair(lerp((14 + grip) / 2, Math.max(17, grip), t) + 7 * Math.sin(Math.PI * t), g.el[0][1]);
+  }
+  return g;
+}
+
 /** The figure at a moment: t runs 0 to 1 from the first pose to the last. */
 function figure(m: Move, t: number): Fig {
   const n = m.k.length - 1, i = Math.min(n - 1, Math.floor(t * n)), u = t * n - i, A = m.k[i], B = m.k[i + 1];
-  const g = solve(m, mixPose(A, B, u));
+  const pose = mixPose(A, B, u);
+  if (m.camera) return across(m, pose, t);
+  const g = solve(m, pose);
   if (!m.arc) return g;
   const a = solve(m, A), b = solve(m, B);
   const swing = (o: 'sh' | 'hip', j: 'el' | 'knee', e: 'hand' | 'foot', l1: number, l2: number) => {
@@ -386,7 +428,14 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   if (needs.includes('smith') && !front) line([where[0], -16], [where[0], FLOOR], 2, 'steel');
   const onPads = kind === 'machine' && ['calf', 'shrug'].includes(id) && !e.needs.flat().includes('cable');
   if (onPads) { const q = g.sh; if (front) barY = q[0][1]; else line([q[0][0] - 14, q[0][1] - 8], [q[0][0] + 14, q[0][1] - 8], 7, 'kit'); }
-  if (cables && !onPads) {
+  const barAcross = (y: number, r: number) => { line([38, y], [162, y], 3.2, 'steel'); for (const x of [48, 152]) { line([x, y - r], [x, y + r], 7, 'plate'); line([x < 100 ? x + 7 : x - 7, y - r * 0.7], [x < 100 ? x + 7 : x - 7, y + r * 0.7], 5, 'plate'); } };
+  const behind = m.camera?.name === 'Front' && w === 'back';
+  if (behind) barAcross(hand[1], 17);
+  if (m.camera?.name === 'Rear') {
+    const y = hand[1], half = m.camera.grip + 5;
+    line([100, -12], [100, y], 1.8, 'steel'); dot([100, -12], 4, 'kit');
+    line([100 - half, y], [100 + half, y], 3.5, 'steel');
+  } else if (cables && !onPads) {
     const c: P = e.id === 'cablefront' || e.id === 'overheadone' ? [24, 145] : e.id === 'cableupright' ? [100, 145] : e.id === 'cablepreacher' ? [170, 145] : m.c ?? (front ? [190, 146] : [182, 146]) as P, rope = e.needs.flat().some((n) => ['cable', 'crossover', 'latpulldown', 'cablerow'].includes(n));
     line([c[0], c[1]], hand, rope ? 1.6 : 4.5, rope ? 'steel' : 'kit'); dot(c, 4, 'kit');
     if (front && w === 'both') { line([200 - c[0], c[1]], g.hand[1], 1.6, 'steel'); dot([200 - c[0], c[1]], 4, 'kit'); }
@@ -436,6 +485,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
     fill([X(-0.12, -9), X(0.02, -12.6), X(0.2, -11.4), X(0.42, -10.4), X(0.66, -13), [...at(g.sh[1], g.el[1], 0.12)] as P, [g.sh[1][0] - 1.5, g.sh[1][1] - 4.4], X(1.06 * up, -5.5), X(1.12, 0), X(1.06 * up, 5.5), [g.sh[0][0] + 1.5, g.sh[0][1] - 4.4], [...at(g.sh[0], g.el[0], 0.12)] as P, X(0.66, 13), X(0.42, 10.4), X(0.2, 11.4), X(0.02, 12.6), X(-0.12, 9)], 'cloth');
     fill(outline([at(S0, g.head, 0.02), at(S0, g.head, 0.6)], [[0, 4.4, 4.4], [1, 3.6, 3.6]], 1), 'body');
     { const u = at(S0, g.head, 1), tilt = Math.atan2(g.head[0] - S0[0], S0[1] - g.head[1]); fill(oval([u[0], u[1] - 1], 7.7, 9.3, tilt), 'hair'); fill(oval([u[0] - Math.sin(tilt) * -1.4, u[1] + 1.4], 6.9, 7.9, tilt), 'body'); }
+    if (m.camera?.name === 'Rear') fill(oval([100, g.head[1] - 1], 7.9, 9.5, 0), 'hair');
     if (hot.has('neck')) flesh(at(S0, g.head, 0.05), at(S0, g.head, 0.62), 7);
     const pair = (a: P, b: P, c: P, d_: P, w: number, k?: number) => { flesh(a, b, w, k); flesh(c, d_, w, k); }, u = (y: number, o: number) => at(T0, S0, y, 1, o);
     if (hot.has('chest')) pair(u(0.8, 1.2), u(0.86, 12), u(0.8, -1.2), u(0.86, -12), 10.5, 0.5);
@@ -462,7 +512,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
     if (hot.has('traps')) on(0.84, 1.24, -2.6, 6, 0.4); if (hot.has('hipflexors')) flesh(at(T0, g.knee[0], 0.34, F, 3.4), at(T0, g.mid, 0.7, 1, 4.4), 7.5, 0.5); if (hot.has('glutes')) fill(oval(at(T0, S0, -0.02, 1, -3.6), 6.6, 7.4, Math.atan2(S0[0] - T0[0], T0[1] - S0[1])), 'hot');
   }
   // Bands, bars and dumbbells in front of the body
-  const barAcross = (y: number, r: number) => { line([38, y], [162, y], 3.2, 'steel'); for (const x of [48, 152]) { line([x, y - r], [x, y + r], 7, 'plate'); line([x < 100 ? x + 7 : x - 7, y - r * 0.7], [x < 100 ? x + 7 : x - 7, y + r * 0.7], 5, 'plate'); } };
+
   if (kind === 'band' || e.plusBand) {
     const ends = front ? g.hand : [where];
     if (e.anchor && ['lyingcurl', 'legext', 'kickback'].includes(id)) { const q: P = id === 'lyingcurl' ? [6, 122] : [186, 132]; line(q, id === 'kickback' ? g.foot[1] : g.foot[0], 3, 'band'); dot(q, 4, 'kit'); }
@@ -481,7 +531,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   if (worn) dot(front ? [100, g.sh[0][1] + 12] : at(g.sh[0], g.hip[0], 0.22, 1, 14), 10, 'plate', false, 3);
   if (needs.includes('bottles')) for (const h of front ? g.hand : [hand]) line([h[0], h[1] - 6], [h[0], h[1] + 6], 5.5, 'kit');
   if (needs.includes('dipbelt')) { const h: P = front ? T0 : g.hip[0]; line(h, [h[0], h[1] + 22], 1.8, 'steel'); dot([h[0], h[1] + 28], 9, 'plate', false, 3); }
-  if (kind === 'barbell' && w !== 'none') { if (front) barAcross(g.hand[0][1], 17); else { const r = m.disc ?? 15; dot(where, r, 'plate', false, 3.4); dot(where, 2.6, 'steel'); } }
+  if (kind === 'barbell' && w !== 'none' && !behind) { if (front) barAcross(g.hand[0][1], 17); else { const r = m.disc ?? 15; dot(where, r, 'plate', false, 3.4); dot(where, 2.6, 'steel'); } }
   if ((kind === 'dumbbell' || (kind === 'time' && needs.length > 0)) && w !== 'none' && !worn) {
     const kb = needs[0] === 'kettlebells', ball = needs[0] === 'medball' || needs[0] === 'sandbag' || needs.includes('pack');
     const one = (h: P) => { if (ball) dot(h, 9, 'plate', false, 3); else if (kb) { dot([h[0], h[1] + 9], 7.5, 'plate'); line([h[0] - 4, h[1] + 3], [h[0] + 4, h[1] + 3], 2.6, 'steel'); } else if (front) { line([h[0] - 7, h[1]], [h[0] + 7, h[1]], 3, 'steel'); line([h[0] - 7, h[1] - 3], [h[0] - 7, h[1] + 3], 5.5, 'plate'); line([h[0] + 7, h[1] - 3], [h[0] + 7, h[1] + 3], 5.5, 'plate'); } else dot(h, 7.2, 'plate', false, 3); };
