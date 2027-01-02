@@ -235,6 +235,73 @@ await step('Workout: survives a reload, remembers it next time, forgives lazy mo
   await p.goto(`${URL}#/train/history`); await p.waitForSelector('text=15-minute session');
   await c.close();
 });
+await step('Dual station: aliases, limited kit, camera, rep position and workout technique', async () => {
+  // Set up the receiving device first so its defaults are older than the saved kit.
+  const B = await open(); await setup(B.p, false);
+  const { c, p } = await open({ reducedMotion: 'reduce' });
+  await p.goto(URL); await p.click('text=Set it up'); await p.click('role=button[name="Next"]');
+  await p.getByRole('button', { name: 'Start from nothing' }).click();
+  const find = p.getByPlaceholder('Find a piece of kit');
+  await find.fill('pec fly rear delt');
+  const station = p.getByRole('button', { name: /Pec fly . rear delt/i });
+  await station.click();
+  await find.fill('reverse butterfly');
+  assert.equal(await station.getAttribute('aria-pressed'), 'true');
+  for (let i = 0; i < 3; i++) await p.click('role=button[name="Next"]');
+  await p.click('button:has-text("Not now")'); await p.waitForSelector('text=Coming up');
+  await p.goto(URL + '#/train/exercises');
+  await p.getByLabel('Filter by kit').selectOption('machine');
+  const rows = p.locator('main .rows > button');
+  await rows.first().waitFor(); assert.equal(await rows.count(), 2);
+  for (const [query, id] of [['rear delt machine','revpec'],['pec fly','pecdeck']]) {
+    await p.getByPlaceholder('Search exercises').fill(query); await rows.first().click();
+    await p.waitForURL('**/#/ex/' + id);
+    const slider = p.getByLabel('Move through one rep');
+    await slider.fill('315');
+    const pictures = new Set();
+    for (const name of ['Front', 'Side', 'Above']) {
+      await p.getByRole('radio', { name, exact: true }).click();
+      const pic = p.locator('svg[role=img]').first();
+      assert.ok((await pic.getAttribute('aria-label')).includes(name + ' view'));
+      pictures.add(await pic.innerHTML());
+      assert.equal(await slider.inputValue(), '315');
+    }
+    assert.equal(pictures.size, 3);
+    if (id === 'revpec') await p.click('text=All exercises');
+  }
+  await p.getByRole('button', { name: 'Do it now' }).click();
+  await p.click('text=Technique and mistakes');
+  await p.locator('dialog[open]').getByRole('radio', { name: 'Above' }).click();
+  await p.keyboard.press('Escape');
+  await p.goto(URL + '#/settings');
+  await p.getByRole('button', { name: /My gym.*1 of/ }).click();
+  await p.getByRole('button', { name: 'Two-sided cable crossover' }).click();
+  await p.keyboard.press('Escape');
+  await p.goto(URL + '#/session');
+  await p.getByRole('textbox', { name: 'Weight for set 1' }).fill('40');
+  await p.click('main button:has-text("Swap")'); await p.click('text=It’s busy');
+  await p.locator('dialog[open] .rows button').filter({ hasText: /^Cable fly/ }).first().click();
+  const load = p.getByRole('textbox', { name: 'Weight for set 1' });
+  assert.notEqual(await load.inputValue(), '40');
+  await load.fill('15'); await p.getByRole('textbox', { name: 'Reps for set 1', exact: true }).fill('12');
+  await p.getByRole('button', { name: 'Set 1 done' }).click();
+  await p.getByRole('button', { name: 'Finish' }).click(); await p.click('text=Finish and save');
+  await p.waitForSelector('text=What you trained');
+  await p.goto(URL + '#/settings'); await p.click('text=Save a backup');
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('text=Save without a password')]);
+  // Read the emitted blob directly. The separate download tests cover persistence to disk.
+  const backup = await p.evaluate(async (url) => (await fetch(url)).text(), download.url());
+  await B.p.goto(URL + '#/settings');
+  await B.p.setInputFiles('input[type=file]', { name: 'workout.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+  await B.p.waitForSelector('text=entries from the backup'); await B.p.reload();
+  await B.p.getByRole('button', { name: /My gym.*2 of/ }).click();
+  assert.equal(await B.p.getByRole('button', { name: /Pec fly . rear delt/i }).getAttribute('aria-pressed'), 'true');
+  await B.p.keyboard.press('Escape'); await B.p.goto(URL + '#/train/history');
+  await B.p.locator('summary').first().click();
+  await B.p.waitForSelector('details[open] >> text=Cable fly');
+  await B.p.waitForSelector('details[open] >> text=15 kg × 12');
+  await c.close(); await B.c.close();
+});
 await step('Your gym: everything to start with, and taking kit off changes what you’re given', async () => {
   const { c, p } = await open();
   await p.goto(URL); await p.click('text=Set it up'); await p.waitForSelector('text=What brings you here?'); await p.click('role=button[name="Next"]'); await p.waitForSelector('text=What’s in your gym?');
@@ -471,7 +538,8 @@ await step('Not here: swapping something your gym lacks takes it off your kit', 
   await setup(p, false); await p.goto(`${URL}#/build?m=quads`); await p.click('text=Pick muscles one by one').catch(() => {});
   await p.goto(`${URL}#/`); await p.click('button:has-text("Something else")'); await p.click('text=Start with a blank workout'); await p.locator('main button:has-text("Add an exercise")').click(); await p.getByPlaceholder('Search exercises').fill('hack squat'); await p.locator('dialog[open] .rows > button').first().click();
   await p.click('main button:has-text("Swap")'); await p.click('text=Not here'); await p.locator('dialog[open] .rows button').first().click(); await p.waitForSelector('text=hack squat is off your gym’s list');
-  await p.goto(`${URL}#/settings`); await p.waitForSelector('text=73 of 74 kinds of kit');
+  await p.goto(`${URL}#/settings`); const match = (await p.getByText(/^\d+ of \d+ kinds of kit/).first().innerText()).match(/(\d+) of (\d+)/);
+  assert.ok(match); assert.equal(Number(match[1]), Number(match[2]) - 1);
   await c.close();
 });
 await step('Cardio, recovery and what you burn all add up from what’s logged', async () => {

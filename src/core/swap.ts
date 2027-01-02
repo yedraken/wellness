@@ -25,12 +25,14 @@ export const hidden = (id: string, p: Profile) => !!p.prefs[id]?.hide;
 
 /** Around the house: a rucksack, a table and so on. Only counts when you're not at the gym. */
 export const inHouse = (id: string, p: Pick<Profile, 'house'>) => (p.house ?? HOUSE_USUAL).includes(id);
+// A crossover has a usable single pulley too. The reverse does not hold.
+const atStation = (id: string, gym: Gym) => inGym(id, gym) || (id === 'cable' && inGym('crossover', gym));
 export function canDo(e: Exercise, place: Place, p: Profile): boolean {
   if (place === 'lazy') return !!e.lazy;
   // Weights with bands are for when you've said you want both.
   if (place === 'gym' && e.plusBand) return false;
   const home = place !== 'gym', kit = place === 'gym' || place === 'mix', bands = !isBare(place);
-  const have = (x: string) => (x === 'loop' ? bands : x === 'anchor' ? home && bands && p.hasAnchor : (home && place !== 'body' && inHouse(x, p)) || (kit && inGym(x, p.gym)));
+  const have = (x: string) => (x === 'loop' ? bands : x === 'anchor' ? home && bands && p.hasAnchor : (home && place !== 'body' && inHouse(x, p)) || (kit && atStation(x, p.gym)));
   return e.needs.some((n) => n.every(have));
 }
 
@@ -51,7 +53,7 @@ export const sameMovement = (a: Exercise, b: Exercise) => variantGroup(a) === va
 
 /** Remove the occupied kit for this suggestion only, allowing alternative equipment recipes. */
 export function withoutStation(o: Exercise, p: Profile): Profile {
-  const used = o.needs.find((n) => n.every((k) => inGym(k, p.gym))) ?? [];
+  const used = o.needs.find((n) => n.every((k) => atStation(k, p.gym))) ?? [];
   // The same pulley may be registered both as a cable station and a dual crossover.
   if (used.some((k) => k === 'cable' || k === 'crossover')) {
     const missing = [...new Set([...p.gym.missing, 'cable', 'crossover'])];

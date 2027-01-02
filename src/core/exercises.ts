@@ -18,7 +18,7 @@ ex('smithbench', 'Smith machine bench press', 'hpush', 'barbell', 'smith+bench|s
 ex('incdb', 'Incline dumbbell press', 'ipush', 'dumbbell', 'dumbbells+incline', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Keep your wrists stacked over your elbows']);
 ex('incbar', 'Incline barbell press', 'ipush', 'barbell', 'barbell+incline+rack', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Lower to your upper chest']);
 ex('lmpress', 'Landmine press', 'ipush', 'barbell', 'landmine+barbell', 'shoulders chest', 'triceps abs', ['Lean slightly into the bar', 'Press up and forward'], { sides: true });
-ex('cablefly', 'Cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Soft elbows, as if hugging a tree', 'Pause when your hands meet']);
+ex('cablefly', 'Cable fly', 'fly', 'machine', 'crossover', 'chest', 'shoulders', ['Soft elbows, as if hugging a tree', 'Pause when your hands meet']);
 ex('pecdeck', 'Machine pec fly (pec deck)', 'fly', 'machine', 'pecdeck', 'chest', '', ['Handles at chest height', 'Slow on the way back']);
 ex('dbfly', 'Dumbbell fly', 'fly', 'dumbbell', 'dumbbells+bench|dumbbells+incline', 'chest', 'shoulders', ['Go light', 'Stop when your elbows reach bench height']);
 ex('dip', 'Dip', 'hpush', 'bodyweight', 'dipbars', 'chest triceps', 'shoulders', ['Lean forward a little for chest', 'Stop when your upper arms are level with the floor']);
@@ -142,9 +142,9 @@ ex('declinepressm', 'Machine decline press', 'hpush', 'machine', 'declinepress',
 ex('smithinc', 'Smith machine incline press', 'ipush', 'barbell', 'smith+incline', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Bar comes down to your upper chest'], { move: 'incline' });
 ex('swissbench', 'Neutral-grip bench press', 'hpush', 'barbell', 'swissbar+bench|swissbar+incline', 'chest triceps', 'shoulders', ['Palms face each other', 'Kinder on sore shoulders than a straight bar'], { move: 'bench' });
 ex('squeezepress', 'Dumbbell squeeze press', 'hpush', 'dumbbell', 'dumbbells+bench|dumbbells+incline', 'chest', 'triceps', ['Press the dumbbells together the whole time', 'Go lighter than you think'], { move: 'bench' });
-ex('cablepress', 'Standing cable press', 'hpush', 'machine', 'crossover|cable', 'chest', 'triceps shoulders abs', ['Stagger your feet', 'Press forwards and slightly in'], { move: 'standpress' });
-ex('lowfly', 'Low-to-high cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the bottom', 'Sweep up until your hands meet at chin height'], { move: 'lowfly' });
-ex('highfly', 'High-to-low cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the top', 'Sweep down to your hips'], { move: 'highfly' });
+ex('cablepress', 'Standing cable press', 'hpush', 'machine', 'crossover', 'chest', 'triceps shoulders abs', ['Stagger your feet', 'Press forwards and slightly in'], { move: 'standpress' });
+ex('lowfly', 'Low-to-high cable fly', 'fly', 'machine', 'crossover', 'chest', 'shoulders', ['Pulleys at the bottom', 'Sweep up until your hands meet at chin height'], { move: 'lowfly' });
+ex('highfly', 'High-to-low cable fly', 'fly', 'machine', 'crossover', 'chest', 'shoulders', ['Pulleys at the top', 'Sweep down to your hips'], { move: 'highfly' });
 ex('incfly', 'Incline dumbbell fly', 'fly', 'dumbbell', 'dumbbells+incline', 'chest', 'shoulders', ['Bench at about 30°', 'Stop when you feel the stretch'], { move: 'lyingfly' });
 ex('wdip', 'Weighted dip', 'hpush', 'machine', 'dipbars+dipbelt', 'chest triceps', 'shoulders', ['Log only the added weight', 'Own ten clean dips first'], { move: 'dip' });
 ex('seateddip', 'Seated dip machine', 'triceps', 'machine', 'dipmachine', 'triceps chest', 'shoulders', ['Lean forward slightly', 'Push down until your arms are straight'], { move: 'seateddip' });
@@ -194,7 +194,7 @@ ex('zpress', 'Seated floor press overhead', 'vpush', 'dumbbell', 'dumbbells', 's
 ex('frontraise', 'Dumbbell front raise', 'lateral', 'dumbbell', 'dumbbells', 'shoulders', '', ['Lift to eye level', 'Don’t swing'], { move: 'frontraise' });
 ex('platefront', 'Plate front raise', 'lateral', 'dumbbell', 'barbell', 'shoulders', 'traps', ['Hold a plate at 9 and 3 o’clock', 'Slow on the way down'], { move: 'frontraise' });
 ex('leaninglat', 'Leaning lateral raise', 'lateral', 'dumbbell', 'dumbbells', 'shoulders', '', ['Hold a post and lean away', 'Lead with your elbow'], { move: 'lateral', sides: true });
-ex('cablerear', 'Cable reverse fly', 'reardelt', 'machine', 'crossover|cable', 'reardelts', 'upperback', ['Cross the cables at shoulder height', 'Open your arms wide'], { move: 'cablerear' });
+ex('cablerear', 'Cable reverse fly', 'reardelt', 'machine', 'crossover', 'reardelts', 'upperback', ['Cross the cables at shoulder height', 'Open your arms wide'], { move: 'cablerear' });
 ex('kbhalo', 'Kettlebell halo', 'vpush', 'dumbbell', 'kettlebells', 'shoulders', 'abs traps', ['Circle the bell round your head', 'Ribs down, no arching'], { move: 'halo' });
 ex('cuban', 'External rotation', 'reardelt', 'machine', 'cable', 'reardelts', 'shoulders', ['Elbow pinned to your side', 'Very light, for healthy shoulders'], { move: 'extrot', sides: true });
 

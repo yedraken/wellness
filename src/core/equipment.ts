@@ -11,7 +11,7 @@ export const EQUIPMENT: { group: string; items: { id: string; name: string }[] }
     { id: 'pullupbar', name: 'Pull-up bar' }, { id: 'dipbars', name: 'Dip bars' }, { id: 'captain', name: 'Knee raise chair' }, { id: 'backext', name: 'Back extension bench' }, { id: 'ghd', name: 'Glute-ham bench' }, { id: 'box', name: 'Box or step' }, { id: 'rings', name: 'Rings or TRX' },
   ] },
   { group: 'Cables', items: [
-    { id: 'cable', name: 'Cable station' }, { id: 'crossover', name: 'Two-sided cable crossover' }, { id: 'latpulldown', name: 'Lat pulldown' }, { id: 'cablerow', name: 'Seated cable row' },
+    { id: 'cable', name: 'Cable station (single pulley)' }, { id: 'crossover', name: 'Two-sided cable crossover' }, { id: 'latpulldown', name: 'Lat pulldown' }, { id: 'cablerow', name: 'Seated cable row' },
   ] },
   { group: 'Chest, shoulder and arm machines', items: [
     { id: 'converging', name: 'Independent-arm converging chest press' }, { id: 'chestpress', name: 'Chest press' }, { id: 'inclinepress', name: 'Incline chest press' }, { id: 'declinepress', name: 'Decline chest press' }, { id: 'pecdeck', name: 'Pec fly / rear delt (pec deck)' }, { id: 'shoulderpress', name: 'Shoulder press' }, { id: 'lateralmachine', name: 'Lateral raise machine' },

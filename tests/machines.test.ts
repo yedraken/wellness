@@ -1,3 +1,4 @@
+import { buildWorkout } from '../src/core/build';
 import { expect, it } from 'vitest';
 import { ALL_EQUIPMENT, DEFAULT_GYM, readGym } from '../src/core/equipment';
 import { EXERCISES, exercise } from '../src/core/exercises';
@@ -18,6 +19,20 @@ it('distinguishes seat and bench curls, and filters both functions of the dual m
   expect(list('pecdeck')).toEqual(['pecdeck', 'revpec']);
   expect(list('legcurl')).toEqual(['legcurlm', 'seatedcurlone']);
   expect(list('lyingcurl')).toEqual(['lyingcurlm', 'legcurl1']);
+});
+it('requires two pulleys for bilateral cable flies and offers one-arm alternatives on a single stack', () => {
+  const station = (id: string) => profile({ gym: { ...DEFAULT_GYM, missing: ALL_EQUIPMENT.map((k) => k.id).filter((k) => k !== id) } });
+  const one = station('cable'), two = station('crossover');
+  for (const id of ['cablefly', 'lowfly', 'highfly', 'cablerear', 'cablepress']) {
+    expect(canDo(exercise(id), 'gym', one)).toBe(false);
+    expect(canDo(exercise(id), 'gym', two)).toBe(true);
+  }
+  for (const id of ['cableflyone', 'rearone', 'cablepressone', 'pushdown']) {
+    expect(canDo(exercise(id), 'gym', one)).toBe(true);
+    expect(canDo(exercise(id), 'gym', two)).toBe(true);
+    expect(canDo(exercise(id), 'gym', withoutStation(exercise('pushdown'), two))).toBe(false);
+  }
+  expect(alternatives('pecdeck', 'gym', one, T)[0].id).toBe('cableflyone');
 });
 it('prioritises other reverse flies and omits busy kit temporarily', () => {
   const p = profile(), first = alternatives('revpec', 'gym', p, T)[0];
@@ -48,4 +63,13 @@ it('separates upward and downward arm paths and rests the unused leg', () => {
   }
   for (const [one, two] of [['legpress1','legpress'],['legext1','legext'],['seatedcurlone','legcurlm']])
     expect(frame(exercise(one), 0.5)).not.toEqual(frame(exercise(two), 0.5));
+});
+
+it('prefers another movement over repeating a favourite machine with one arm', () => {
+  const keep = ['converging', 'convergingone', 'pecdeck'];
+  const prefs = Object.fromEntries(EXERCISES.map(({ id }) => [id, { hide: !keep.includes(id), fav: id.startsWith('converging') }]));
+  for (let turn = 0; turn < 12; turn++) {
+    const slots = buildWorkout(['chest'], 10, 'gym', profile({ prefs }), [], T, turn);
+    expect(slots.slice(0, 2).map((s) => s.ex)).toContain('pecdeck');
+  }
 });

@@ -56,7 +56,7 @@ export function buildWorkout(muscles: Muscle[], minutes: number, place: Place, p
       if (!best) { queue.splice(queue.indexOf(m), 1); continue; }
       const slot = { ...defaultSlot(best.e), ...(place === 'lazy' ? { sets: 2, rest: 45 } : {}) };
       if (out.length >= 2 && estMinutes([...out, slot]) > minutes) return order(out);
-      out.push(slot); used.add(best.e.id); pats.set(best.e.pattern, (pats.get(best.e.pattern) ?? 0) + 1);
+      out.push(slot); used.add(best.e.id); variants.add(variantGroup(best.e)); pats.set(best.e.pattern, (pats.get(best.e.pattern) ?? 0) + 1);
       best.e.primary.forEach((x) => hit.set(x, (hit.get(x) ?? 0) + 1));
     }
   }
