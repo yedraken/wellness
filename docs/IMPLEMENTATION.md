@@ -83,6 +83,12 @@ High 2, correction fix. A lower corrected total stays in the existing fuel recor
 
 Node 24. The production build and TypeScript check passed. Vitest passed all 360 tests in 22 files. Vite warned about the size of the main JavaScript chunk. Keep an eye on this as the catalogue grows. Consider separating illustrations from the initial load and measuring offline startup before and after a change.
 
+All 21 selected Chromium journeys passed against the production build at [6f0e10b](https://github.com/yedraken/wellness/commit/6f0e10b66b15b7d6ece6e02c8b5a1bd870e5eb35). Reproduce this subset with the command below. The download checks are separate.
+
+```sh
+ONLY='Dual station|Extra views|It hurts|Swapping:|Different exercises|Your gym|Technique:|Not here|Upgrading|Sync:|Google Drive|Every screen|Nothing is lost|Every exercise has|Food:|Repeating a workout' npm run e2e
+```
+
 The browser run uses synthetic data. GitHub, Drive and phone plugins in tests/e2e.mjs use test doubles. The dual-station restore uses separate browser profiles with real IndexedDB. The receiver was set up first so the exported gym was newer. Existing backup imports apply the newest edit per record. A freshly configured receiver can retain its newer settings. Consider a preview that lists which settings will win and allows the user to choose before applying the import.
 
 ## Pre-release checks still open
