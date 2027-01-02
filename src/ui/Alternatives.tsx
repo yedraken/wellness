@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { dayKey } from '../core/dates';
 import { exercise } from '../core/exercises';
 import { isPack } from '../core/loads';
-import { alternatives } from '../core/swap';
+import { alternatives, withoutStation } from '../core/swap';
 import { muscleName, type Exercise, type Place } from '../core/types';
 import { useStore } from '../app/store';
 import { Choice, Sheet } from './bits';
@@ -16,9 +16,9 @@ export function AltRow({ e, onPick }: { e: Exercise; onPick: () => void }) {
 }
 const FIRST = 6;
 /** Everything that works the same muscles, closest first, and a way to choose anything at all. */
-export function Alternatives({ id, place, used, onPick }: { id: string; place: Place; used: string[]; onPick: (id: string) => void }) {
+export function Alternatives({ id, place, used, onPick, busy = false }: { busy?: boolean; id: string; place: Place; used: string[]; onPick: (id: string) => void }) {
   const { profile } = useStore(), [n, setN] = useState(FIRST), [own, setOwn] = useState(false), [bandsToo, setBands] = useState(false);
-  const o = exercise(id), today = dayKey(), all = alternatives(id, place, profile, today, used), names = o.primary.map((m) => muscleName(m).toLowerCase()).join(', ').replace(/, ([^,]+)$/, ' or $1');
+  const o = exercise(id), today = dayKey(), all = alternatives(id, place, busy && (place === 'gym' || place === 'mix') ? withoutStation(o, profile) : profile, today, used), names = o.primary.map((m) => muscleName(m).toLowerCase()).join(', ').replace(/, ([^,]+)$/, ' or $1');
   // Bands sit at the bottom of a gym list, so they get a button of their own.
   const main = place === 'gym' ? all.filter((e) => e.kind !== 'band') : all, bands = place === 'gym' ? alternatives(id, 'bands', profile, today, used).filter((e) => e.kind === 'band') : [];
   if (own) return <div><button type="button" className="btn btn-quiet btn-sm -ml-3 mb-1" onClick={() => setOwn(false)}>Back to suggestions</button><ExerciseList place={place} exclude={[...used, id]} first={o.primary[0]} onPick={onPick} /></div>;

@@ -34,10 +34,39 @@ export function canDo(e: Exercise, place: Place, p: Profile): boolean {
   return e.needs.some((n) => n.every(have));
 }
 
+/** Movements within a pattern that should rotate together, e.g. a fly and a face pull differ. */
+const families = [
+  'revpec dbreverse cablerear bottlerear supportedrear rearone',
+  'facepull bandfacepull', 'cuban', 'platepress', 'legpress legpress1 horizontalpress horizontalone',
+  'pecdeck dbfly cablefly lowfly highfly incfly bandfly squeezefly cableflyone',
+  'chestpress converging convergingone', 'pulldown closepulldown widepulldown onearmpulldown platepulldown underpull neutralpull',
+  'legext legext1', 'legcurlm seatedcurlone', 'lyingcurlm legcurl1',
+  'lowrowm lowrowone', 'rdl dbrdl smithrdl', 'hipthrust smiththrust dbthrust',
+  'row smithrow', 'ohp smithohp', 'pushdown pushdownone underpush', 'cablecurl cablecurlone', 'preachercurl preacherone cablepreacher',
+];
+const family = new Map(families.flatMap((ids, i) => ids.split(' ').map((id) => [id, i] as const)));
+export const variantGroup = (e: Exercise) => family.get(e.id) ?? e.id;
+export const sameMovement = (a: Exercise, b: Exercise) => variantGroup(a) === variantGroup(b)
+  || (a.pattern === b.pattern && !['reardelt', 'fly'].includes(a.pattern));
+
+/** Remove the occupied kit for this suggestion only, allowing alternative equipment recipes. */
+export function withoutStation(o: Exercise, p: Profile): Profile {
+  const used = o.needs.find((n) => n.every((k) => inGym(k, p.gym))) ?? [];
+  // The same pulley may be registered both as a cable station and a dual crossover.
+  if (used.some((k) => k === 'cable' || k === 'crossover')) {
+    const missing = [...new Set([...p.gym.missing, 'cable', 'crossover'])];
+    return { ...p, gym: { ...p.gym, missing } };
+  }
+  if (!used.length) return p;
+  const missing = [...new Set([...p.gym.missing, ...used])];
+  return { ...p, gym: { ...p.gym, missing, extra: p.gym.extra.filter((x) => !used.includes(x.id)) } };
+}
+
 function score(orig: Exercise, e: Exercise, place: Place, gentle: boolean): number {
   const shared = orig.primary.filter((m) => e.primary.includes(m)).length;
   if (!shared) return -1;
   let s = (e.pattern === orig.pattern ? 10 : NEAR[orig.pattern]?.[e.pattern] ?? 0) + shared * 3 + (e.primary[0] === orig.primary[0] ? 3 : 0);
+  if (!gentle && variantGroup(orig) === variantGroup(e)) s += 6;
   if (e.kind === orig.kind) s += 2;
   if (e.sides === orig.sides) s += 0.5;
   if (isBare(place)) { if (e.lazy && !e.sides) s += 1; }
@@ -154,7 +183,7 @@ export function dose(s: PlanSlot, o: Exercise, e: Exercise): Pick<PlanSlot, 'lo'
  * swapped for the nearest thing your kit allows, or left out if there isn't one.
  */
 export function refit(slots: PlanSlot[], place: Place, p: Profile, today: string): { slots: PlanSlot[]; swapped: number; dropped: number } {
-  const out: PlanSlot[] = [], used: string[] = [], can = (e: Exercise) => canDo(e, place, p) && !isAvoided(e.id, p, today) && !isDeleted(e.id);
+  const out: PlanSlot[] = [], used: string[] = [], can = (e: Exercise) => canDo(e, place, p) && !isAvoided(e.id, p, today) && !isDeleted(e.id) && !hidden(e.id, p);
   const keep = new Set(slots.filter((s) => can(exercise(s.ex))).map((s) => s.ex));
   let swapped = 0, dropped = 0;
   for (const s of slots) {
@@ -206,8 +235,6 @@ export function standIn(s: ReadySlot, to: string, place: Place): ReadySlot {
   const o = exercise(s.ex), e = exercise(to), { how: _h, ...rest } = s, how = isHome(place) && isLightKit(e) ? howFor(e) : undefined;
   return { ...rest, ex: to, ...dose(s, o, e), ...(how ? { how } : {}) };
 }
-/** How far down the list of stand-ins a different version goes. Past this they stop being much like the original. */
-const DEPTH = 8;
 /**
  * The same workout with different exercises: every slot keeps its main muscle and its sets, and gets something you haven't
  * just been shown. `seen` is everything offered so far, oldest first, so asking again keeps moving and only comes back
@@ -218,7 +245,14 @@ export function remix(slots: ReadySlot[], place: Place, p: Profile, today: strin
   return slots.map((s, i) => {
     const o = exercise(s.ex), from = exercise(s.from).primary[0], main = o.primary.includes(from) ? from : o.primary[0];
     // Nothing another slot still has, so two exercises can't trade places and call it a change.
-    const fits = alternatives(s.ex, place, p, today, [...used, ...now.filter((_, k) => k !== i)]).filter((e) => e.primary[0] === main && (e.pattern !== 'power' || o.pattern === 'power')).slice(0, DEPTH);
+    const candidates = alternatives(s.ex, place, p, today, [...used, ...now.filter((_, k) => k !== i)]).filter((e) => e.primary[0] === main && (e.pattern !== 'power' || o.pattern === 'power'));
+    // Keep the slot's intent across repeated shuffles, with broader matches only as fallback.
+    const source = exercise(s.from), target = source.primary.includes(main) ? source : o;
+    const closest = candidates.filter((e) => sameMovement(target, e));
+    const pool = closest.length ? closest : candidates.slice(0, 8);
+    const occupied = new Set([...used, ...now.filter((_, k) => k !== i)].map((id) => variantGroup(exercise(id))));
+    const fresh = pool.filter((e) => !occupied.has(variantGroup(e)));
+    const fits = fresh.length ? fresh : pool;
     const best = fits.reduce<Exercise | null>((a, e) => (!a || ago(e.id) < ago(a.id) ? e : a), null);
     used.push(best?.id ?? s.ex);
     return best ? standIn(s, best.id, place) : s;

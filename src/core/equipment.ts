@@ -14,14 +14,14 @@ export const EQUIPMENT: { group: string; items: { id: string; name: string }[] }
     { id: 'cable', name: 'Cable station' }, { id: 'crossover', name: 'Two-sided cable crossover' }, { id: 'latpulldown', name: 'Lat pulldown' }, { id: 'cablerow', name: 'Seated cable row' },
   ] },
   { group: 'Chest, shoulder and arm machines', items: [
-    { id: 'chestpress', name: 'Chest press' }, { id: 'inclinepress', name: 'Incline chest press' }, { id: 'declinepress', name: 'Decline chest press' }, { id: 'pecdeck', name: 'Pec fly / rear delt (pec deck)' }, { id: 'shoulderpress', name: 'Shoulder press' }, { id: 'lateralmachine', name: 'Lateral raise machine' },
+    { id: 'converging', name: 'Independent-arm converging chest press' }, { id: 'chestpress', name: 'Chest press' }, { id: 'inclinepress', name: 'Incline chest press' }, { id: 'declinepress', name: 'Decline chest press' }, { id: 'pecdeck', name: 'Pec fly / rear delt (pec deck)' }, { id: 'shoulderpress', name: 'Shoulder press' }, { id: 'lateralmachine', name: 'Lateral raise machine' },
     { id: 'preacher', name: 'Biceps curl machine' }, { id: 'tricepsmachine', name: 'Triceps extension machine' }, { id: 'dipmachine', name: 'Seated dip machine' },
   ] },
   { group: 'Back machines', items: [
-    { id: 'rowmachine', name: 'Seated row machine' }, { id: 'tbar', name: 'T-bar row' }, { id: 'highrow', name: 'High row' }, { id: 'pulldownmachine', name: 'Plate-loaded pulldown' }, { id: 'pullover', name: 'Pullover machine' }, { id: 'assistpull', name: 'Assisted pull-up / dip' }, { id: 'shrugmachine', name: 'Shrug machine' }, { id: 'backmachine', name: 'Back extension machine' },
+    { id: 'rowmachine', name: 'Seated row machine' }, { id: 'tbar', name: 'T-bar row' }, { id: 'lowrow', name: 'Independent-arm low row' }, { id: 'highrow', name: 'High row' }, { id: 'pulldownmachine', name: 'Plate-loaded pulldown' }, { id: 'pullover', name: 'Pullover machine' }, { id: 'assistpull', name: 'Assisted pull-up / dip' }, { id: 'shrugmachine', name: 'Shrug machine' }, { id: 'backmachine', name: 'Back extension machine' },
   ] },
   { group: 'Leg and glute machines', items: [
-    { id: 'legpress', name: 'Leg press' }, { id: 'hacksquat', name: 'Hack squat' }, { id: 'pendulum', name: 'Pendulum squat' }, { id: 'beltsquat', name: 'Belt squat' }, { id: 'legext', name: 'Leg extension' }, { id: 'legcurl', name: 'Seated leg curl' }, { id: 'lyingcurl', name: 'Lying leg curl' },
+    { id: 'horizontalpress', name: 'Horizontal leg press' }, { id: 'kneelingcurl', name: 'Kneeling leg curl' }, { id: 'standingcurl', name: 'Standing leg curl' }, { id: 'legpress', name: 'Leg press' }, { id: 'hacksquat', name: 'Hack squat' }, { id: 'pendulum', name: 'Pendulum squat' }, { id: 'beltsquat', name: 'Belt squat' }, { id: 'legext', name: 'Leg extension' }, { id: 'legcurl', name: 'Seated leg curl' }, { id: 'lyingcurl', name: 'Lying leg curl' },
     { id: 'hipthrust', name: 'Hip thrust machine' }, { id: 'glutekick', name: 'Glute kickback machine' }, { id: 'abductor', name: 'Hip abductor (legs out)' }, { id: 'adductor', name: 'Hip adductor (legs in)' }, { id: 'calfmachine', name: 'Standing calf raise' }, { id: 'seatedcalf', name: 'Seated calf raise' }, { id: 'reversehyper', name: 'Reverse hyper' },
   ] },
   { group: 'Abs', items: [{ id: 'abmachine', name: 'Ab crunch machine' }, { id: 'rotary', name: 'Rotary torso' }, { id: 'abwheel', name: 'Ab wheel' }, { id: 'gymball', name: 'Gym ball' }] },
@@ -51,7 +51,8 @@ export const GYM_PRESETS: { id: string; name: string; missing: string[] }[] = [
   { id: 'garage', name: 'Garage gym', missing: allBut(['barbell', 'rack', 'bench', 'incline', 'dumbbells', 'pullupbar', 'jumprope']) },
   { id: 'none', name: 'Start from nothing', missing: allBut([]) },
 ];
-export const DEFAULT_GYM: Gym = { missing: [], extra: [], dbMin: 2, dbMax: 50, dbStep: 2, barKg: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], machineStep: 5 };
+const newMachines = ['converging', 'lowrow', 'horizontalpress', 'kneelingcurl', 'standingcurl'];
+export const DEFAULT_GYM: Gym = { kitVersion: 2, missing: [], extra: [], dbMin: 2, dbMax: 50, dbStep: 2, barKg: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], machineStep: 5 };
 
 /** Version 1.1 stored what a gym had. Its starting list left four things out by default, so an untouched one means "everything". */
 const OLD = 'barbell dumbbells kettlebells ezbar trapbar landmine rack smith bench incline pullupbar dipbars backext cable latpulldown cablerow chestpress shoulderpress rowmachine pecdeck lateralmachine assistpull preacher legpress hacksquat legext legcurl hipthrust calfmachine abmachine'.split(' ');
@@ -61,7 +62,8 @@ export function readGym(raw: (Partial<Gym> & { equipment?: string[] }) | undefin
   const { equipment, ...g } = raw;
   let missing = g.missing;
   if (!missing) { const gone = equipment ? OLD.filter((e) => !equipment.includes(e)) : []; missing = gone.length === OLD_OFF.length && gone.every((e) => OLD_OFF.includes(e)) ? [] : gone; }
-  return { ...DEFAULT_GYM, ...g, missing, extra: g.extra ?? [] };
+  if ((g.kitVersion ?? 1) < 2 && missing.length) missing = [...new Set([...missing, ...newMachines])];
+  return { ...DEFAULT_GYM, ...g, kitVersion: Math.max(2, g.kitVersion ?? 1), missing, extra: g.extra ?? [] };
 }
 
 /** Band colours aren't standard across brands, so these are only a starting point. */

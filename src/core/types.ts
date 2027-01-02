@@ -166,7 +166,9 @@ export interface Session {
 }
 
 export interface Gym {
-  /** What this gym doesn't have. Everything else is assumed to be there, including kit added to the app later. */
+  /** Version of the equipment list when this selection was made. */
+  kitVersion?: number;
+  /** What this gym doesn't have. */
   missing: string[];
   /** Kit of your own that isn't in the app's list. */
   extra: { id: string; name: string }[];

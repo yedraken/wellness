@@ -10,6 +10,20 @@ export interface Steps { set: string[]; out: Phase; back: Phase | null; pause: n
 
 // id | set-up; set-up; set-up | First half: cue | Second half: cue | seconds out-pause-back | which half you breathe in on
 const T = `
+lowfly|Pulleys low on both sides; Step forwards in a split stance; Keep a slight bend in your elbows|Sweep: up and in towards chin height|Open: follow the same arc down and out|1-1-3|2
+highfly|Pulleys above shoulder height; Step forwards and brace; Keep your elbows soft|Sweep: down and in towards your hips|Open: guide the handles back up slowly|1-1-3|2
+flyone|One pulley at chest height; Step out and face forwards; Keep the elbow soft|Sweep: bring the handle across your chest|Open: keep the same bend on the way back|1-1-3|2
+cablerear|Face two shoulder-height pulleys; Take the opposite handles; Start with hands close|Open: spread your arms at shoulder height|Close: bring the handles together slowly|1-1-3|2
+rearone|Pulley at shoulder height; Take the handle in the far hand; Stand tall with a soft elbow|Open: draw the handle across and out to your side|Close: return across your body under control|1-1-3|2
+pressup|Set handles near the upper chest; Back against the inclined pad; Feet planted|Press: drive forwards and upwards|Return: follow the arms down to the upper chest|1-0-3|2
+pressdown|Handles beside the lower chest; Shoulders on the pad; Feet flat|Press: drive forwards and slightly down|Return: bring the handles up to your lower chest|1-0-3|2
+converge|Handles at chest level; Sit against the pad; Keep wrists straight|Press: let the handles come in as you push forwards|Return: follow the levers out and back slowly|1-0-3|2
+convergeone|Set the seat at chest level; Use one independent arm; Brace against the pad|Press: guide one handle forward and inward|Return: keep your chest facing forwards|1-0-3|2
+lowrow|Chest against the pad; Feet planted; Reach forwards and down|Row: pull your elbows towards your waist|Reach: extend slowly with your chest on the pad|1-1-3|2
+highrow|Chest against the pad; Feet planted; Reach up and forwards|Row: pull down towards your ribs|Reach: extend forwards and up slowly|1-1-3|2
+horizontalpress|Back and pelvis against the seat; Foot flat on the platform; Take up the weight|Press: push horizontally until the knees are almost straight|Return: bend the knees without lifting your hips|1-0-3|2
+standingcurl|Stand at the support; Align knee and pivot; Roller above your heel|Curl: bring the heel up behind you|Lower: straighten the knee slowly|1-1-3|2
+kneelingcurl|Rest the other knee on the support; Align working knee and pivot; Roller above the heel|Curl: lift the heel while keeping the thigh still|Lower: guide the roller down slowly|1-1-3|2
 squat|Bar across the meat of your upper back, not your neck; Feet a little wider than your hips, toes out 15 to 30°; Take a big breath into your stomach and brace|Lower: bend knees and hips together and sit between your heels|Drive: push the floor away and keep your chest up|3-0-1|1
 boxsquat|Box at knee height or just below, right behind you; Feet slightly wider than your shoulders; Big breath, brace|Sit back: reach for the box with your hips and touch it softly|Drive: push through your whole foot without rocking|3-1-1|1
 frontsquat|Bar on the front of your shoulders, touching your throat; Fingertips under the bar, elbows pointing forwards; Feet shoulder width, toes slightly out|Lower: elbows up, sit straight down between your feet|Drive: lead with your elbows as you stand|3-0-1|1
@@ -148,6 +162,11 @@ const ALL: Record<string, Steps> = Object.fromEntries(T.trim().split('\n').map((
 }));
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 export const STEP_IDS = Object.keys(ALL);
-export const steps = (e: Exercise): Steps => ALL[moveFor(e)] ?? ALL.goblet;
+export function steps(e: Exercise): Steps {
+  const s = ALL[moveFor(e)] ?? ALL.goblet;
+  if (['underpull', 'neutralpull', 'closepulldown', 'widepulldown', 'onearmpulldown', 'cablereversecurl', 'smithlunge', 'smithclose'].includes(e.id))
+    return { ...s, set: [...e.cues.slice(0, 2), s.set[2]] };
+  return s;
+}
 /** "3 seconds down, pause 1, 1 second up", in a few characters. */
 export const tempoText = (s: Steps): string => (!s.back ? 'Hold it' : `${s.out.secs} s ${s.out.name.toLowerCase()}${s.pause ? `, hold ${s.pause}` : ''}, ${s.back.secs} s ${s.back.name.toLowerCase()}`);

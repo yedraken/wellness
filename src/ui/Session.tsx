@@ -258,7 +258,7 @@ function SwapSheet({ i, l, onClose, onSkip }: { i: number; l: SlotLog; onClose: 
       {hurts && <><button className="btn btn-go w-full" onClick={() => { const undo = skipHurt(i); onClose(); onSkip(); toast(`Skipped, and ${name} is out for two weeks`, undo); }}>Skip it and move on</button>
         {here.length > 0 && <p className="font-medium mt-5">Or, only if it’s completely comfortable</p>}{here.length > 0 && <p className="text-soft">These lean on it less. Start much lighter than usual, and stop if you feel it again.</p>}</>}
       {hurts ? <><div className="rows">{here.map((e) => <AltRow key={e.id} e={e} onPick={() => pick(e.id)} />)}</div>
-        {!here.length && <p className="text-soft mt-4">There’s nothing here that works the same muscle gently enough to suggest.</p>}</> : <Alternatives id={l.exercise} place={active.place} used={used} onPick={pick} />}
+        {!here.length && <p className="text-soft mt-4">There’s nothing here that works the same muscle gently enough to suggest.</p>}</> : <Alternatives key={why} busy={why === 'taken' || why === 'missing'} id={l.exercise} place={active.place} used={used} onPick={pick} />}
     </Sheet>
   );
 }

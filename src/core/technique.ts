@@ -192,6 +192,33 @@ Object.assign(TECH, {
   vup: { watch: 'mid', see: 'Arms and legs meet in the middle', best: ['Breathe out as you fold.', 'Bend your knees to make it easier.'], faults: [{ t: 'Only lifting your legs', fix: 'Your shoulder blades leave the floor at the same time.', not: end('vup', { l: -84, r: [-38, -14] }), at: 'sh' }, { t: 'Crashing back down', fix: 'Lower slowly, and stop before your back arches.', not: { secs: 1 }, at: 'foot' }] },
 } satisfies Record<string, Tech>);
 
+// Each illustrated fault uses the actual variant's poses, including its cable and pad positions.
+function guided(id: string, watch: Joint, see: string, cue: string, fault: string, fix: string, change: Partial<Pose>) {
+  TECH[id] = { watch, see, best: [cue, fix], faults: [
+    { t: fault, fix, at: watch, not: end(id, change) },
+    { t: 'Rushing the return', fix: 'Control the return until the next repetition starts.', not: { secs: 1.1 } },
+  ] };
+}
+for (const id of ['lowfly', 'highfly', 'flyone', 'cablerear', 'rearone']) {
+  const rear = id === 'cablerear' || id === 'rearone';
+  guided(id, 'hand', rear ? 'Hands finish level with your shoulders' : 'Keep the same small bend in your elbows',
+    rear ? 'Reach wide without twisting.' : 'Sweep in a smooth arc with your ribs still.',
+    rear ? 'Pulling down' : 'Stopping too early', rear ? 'Keep the handle at shoulder height.' : 'Bring your upper arms towards each other.',
+    { a: rear ? [142, 69] : [136, MOVES[id].k[1].a![1]] });
+}
+for (const id of ['pressup', 'pressdown', 'converge', 'convergeone']) {
+  const front = !!MOVES[id].v;
+  guided(id, 'hand', 'Follow the lever with a straight wrist', 'Keep your upper back against the pad.',
+    'Cutting the press short', 'Press through the comfortable range of the machine.', { a: front ? [130, 78] : [94, 79] });
+}
+for (const id of ['lowrow', 'highrow']) guided(id, 'el', 'Elbows move towards your ribs', 'Use the chest pad for support.',
+  'Stopping the pull early', 'Draw your elbows back until they reach your sides.', { a: [116, 80] });
+guided('horizontalpress', 'knee', 'Knees travel in line with the feet', 'Keep the pelvis against the seat.',
+  'Short presses', 'Push the platform away smoothly through a comfortable range.', { f: [124, 107] });
+for (const id of ['kneelingcurl', 'standingcurl']) guided(id, 'foot', 'Heel curls up while the thigh stays still',
+  'Keep the hips square to the support.', 'Stopping the curl early', 'Take the roller through a comfortable arc.',
+  { f: id === 'kneelingcurl' ? [70, 138] : [82, 139] });
+
 export interface Coaching extends Tech { id: string; feel: { where: string; lost: string } | null; tip: string | null }
 export function coaching(e: Exercise): Coaching {
   const id = moveFor(e), t = TECH[id] ?? TECH.squat, m = e.primary[0];

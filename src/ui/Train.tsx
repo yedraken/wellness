@@ -88,8 +88,12 @@ export function PlanList({ value, onPick }: { value: string; onPick: (p: Plan) =
 function Swaps() {
   const { profile } = useStore();
   const today = dayKey();
-  const pickFor = (m: Muscle, f: (e: Exercise) => boolean) => allExercises().filter((e) => e.primary.includes(m) && !isAvoided(e.id, profile, today) && !hidden(e.id, profile) && f(e)).sort((a, b) => Number(b.primary[0] === m) - Number(a.primary[0] === m)).slice(0, 3);
-  const cell = (l: Exercise[]) => l.length ? l.map((e) => <button key={e.id} className="block text-left min-h-11 py-1.5 underline decoration-line underline-offset-4" onClick={() => openPage('ex', e.id, l.map((x) => x.id))}>{e.name}</button>) : <span className="text-soft block py-2">Nothing with your kit</span>;
+  const pickFor = (m: Muscle, f: (e: Exercise) => boolean) => allExercises().filter((e) => e.primary.includes(m) && !isAvoided(e.id, profile, today) && !hidden(e.id, profile) && f(e)).sort((a, b) => Number(b.primary[0] === m) - Number(a.primary[0] === m));
+  const cell = (l: Exercise[]) => {
+    const link = (e: Exercise) => <button key={e.id} className="block text-left min-h-11 py-1.5 underline decoration-line underline-offset-4" onClick={() => openPage('ex', e.id, l.map((x) => x.id))}>{e.name}</button>;
+    if (!l.length) return <span className="text-soft block py-2">Nothing with your kit</span>;
+    return <>{l.slice(0, 3).map(link)}{l.length > 3 && <details><summary className="min-h-11 pt-2 text-link cursor-pointer">{l.length - 3} more</summary>{l.slice(3).map(link)}</details>}</>;
+  };
   return (
     <div>
       <p className="mb-4 max-w-[65ch]">Every muscle, three ways. The 15-minute ones need one loop at most, and nothing to fix it to.</p>
@@ -97,7 +101,7 @@ function Swaps() {
       <div className="rows">{MUSCLES.map((m) => (
         <section key={m.id} className="py-3 grid pc:grid-cols-[9rem_1fr_1fr_1fr] gap-x-4 gap-y-1">
           <h2 className="h-sec pc:pt-2">{m.name}</h2>
-          {([['My gym', pickFor(m.id, (e) => e.kind !== 'band' && !e.lazy && canDo(e, 'gym', profile))], ['Bands, with an anchor', pickFor(m.id, (e) => !!e.anchor)], ['15 minutes', pickFor(m.id, (e) => !!e.lazy && e.kind === 'band').concat(pickFor(m.id, (e) => !!e.lazy && e.kind !== 'band').slice(0, 1))]] as [string, Exercise[]][]).map(([t, l]) => <div key={t} className="grid grid-cols-[7rem_1fr] pc:block gap-2"><span className="pc:hidden text-soft text-[0.9375rem] pt-2.5">{t}</span><div>{cell(l)}</div></div>)}
+          {([['My gym', pickFor(m.id, (e) => e.kind !== 'band' && !e.lazy && canDo(e, 'gym', profile))], ['Bands, with an anchor', pickFor(m.id, (e) => !!e.anchor)], ['15 minutes', pickFor(m.id, (e) => !!e.lazy && e.kind === 'band').concat(pickFor(m.id, (e) => !!e.lazy && e.kind !== 'band'))]] as [string, Exercise[]][]).map(([t, l]) => <div key={t} className="grid grid-cols-[7rem_1fr] pc:block gap-2"><span className="pc:hidden text-soft text-[0.9375rem] pt-2.5">{t}</span><div>{cell(l)}</div></div>)}
         </section>))}</div>
       <p className="text-soft mt-4 max-w-[65ch]">Lats are the hardest to train with nothing to hang from. Rucksack rows and pullovers do most of it, and a door anchor or pull-up bar does the rest.</p>
     </div>

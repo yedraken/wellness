@@ -18,7 +18,7 @@ ex('smithbench', 'Smith machine bench press', 'hpush', 'barbell', 'smith+bench|s
 ex('incdb', 'Incline dumbbell press', 'ipush', 'dumbbell', 'dumbbells+incline', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Keep your wrists stacked over your elbows']);
 ex('incbar', 'Incline barbell press', 'ipush', 'barbell', 'barbell+incline+rack', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Lower to your upper chest']);
 ex('lmpress', 'Landmine press', 'ipush', 'barbell', 'landmine+barbell', 'shoulders chest', 'triceps abs', ['Lean slightly into the bar', 'Press up and forward'], { sides: true });
-ex('cablefly', 'Cable fly', 'fly', 'machine', 'cable', 'chest', 'shoulders', ['Soft elbows, as if hugging a tree', 'Pause when your hands meet']);
+ex('cablefly', 'Cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Soft elbows, as if hugging a tree', 'Pause when your hands meet']);
 ex('pecdeck', 'Machine pec fly (pec deck)', 'fly', 'machine', 'pecdeck', 'chest', '', ['Handles at chest height', 'Slow on the way back']);
 ex('dbfly', 'Dumbbell fly', 'fly', 'dumbbell', 'dumbbells+bench|dumbbells+incline', 'chest', 'shoulders', ['Go light', 'Stop when your elbows reach bench height']);
 ex('dip', 'Dip', 'hpush', 'bodyweight', 'dipbars', 'chest triceps', 'shoulders', ['Lean forward a little for chest', 'Stop when your upper arms are level with the floor']);
@@ -137,14 +137,14 @@ ex('banddeadbug', 'Band dead bug', 'abs', 'band', 'loop', 'abs', 'lats', ['Hold 
 // Chest
 ex('decbar', 'Decline barbell press', 'hpush', 'barbell', 'barbell+decline', 'chest', 'triceps', ['Hook your feet in first', 'Lower to the bottom of your chest'], { move: 'bench' });
 ex('decdb', 'Decline dumbbell press', 'hpush', 'dumbbell', 'dumbbells+decline', 'chest', 'triceps', ['Have someone hand you the weights if they’re heavy', 'Press up over your lower chest'], { move: 'bench' });
-ex('inclinepressm', 'Machine incline press', 'ipush', 'machine', 'inclinepress', 'chest', 'shoulders triceps', ['Handles level with your upper chest', 'Shoulder blades stay on the pad'], { move: 'machinepress' });
-ex('declinepressm', 'Machine decline press', 'hpush', 'machine', 'declinepress', 'chest', 'triceps', ['Push down and forwards', 'Don’t let your shoulders roll up'], { move: 'machinepress' });
+ex('inclinepressm', 'Machine incline press', 'ipush', 'machine', 'inclinepress', 'chest', 'shoulders triceps', ['Handles level with your upper chest', 'Shoulder blades stay on the pad'], { move: 'pressup' });
+ex('declinepressm', 'Machine decline press', 'hpush', 'machine', 'declinepress', 'chest', 'triceps', ['Push down and forwards', 'Don’t let your shoulders roll up'], { move: 'pressdown' });
 ex('smithinc', 'Smith machine incline press', 'ipush', 'barbell', 'smith+incline', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Bar comes down to your upper chest'], { move: 'incline' });
 ex('swissbench', 'Neutral-grip bench press', 'hpush', 'barbell', 'swissbar+bench|swissbar+incline', 'chest triceps', 'shoulders', ['Palms face each other', 'Kinder on sore shoulders than a straight bar'], { move: 'bench' });
 ex('squeezepress', 'Dumbbell squeeze press', 'hpush', 'dumbbell', 'dumbbells+bench|dumbbells+incline', 'chest', 'triceps', ['Press the dumbbells together the whole time', 'Go lighter than you think'], { move: 'bench' });
 ex('cablepress', 'Standing cable press', 'hpush', 'machine', 'crossover|cable', 'chest', 'triceps shoulders abs', ['Stagger your feet', 'Press forwards and slightly in'], { move: 'standpress' });
-ex('lowfly', 'Low-to-high cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the bottom', 'Sweep up until your hands meet at chin height'], { move: 'fly' });
-ex('highfly', 'High-to-low cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the top', 'Sweep down to your hips'], { move: 'fly' });
+ex('lowfly', 'Low-to-high cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the bottom', 'Sweep up until your hands meet at chin height'], { move: 'lowfly' });
+ex('highfly', 'High-to-low cable fly', 'fly', 'machine', 'crossover|cable', 'chest', 'shoulders', ['Pulleys at the top', 'Sweep down to your hips'], { move: 'highfly' });
 ex('incfly', 'Incline dumbbell fly', 'fly', 'dumbbell', 'dumbbells+incline', 'chest', 'shoulders', ['Bench at about 30°', 'Stop when you feel the stretch'], { move: 'lyingfly' });
 ex('wdip', 'Weighted dip', 'hpush', 'machine', 'dipbars+dipbelt', 'chest triceps', 'shoulders', ['Log only the added weight', 'Own ten clean dips first'], { move: 'dip' });
 ex('seateddip', 'Seated dip machine', 'triceps', 'machine', 'dipmachine', 'triceps chest', 'shoulders', ['Lean forward slightly', 'Push down until your arms are straight'], { move: 'seateddip' });
@@ -167,7 +167,7 @@ ex('dbpullover', 'Dumbbell pullover', 'vpull', 'dumbbell', 'dumbbells+bench', 'l
 ex('tbarrow', 'T-bar row', 'hpull', 'machine', 'tbar|landmine+barbell', 'upperback lats', 'biceps lowerback', ['Flat back, chest up', 'Pull to your lower chest'], { move: 'bentrow' });
 ex('pendlay', 'Pendlay row', 'hpull', 'barbell', 'barbell', 'upperback lats', 'biceps lowerback', ['Every rep starts dead on the floor', 'Back level with the floor'], { move: 'bentrow' });
 ex('sealrow', 'Bench-supported barbell row', 'hpull', 'barbell', 'barbell+bench', 'upperback lats', 'biceps reardelts', ['Lie face down on a raised bench', 'No swinging possible, which is the point'], { move: 'chestrow' });
-ex('highrowm', 'High row machine', 'hpull', 'machine', 'highrow', 'lats upperback', 'biceps', ['Pull down and back', 'Let your shoulders stretch forward'], { move: 'seatedrow' });
+ex('highrowm', 'High row machine', 'hpull', 'machine', 'highrow', 'lats upperback', 'biceps', ['Pull down and back', 'Let your shoulders stretch forward'], { move: 'highrow' });
 ex('widerow', 'Wide-grip cable row', 'hpull', 'machine', 'cablerow', 'upperback reardelts', 'lats biceps', ['Elbows out at about 60°', 'Pull to your chest'], { move: 'seatedrow' });
 ex('onearmcablerow', 'One-arm cable row', 'hpull', 'machine', 'cable|cablerow', 'lats upperback', 'biceps abs', ['Don’t let your body twist', 'Reach, then pull to your hip'], { move: 'seatedrow', sides: true });
 ex('kbrow', 'Kettlebell row', 'hpull', 'dumbbell', 'kettlebells', 'lats upperback', 'biceps', ['Flat back, hand on your knee', 'Pull to your hip'], { move: 'onearmrow', sides: true });
@@ -194,7 +194,7 @@ ex('zpress', 'Seated floor press overhead', 'vpush', 'dumbbell', 'dumbbells', 's
 ex('frontraise', 'Dumbbell front raise', 'lateral', 'dumbbell', 'dumbbells', 'shoulders', '', ['Lift to eye level', 'Don’t swing'], { move: 'frontraise' });
 ex('platefront', 'Plate front raise', 'lateral', 'dumbbell', 'barbell', 'shoulders', 'traps', ['Hold a plate at 9 and 3 o’clock', 'Slow on the way down'], { move: 'frontraise' });
 ex('leaninglat', 'Leaning lateral raise', 'lateral', 'dumbbell', 'dumbbells', 'shoulders', '', ['Hold a post and lean away', 'Lead with your elbow'], { move: 'lateral', sides: true });
-ex('cablerear', 'Cable reverse fly', 'reardelt', 'machine', 'crossover|cable', 'reardelts', 'upperback', ['Cross the cables at shoulder height', 'Open your arms wide'], { move: 'pullapart' });
+ex('cablerear', 'Cable reverse fly', 'reardelt', 'machine', 'crossover|cable', 'reardelts', 'upperback', ['Cross the cables at shoulder height', 'Open your arms wide'], { move: 'cablerear' });
 ex('kbhalo', 'Kettlebell halo', 'vpush', 'dumbbell', 'kettlebells', 'shoulders', 'abs traps', ['Circle the bell round your head', 'Ribs down, no arching'], { move: 'halo' });
 ex('cuban', 'External rotation', 'reardelt', 'machine', 'cable', 'reardelts', 'shoulders', ['Elbow pinned to your side', 'Very light, for healthy shoulders'], { move: 'extrot', sides: true });
 
@@ -246,7 +246,7 @@ ex('sldl', 'Single-leg Romanian deadlift', 'hinge', 'dumbbell', 'dumbbells|kettl
 ex('pullthrough', 'Cable pull-through', 'hinge', 'machine', 'cable', 'glutes hamstrings', 'lowerback', ['Face away from a low pulley, rope between your legs', 'Push your hips back, then forward'], { move: 'hinge' });
 ex('goodmorning', 'Barbell good morning', 'backext', 'barbell', 'barbell+rack', 'hamstrings lowerback', 'glutes', ['Light: this is not a strength contest', 'Hips back, flat back'], { move: 'goodmorning' });
 ex('lyingcurlm', 'Lying leg curl', 'legcurl', 'machine', 'lyingcurl', 'hamstrings', 'calves', ['Hips pressed into the pad', 'Heels to your bum'], { move: 'lyingcurl' });
-ex('legcurl1', 'Single-leg curl', 'legcurl', 'machine', 'lyingcurl|legcurl', 'hamstrings', '', ['One side at a time', 'Slow on the way back'], { move: 'lyingcurl', sides: true });
+ex('legcurl1', 'Single-leg lying curl', 'legcurl', 'machine', 'lyingcurl', 'hamstrings', '', ['One side at a time', 'Slow on the way back'], { move: 'lyingcurl', sides: true });
 ex('ghr', 'Glute-ham raise', 'legcurl', 'bodyweight', 'ghd', 'hamstrings', 'glutes calves', ['Knees just behind the pad', 'Lower as slowly as you can'], { move: 'nordic' });
 ex('nordic', 'Nordic curl', 'legcurl', 'bodyweight', '', 'hamstrings', 'glutes', ['Hook your heels under something solid', 'Catch yourself with your hands'], { move: 'nordic' });
 ex('ballcurl', 'Gym ball leg curl', 'legcurl', 'bodyweight', 'gymball', 'hamstrings glutes', 'abs', ['Hips stay high', 'Pull the ball right in'], { move: 'heelcurl' });
@@ -393,6 +393,47 @@ ex('hipthrustb', 'Hip thrust with a band', 'glute', 'barbell', 'barbell+bench+lo
 ex('dbbridgeb', 'Glute bridge with weight and band', 'glute', 'dumbbell', 'dumbbells+loop', 'glutes', 'hamstrings', ['Dumbbell on your hips, band across it and under your feet', 'Pause at the top', BOTH], { move: 'bridge', plusBand: true });
 ex('dbcurlb', 'Dumbbell curl with a band', 'curl', 'dumbbell', 'dumbbells+loop', 'biceps', 'forearms', ['Stand on the band, hold it with the dumbbells', 'Elbows still, squeeze at the top', BOTH], { move: 'curl', plusBand: true });
 ex('dbtricepsb', 'Overhead extension with a band', 'triceps', 'dumbbell', 'dumbbells+loop', 'triceps', '', ['Stand on one end, hold the other behind your head with the dumbbell', 'Elbows point up', BOTH], { move: 'overheadext', plusBand: true });
+
+// ───────────── Commercial machines. Independent arms have their own kit requirement.
+ex('converging', 'Converging chest press', 'hpush', 'machine', 'converging', 'chest', 'triceps shoulders', ['Set the handles at mid-chest', 'Follow the two arms inwards without lifting your back'], { move: 'converge', range: [8, 12] });
+ex('convergingone', 'Single-arm converging chest press', 'hpush', 'machine', 'converging', 'chest', 'triceps shoulders obliques', ['Use one independent arm', 'Keep both shoulders against the pad'], { move: 'convergeone', sides: true, range: [8, 12] });
+ex('lowrowm', 'Plate-loaded low row', 'hpull', 'machine', 'lowrow', 'lats upperback', 'biceps', ['Set the chest pad so you can reach both handles', 'Draw your elbows towards your waist'], { move: 'lowrow', range: [8, 12] });
+ex('lowrowone', 'Single-arm low row machine', 'hpull', 'machine', 'lowrow', 'lats upperback', 'biceps', ['Hold the centre grip with your free hand', 'Keep your chest square on the pad'], { move: 'lowrow', sides: true, range: [8, 12] });
+ex('horizontalpress', 'Horizontal leg press', 'squat', 'machine', 'horizontalpress', 'quads glutes', 'hamstrings', ['Set the back pad before loading', 'Keep both heels on the platform'], { move: 'horizontalpress', range: [10, 15] });
+ex('horizontalone', 'Single-leg horizontal press', 'lunge', 'machine', 'horizontalpress', 'quads glutes', 'hamstrings', ['Align the working foot with its hip', 'Keep the resting foot clear of the moving sled'], { move: 'horizontalpress', sides: true, range: [10, 15] });
+ex('kneelingcurl', 'Kneeling leg curl machine', 'legcurl', 'machine', 'kneelingcurl', 'hamstrings', 'calves', ['Kneel on the support with the resting leg', 'Keep the working thigh vertical'], { move: 'kneelingcurl', sides: true, range: [10, 15] });
+ex('standingcurl', 'Standing leg curl machine', 'legcurl', 'machine', 'standingcurl', 'hamstrings', 'calves', ['Hold the support handles', 'Keep the two knees beside each other'], { move: 'standingcurl', sides: true, range: [10, 15] });
+ex('seatedcurlone', 'Single-leg seated curl', 'legcurl', 'machine', 'legcurl', 'hamstrings', 'calves', ['Secure the thigh pad', 'Rest the other foot clear of the roller'], { move: 'seatedcurl', sides: true, range: [10, 15] });
+ex('singlecalfm', 'Single-leg standing machine calf raise', 'calf', 'machine', 'calfmachine', 'calves', '', ['Centre the working foot under your hip', 'Keep the other foot clear of the platform'], { move: 'calf', sides: true, range: [12, 20] });
+ex('seatcalfone', 'Single-leg seated calf raise', 'calf', 'machine', 'seatedcalf', 'calves', '', ['Set the thigh pad over the working knee', 'Pause at the top of each raise'], { move: 'seatedcalf', sides: true, range: [12, 20] });
+ex('preacherone', 'Single-arm machine preacher curl', 'curl', 'machine', 'preacher', 'biceps', 'forearms', ['Use one handle on a machine designed for one arm', 'Keep your upper arm in contact with the pad'], { move: 'preacher', sides: true, range: [10, 15] });
+ex('underpull', 'Underhand lat pulldown', 'vpull', 'machine', 'latpulldown', 'lats', 'biceps upperback', ['Use a shoulder-width palms-up grip', 'Bring elbows down alongside your ribs'], { move: 'pulldown', range: [8, 12] });
+ex('neutralpull', 'Neutral-grip lat pulldown', 'vpull', 'machine', 'latpulldown', 'lats', 'biceps upperback', ['Use shoulder-width parallel handles', 'Keep palms facing each other through the pull'], { move: 'pulldown', range: [8, 12] });
+ex('supportedrear', 'Chest-supported dumbbell reverse fly', 'reardelt', 'dumbbell', 'incline+dumbbells', 'reardelts', 'upperback', ['Lie face down on a low incline', 'Lift the weights wide with your chest on the pad'], { move: 'rearfly', range: [12, 20] });
+
+// ───────────── Cables
+ex('cableflyone', 'Single-arm cable chest fly', 'fly', 'machine', 'cable|crossover', 'chest', 'shoulders obliques', ['Stand with one pulley just behind your shoulder', 'Keep your torso facing forwards'], { move: 'flyone', sides: true, range: [12, 15] });
+ex('rearone', 'Single-arm cable rear delt fly', 'reardelt', 'machine', 'cable|crossover', 'reardelts', 'upperback', ['Reach across for the opposite handle', 'Lead the arm outwards without twisting'], { move: 'rearone', sides: true, range: [12, 20] });
+ex('cablepressone', 'Single-arm cable chest press', 'hpush', 'machine', 'cable|crossover', 'chest', 'triceps shoulders obliques', ['Set one pulley at chest height', 'Resist the twist as you press with one arm'], { move: 'standpress', sides: true, range: [8, 12] });
+ex('cablefront', 'Cable front raise', 'lateral', 'machine', 'cable|crossover', 'shoulders', 'chest', ['Face away from a low pulley', 'Take one handle and lift straight ahead'], { move: 'frontraise', sides: true, range: [12, 15] });
+ex('cableupright', 'Cable upright row', 'lateral', 'machine', 'cable', 'shoulders traps', 'biceps', ['Clip a straight bar to the low pulley', 'Stop at a comfortable height'], { move: 'uprightrow', range: [10, 15] });
+ex('cablepreacher', 'Cable preacher curl', 'curl', 'machine', 'preacherbench+cable', 'biceps', 'forearms', ['Position the bench facing a low pulley', 'Rest your upper arms on the pad'], { move: 'preacher', range: [10, 15] });
+ex('cablecurlone', 'Single-arm cable curl', 'curl', 'machine', 'cable|crossover', 'biceps', 'forearms', ['Use one low handle with your palm facing up', 'Keep the elbow at your side'], { move: 'curl', sides: true, range: [10, 15] });
+ex('cablereversecurl', 'Reverse-grip cable curl', 'curl', 'machine', 'cable', 'forearms biceps', '', ['Use a straight bar with palms down', 'Keep the wrists in line with your forearms'], { move: 'curl', range: [12, 15] });
+ex('pushdownone', 'Single-arm cable push-down', 'triceps', 'machine', 'cable|crossover', 'triceps', '', ['Start with one high handle', 'Keep your upper arm still beside your ribs'], { move: 'pushdown', sides: true, range: [10, 15] });
+ex('underpush', 'Underhand cable push-down', 'triceps', 'machine', 'cable', 'triceps', 'forearms', ['Use a straight bar with palms up', 'Keep your wrists straight as you extend'], { move: 'pushdown', range: [12, 15] });
+ex('overheadone', 'Single-arm overhead cable extension', 'triceps', 'machine', 'cable|crossover', 'triceps', '', ['Face away from the low pulley', 'Keep your working elbow pointing upwards'], { move: 'overheadext', sides: true, range: [10, 15] });
+ex('cablekicktri', 'Cable triceps kickback', 'triceps', 'machine', 'cable|crossover', 'triceps', '', ['Face the low pulley and hinge forwards', 'Extend one elbow while the upper arm stays still'], { move: 'kickbacktri', sides: true, range: [12, 15] });
+ex('cablewrist', 'Cable wrist curl', 'grip', 'machine', 'cable+bench', 'forearms', '', ['Sit facing a low pulley', 'Support your forearms with palms up'], { move: 'wrist', range: [12, 20] });
+
+// ───────────── Smith machine
+ex('smithrdl', 'Smith machine Romanian deadlift', 'hinge', 'barbell', 'smith', 'hamstrings glutes', 'lowerback forearms', ['Set the stops below your working range', 'Move the hips back while the bar stays close'], { move: 'hinge', range: [8, 12] });
+ex('smiththrust', 'Smith machine hip thrust', 'glute', 'barbell', 'smith+bench|smith+incline', 'glutes', 'hamstrings', ['Secure the bench and set the safety stops', 'Centre the padded bar over your hips'], { move: 'thrust', range: [8, 12] });
+ex('smithrow', 'Smith machine bent-over row', 'hpull', 'barbell', 'smith', 'upperback lats', 'biceps lowerback', ['Set the stops below the reach of your hands', 'Position yourself so the bar meets your lower ribs'], { move: 'bentrow', range: [8, 12] });
+ex('smithshrug', 'Smith machine shrug', 'shrug', 'barbell', 'smith', 'traps', 'forearms', ['Unrack at thigh height', 'Lift straight up without rolling your shoulders'], { move: 'shrug', range: [10, 15] });
+ex('smithfront', 'Smith machine front squat', 'squat', 'barbell', 'smith', 'quads', 'glutes abs', ['Set the safety stops first', 'Rest the bar across the front of the shoulders'], { move: 'frontsquat', range: [8, 12] });
+ex('smithclose', 'Smith machine close-grip press', 'triceps', 'barbell', 'smith+bench|smith+incline', 'triceps chest', 'shoulders', ['Set the safety stops and centre the bench', 'Use a shoulder-width grip with elbows close'], { move: 'bench', range: [8, 12] });
+ex('smithlunge', 'Smith machine reverse lunge', 'lunge', 'barbell', 'smith', 'quads glutes', 'hamstrings', ['Set the stops and allow space behind you', 'Step back with one leg and return to standing'], { move: 'barlunge', sides: true, range: [8, 12] });
 
 export const EXERCISES: readonly Exercise[] = list;
 const byId = new Map(list.map((e) => [e.id, e]));

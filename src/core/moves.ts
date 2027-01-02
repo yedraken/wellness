@@ -57,6 +57,7 @@ const PLANKT: Pose = { h: [98, 117], l: 69.5, f: [36, 141], a: [140, 146], t: 60
 /** Stretches and yoga poses add themselves here, so the same figure can draw them. */
 export const EXTRA: Record<string, Move> = {};
 const find = (id: string): Move | undefined => MOVES[id] ?? EXTRA[id];
+const rowSeat: Prop[] = [...SEAT.slice(0, 2), ['line', 100, 72, 98, 93, 7], ['line', 100, 91, 133, 143]];
 export const MOVES: Record<string, Move> = {
   // Squats and legs
   squat: { k: [{ ...STAND, r: [9, 4] }, { h: [83, 113], l: 40, f: [100, 145], r: [9, 5] }], w: 'back' },
@@ -97,9 +98,23 @@ export const MOVES: Record<string, Move> = {
   bench: { k: [{ ...LIE, a: [55, 61] }, { ...LIE, a: [63, 91] }], props: FLAT },
   floorpress: { k: [{ h: [94, 139], l: -90, f: [128, 145], a: [55, 96] }, { h: [94, 139], l: -90, f: [128, 145], a: [68, 122] }] },
   incline: { k: [{ h: [96, 114], l: -46, f: [128, 145], a: [72, 42] }, { h: [96, 114], l: -46, f: [128, 145], a: [82, 78] }], props: [['line', 52, 82, 92, 122, 7], ['line', 92, 122, 116, 122, 7], ['line', 100, 122, 100, FLOOR], ['line', 66, 98, 56, FLOOR]] },
+  lowfly: { v: 'f', k: [{ ...STAND, f: [111, 145], a: [146, 67] }, { ...STAND, f: [111, 145], a: [104, 35] }], w: 'both', c: [190, 144] },
+  highfly: { v: 'f', k: [{ ...STAND, f: [111, 145], a: [153, 28] }, { ...STAND, f: [111, 145], a: [105, 76] }], w: 'both', c: [190, 4] },
+  flyone: { v: 'f', k: [{ ...STAND, f: [111, 145], a: [155, 45], a2: [85, 79] }, { ...STAND, f: [111, 145], a: [98, 48], a2: [85, 79] }], c: [190, 44] },
+  cablerear: { v: 'f', k: [{ ...STAND, f: [111, 145], a: [103, 45] }, { ...STAND, f: [111, 145], a: [155, 42] }], w: 'both', c: [10, 41] },
+  rearone: { v: 'f', k: [{ ...STAND, f: [111, 145], a: [94, 45], a2: [85, 79] }, { ...STAND, f: [111, 145], a: [155, 42], a2: [85, 79] }], c: [10, 41] },
+  pressup: { k: [{ ...seated(-15), a: [85, 75] }, { ...seated(-15), a: [106, 49] }], props: [...SEAT.slice(0, 2), ['line', 67, 116, 54, 66, 7]], c: [128, 100] },
+  pressdown: { k: [{ ...seated(), a: [89, 82] }, { ...seated(), a: [110, 94] }], props: SEAT, c: [123, 40] },
+  converge: { v: 'f', seat: true, k: [{ h: [100, 108], a: [134, 80] }, { h: [100, 108], a: [109, 75] }], w: 'both', c: [159, 29] },
+  convergeone: { v: 'f', seat: true, k: [{ h: [100, 108], a: [134, 80], a2: [66, 80] }, { h: [100, 108], a: [109, 75], a2: [66, 80] }], w: 'both', c: [159, 29] },
+  lowrow: { k: [{ ...seated(10), a: [122, 94] }, { ...seated(10), a: [95, 97] }], c: [157, 138], props: rowSeat },
+  highrow: { k: [{ ...seated(10), a: [121, 44] }, { ...seated(10), a: [98, 88] }], c: [165, 66], props: rowSeat },
+  horizontalpress: { k: [{ ...seated(-12), f: [114, 107], a: [81, 109], t: -80 }, { ...seated(-12), f: [144, 107], a: [81, 109], t: -80 }], w: 'none', props: [...SEAT, ['line', 95, 135, 166, 135]] },
+  standingcurl: { k: [{ ...STAND, a: [135, 61], f: [97, 145], f2: [103, 145] }, { ...STAND, a: [135, 61], f: [69, 107], f2: [103, 145], t: 58 }], arc: 'l', w: 'none', props: [['line', 136, 61, 136, FLOOR, 5]] },
+  kneelingcurl: { k: [{ h: [90, 80], l: 25, a: [144, 62], f: [89, 144], f2: [60, 113], t2: 45 }, { h: [90, 80], l: 25, a: [144, 62], f: [60, 101], f2: [60, 113], t: 70, t2: 45 }], arc: 'l', w: 'none', props: [['line', 61, 122, 92, 122, 8], ['line', 78, 122, 78, FLOOR], ['line', 144, 62, 144, FLOOR, 5], ['line', 111, 67, 144, 67, 6]] },
   machinepress: { k: [{ ...seated(-6), a: [90, 82] }, { ...seated(-6), a: [118, 76] }], props: SEAT, c: [104, 6] },
   standpress: { k: [{ h: [96, 82], l: 4, f: [112, 145], f2: [80, 143], a: [110, 58] }, { h: [98, 82], l: 8, f: [112, 145], f2: [80, 143], a: [146, 46] }], c: [14, 50] },
-  fly: { v: 'f', k: [{ h: [100, 81], f: [111, 145], a: [155, 44] }, { h: [100, 81], f: [111, 145], a: [107, 66] }], w: 'both', c: [190, 6] },
+  fly: { v: 'f', k: [{ h: [100, 81], f: [111, 145], a: [155, 44] }, { h: [100, 81], f: [111, 145], a: [107, 48] }], w: 'both', c: [190, 45] },
   pecdeck: { v: 'f', seat: true, k: [{ h: [100, 108], w: 14, a: [155, 71] }, { h: [100, 108], w: 14, a: [107, 93] }], w: 'none' },
   revpec: { v: 'f', seat: true, k: [{ h: [100, 108], w: 14, a: [107, 90] }, { h: [100, 108], w: 14, a: [156, 70] }], w: 'none' },
   lyingfly: { v: 'e', k: [{ h: [100, 104], a: [155, 100] }, { h: [100, 104], a: [106, 64] }], w: 'both' },
@@ -325,6 +340,15 @@ export function jointAt(id: string, t: number, j: Joint, not?: Partial<Move>): P
 export type Lit = Muscle | 'hipflexors' | 'neck' | 'outer' | 'shins' | 'feet';
 export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Move>): Shape[] {
   const m: Move = { ...(find(id) ?? MOVES.squat), ...not }, g = figure(m, t), front = !!m.v, out: Shape[] = [];
+  // Keep the resting leg off the sled or roller in a one-sided demo.
+  if (e.sides && ['legpress', 'horizontalpress', 'seatedcurl', 'legext', 'lyingcurl', 'calf', 'seatedcalf'].includes(id)) {
+    const foot: P = id === 'lyingcurl' ? [22, 107] : id === 'legpress' ? [103, 144] : id === 'calf' ? [78, 128] : [98, 143];
+    [g.knee[1], g.foot[1]] = reach(g.hip[1], foot, THIGH, SHIN, -1);
+    g.toe[1] = [foot[0] + (id === 'lyingcurl' ? -10 : 10), foot[1] + 1];
+  }
+  if (e.id === 'lowrowone' || e.id === 'cablepressone' || e.id === 'onearmpulldown') {
+    [g.el[1], g.hand[1]] = reach(g.sh[1], [g.hip[1][0] + 15, g.hip[1][1] - 8], UP, FORE, 1);
+  }
   const hot = new Set<Lit>(e.primary);
   const line = (a: P, b: P, w: number, c: Ink, far?: boolean) => out.push({ k: 'line', x1: a[0], y1: a[1], x2: b[0], y2: b[1], w, c, far });
   const dot = (p: P, r: number, c: Ink, far?: boolean, ring?: number) => out.push({ k: 'dot', x: p[0], y: p[1], r, c, far, ring });
@@ -339,6 +363,18 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   }
   if (m.v === 'e') { line([78, g.sh[0][1] + 13], [122, g.sh[0][1] + 13], 7, 'kit'); line([100, g.sh[0][1] + 13], [100, FLOOR], 5, 'kit'); }
   if (m.seat) { line([84, 119], [116, 119], 7, 'kit'); line([100, 119], [100, FLOOR], 4, 'kit'); }
+  if (e.id === 'assistpull') {
+    const y = g.foot[0][1] + 5;
+    line([82, y], [118, y], 5, 'kit'); line([82, y], [82, FLOOR], 3, 'steel');
+  }
+  if (id === 'horizontalpress') {
+    const x = g.foot[0][0] + 6;
+    line([x, 78], [x, 132], 6, 'kit');
+  }
+  if (e.kind === 'machine' && ['kneelingcurl', 'standingcurl', 'seatedcurl', 'lyingcurl'].includes(id)) {
+    const roller = at(g.foot[0], g.knee[0], 0.16);
+    line(g.knee[0], roller, 3, 'steel'); dot(roller, 7, 'kit');
+  }
   if (id === 'hack') { const s = g.sh[0], h = g.hip[0]; line(at(s, h, -0.1, 1, -11), at(s, h, 1.1, 1, -11), 7, 'kit'); }
   if (id === 'legpress') { const f = g.foot[0]; line([f[0] + 2, f[1] - 18], [f[0] + 20, f[1] + 8], 6, 'kit'); }
 
@@ -351,7 +387,7 @@ export function frame(e: Exercise, t: number, id = moveFor(e), not?: Partial<Mov
   const onPads = kind === 'machine' && ['calf', 'shrug'].includes(id) && !e.needs.flat().includes('cable');
   if (onPads) { const q = g.sh; if (front) barY = q[0][1]; else line([q[0][0] - 14, q[0][1] - 8], [q[0][0] + 14, q[0][1] - 8], 7, 'kit'); }
   if (cables && !onPads) {
-    const c = m.c ?? (front ? [190, 146] : [182, 146]) as P, rope = e.needs.flat().some((n) => ['cable', 'crossover', 'latpulldown', 'cablerow'].includes(n));
+    const c: P = e.id === 'cablefront' || e.id === 'overheadone' ? [24, 145] : e.id === 'cableupright' ? [100, 145] : e.id === 'cablepreacher' ? [170, 145] : m.c ?? (front ? [190, 146] : [182, 146]) as P, rope = e.needs.flat().some((n) => ['cable', 'crossover', 'latpulldown', 'cablerow'].includes(n));
     line([c[0], c[1]], hand, rope ? 1.6 : 4.5, rope ? 'steel' : 'kit'); dot(c, 4, 'kit');
     if (front && w === 'both') { line([200 - c[0], c[1]], g.hand[1], 1.6, 'steel'); dot([200 - c[0], c[1]], 4, 'kit'); }
   }
