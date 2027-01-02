@@ -1,3 +1,4 @@
+import { matchesKit } from '../core/search';
 import { Check, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ALL_EQUIPMENT, EQUIPMENT, GYM_PRESETS, HOUSE, HOUSE_USUAL } from '../core/equipment';
@@ -44,7 +45,7 @@ export function GymSwitch() {
 
 export function KitPicker() {
   const { profile } = useStore(), g = profile.gym;
-  const [own, setOwn] = useState(''), [q, setQ] = useState(''), hit = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
+  const [own, setOwn] = useState(''), [q, setQ] = useState('');
   const has = (id: string) => !g.missing.includes(id);
   const flip = (id: string) => setGym({ missing: has(id) ? [...g.missing, id] : g.missing.filter((x) => x !== id) });
   const can = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', profile)).length, all = allExercises().filter((e) => e.kind !== 'band' && canDo(e, 'gym', { ...profile, gym: { ...g, missing: [] } })).length;
@@ -57,11 +58,11 @@ export function KitPicker() {
         <p className="mt-3" aria-live="polite"><span className="num">{can}</span> of {all} gym exercises fit your kit.</p>
       </div>
       <label><span className="sr-only">Find a piece of kit</span><input className="field" type="search" placeholder="Find a piece of kit" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} /></label>
-      {EQUIPMENT.filter((x) => !q.trim() || x.items.some((i) => hit(i.name))).map((x) => {
+      {EQUIPMENT.filter((x) => !q.trim() || x.items.some((i) => matchesKit(q, i))).map((x) => {
         const n = x.items.filter((i) => has(i.id)).length;
         return (
           <fieldset key={x.group} className="min-w-0"><legend className="w-full flex items-center justify-between gap-3 mb-1"><span className="font-semibold">{x.group}</span><button type="button" className="btn btn-quiet btn-sm -mr-3" onClick={() => setGym({ missing: n ? [...new Set([...g.missing, ...x.items.map((i) => i.id)])] : g.missing.filter((m) => !x.items.some((i) => i.id === m)) })}>{n ? 'Has none' : 'Has all'}</button></legend>
-            <div className="flex flex-wrap gap-2">{x.items.filter((i) => !q.trim() || hit(i.name)).map((i) => <button key={i.id} type="button" className="chip" aria-pressed={has(i.id)} onClick={() => flip(i.id)}>{has(i.id) && <Check size={16} aria-hidden="true" />}{i.name}</button>)}</div></fieldset>
+            <div className="flex flex-wrap gap-2">{x.items.filter((i) => !q.trim() || matchesKit(q, i)).map((i) => <button key={i.id} type="button" className="chip" aria-pressed={has(i.id)} onClick={() => flip(i.id)}>{has(i.id) && <Check size={16} aria-hidden="true" />}{i.name}</button>)}</div></fieldset>
         );
       })}
       <fieldset className="min-w-0"><legend className="font-semibold mb-1">Something else</legend><p className="text-soft mb-2">Add it here, then use it in exercises you make yourself.</p>

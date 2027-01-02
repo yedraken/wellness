@@ -19,7 +19,7 @@ ex('incdb', 'Incline dumbbell press', 'ipush', 'dumbbell', 'dumbbells+incline', 
 ex('incbar', 'Incline barbell press', 'ipush', 'barbell', 'barbell+incline+rack', 'chest', 'shoulders triceps', ['Bench at about 30°', 'Lower to your upper chest']);
 ex('lmpress', 'Landmine press', 'ipush', 'barbell', 'landmine+barbell', 'shoulders chest', 'triceps abs', ['Lean slightly into the bar', 'Press up and forward'], { sides: true });
 ex('cablefly', 'Cable fly', 'fly', 'machine', 'cable', 'chest', 'shoulders', ['Soft elbows, as if hugging a tree', 'Pause when your hands meet']);
-ex('pecdeck', 'Pec deck', 'fly', 'machine', 'pecdeck', 'chest', '', ['Handles at chest height', 'Slow on the way back']);
+ex('pecdeck', 'Machine pec fly (pec deck)', 'fly', 'machine', 'pecdeck', 'chest', '', ['Handles at chest height', 'Slow on the way back']);
 ex('dbfly', 'Dumbbell fly', 'fly', 'dumbbell', 'dumbbells+bench|dumbbells+incline', 'chest', 'shoulders', ['Go light', 'Stop when your elbows reach bench height']);
 ex('dip', 'Dip', 'hpush', 'bodyweight', 'dipbars', 'chest triceps', 'shoulders', ['Lean forward a little for chest', 'Stop when your upper arms are level with the floor']);
 ex('bandpushup', 'Banded push-up', 'hpush', 'band', 'loop', 'chest', 'triceps shoulders abs', ['Loop across your upper back, one end under each palm', 'Keep a straight line from head to heels'], { lazy: true });
@@ -60,7 +60,7 @@ ex('lateralmachine', 'Machine lateral raise', 'lateral', 'machine', 'lateralmach
 ex('bandlateral', 'Band lateral raise', 'lateral', 'band', 'loop', 'shoulders', '', ['Stand on one end, lift with the opposite hand', 'Use your lightest band'], { lazy: true, sides: true });
 ex('dbreverse', 'Dumbbell reverse fly', 'reardelt', 'dumbbell', 'dumbbells', 'reardelts', 'upperback', ['Hinge until your chest faces the floor', 'Little fingers lead']);
 ex('facepull', 'Cable face pull', 'reardelt', 'machine', 'cable', 'reardelts upperback', 'shoulders', ['Rope to eye level', 'Finish with your knuckles pointing back']);
-ex('revpec', 'Reverse pec deck', 'reardelt', 'machine', 'pecdeck', 'reardelts', 'upperback', ['Chest on the pad', 'Open your arms wide, not back']);
+ex('revpec', 'Machine rear delt fly (reverse pec deck)', 'reardelt', 'machine', 'pecdeck', 'reardelts', 'upperback', ['Chest on the pad', 'Open your arms wide, not back']);
 ex('bandpullapart', 'Band pull-apart', 'reardelt', 'band', 'loop', 'reardelts upperback', '', ['Arms straight at chest height', 'Pull until the band touches your chest'], { lazy: true });
 ex('bandfacepull', 'Band face pull', 'reardelt', 'band', 'loop+anchor', 'reardelts upperback', 'shoulders', ['Anchor at face height', 'Pull towards your ears', ANCHOR_CHECK], { anchor: true });
 

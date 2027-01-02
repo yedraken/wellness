@@ -1,3 +1,4 @@
+import { kitFilters, searchRank, usesKit } from '../core/search';
 import { Plus, Search, Star } from 'lucide-react';
 import { useState } from 'react';
 import { ALL_EQUIPMENT, kitName } from '../core/equipment';
@@ -14,31 +15,37 @@ import { MusclePick } from './Muscles';
 export const KIND_NAMES: Record<LoadKind, string> = { barbell: 'Bar', dumbbell: 'Dumbbells or kettlebells', machine: 'Machine, cable or any other weight', band: 'Loop band', bodyweight: 'Bodyweight', time: 'Timed' };
 
 /** What the library was showing, so coming back from an exercise's page puts you where you were. */
-const kept = { q: '', m: '' as Muscle | '', mine: true, n: 30 };
+const kept = { q: '', kit: '', m: '' as Muscle | '', mine: true, n: 30 };
 
 /** Search box, muscle filter and the list, shared by the library and the "add an exercise" sheet. */
 export function ExerciseList({ place, exclude = [], onPick, first, keep }: { place?: Place; exclude?: string[]; onPick: (id: string, all: string[]) => void; first?: Muscle; keep?: boolean }) {
   const { profile, sessions } = useStore();
   const [q, setQ] = useState(keep ? kept.q : ''); const [m, setM] = useState<Muscle | ''>(first ?? (keep ? kept.m : '')); const [mine, setMine] = useState(keep ? kept.mine : true); const [n, setN] = useState(keep ? kept.n : 30);
-  if (keep) Object.assign(kept, { q, m, mine, n });
+  const [kit, setKit] = useState(keep ? kept.kit : '');
+  if (keep) Object.assign(kept, { q, m, mine, n, kit });
   const [make, setMake] = useState(false);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const used = new Map<string, number>(); sessions.slice(0, 40).forEach((s) => s.slots.forEach((l) => used.set(l.exercise, (used.get(l.exercise) ?? 0) + 1)));
   const rank = (e: Exercise) => (profile.prefs[e.id]?.fav ? 1000 : 0) + (e.own ? 200 : 0) + Math.min(100, (used.get(e.id) ?? 0) * 5) + (m && e.primary[0] === m ? 3 : 0);
   const fits = (e: Exercise) => (place ? canDo(e, place, profile) : (['gym', 'bands', 'none', 'body', 'lazy', 'mix'] as Place[]).some((p) => canDo(e, p, profile)));
-  const list = allExercises().filter((e) => !exclude.includes(e.id) && (!m || e.primary.includes(m)) && (!mine || (fits(e) && !hidden(e.id, profile))) && words.every((w) => `${e.name} ${e.primary.map(muscleName).join(' ')} ${KIND_NAMES[e.kind]}`.toLowerCase().includes(w)))
-    .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+  const results = allExercises().filter((e) => !exclude.includes(e.id) && (!m || e.primary.includes(m)) && usesKit(e, kit))
+    .map((e) => ({ e, match: searchRank(e, q, profile.gym) })).filter((r) => r.match >= 0);
+  const list = results.filter(({ e }) => !mine || (fits(e) && !hidden(e.id, profile)))
+    .sort((a, b) => b.match - a.match || rank(b.e) - rank(a.e) || a.e.name.localeCompare(b.e.name)).map(({ e }) => e);
+  const omitted = results.length - list.length;
   return (
     <div>
-      <div className="grid pc:grid-cols-[1fr_12rem] gap-2 mb-2">
-        <label className="relative"><span className="sr-only">Search exercises</span><Search className="absolute left-3 top-3 text-soft" aria-hidden="true" /><input className="field !pl-11" type="search" placeholder="Search exercises" value={q} onChange={(e) => { setQ(e.target.value); setN(30); }} /></label>
+      <div className="grid grid-cols-2 pc:grid-cols-[1fr_11rem_11rem] gap-2 mb-2">
+        <label className="relative col-span-2 pc:col-span-1"><span className="sr-only">Search exercises</span><Search className="absolute left-3 top-3 text-soft" aria-hidden="true" /><input className="field !pl-11" type="search" placeholder="Search exercises" value={q} onChange={(e) => { setQ(e.target.value); setN(30); }} /></label>
         <select className="field" aria-label="Muscle" value={m} onChange={(e) => { setM(e.target.value as Muscle | ''); setN(30); }}><option value="">Every muscle</option>{MUSCLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <select className="field min-w-0" aria-label="Filter by kit" value={kit} onChange={(e) => { setKit(e.target.value); setN(30); }}><option value="">All equipment</option>{kitFilters.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
       </div>
       <div className="flex flex-wrap items-center gap-2 mb-1"><button type="button" className="chip" aria-pressed={mine} onClick={() => setMine(!mine)}>Only what I can do</button><button type="button" className="chip" onClick={() => setMake(true)}><Plus size={17} aria-hidden="true" />Make your own</button><span className="text-soft">{list.length} exercise{list.length === 1 ? '' : 's'}</span></div>
+      {omitted > 0 && (q.trim() || kit) && <button type="button" className="text-link text-left min-h-11" onClick={() => setMine(false)}>Show {omitted} more hidden by your kit or preferences</button>}
       <div className="rows">{list.slice(0, n).map((e) => <button key={e.id} type="button" className="w-full min-h-16 py-2 text-left flex items-center gap-3" onClick={() => onPick(e.id, list.map((x) => x.id))}><Thumb e={e} /><span className="flex-1 min-w-0"><span className="block font-semibold">{e.name}{profile.prefs[e.id]?.fav && <Star size={15} className="inline ml-1.5 -mt-1 fill-current" aria-label="Favourite" />}</span><span className="block text-soft text-[0.9375rem]">{e.primary.map(muscleName).join(', ')}{e.own ? ', yours' : ''}</span></span></button>)}</div>
       {list.length > n && <button type="button" className="btn w-full mt-3" onClick={() => setN(n + 40)}>Show more</button>}
       {q.trim().length > 2 && !list.some((e) => e.name.toLowerCase() === words.join(' ')) && <button type="button" className={`btn w-full mt-3 ${list.length ? '' : 'btn-go'}`} onClick={() => setMake(true)}><Plus size={18} aria-hidden="true" />Add “{q.trim()}” as your own</button>}
-      {!list.length && <p className="py-4">Nothing in the app matches{mine ? '. Try turning off “Only what I can do”, or add it yourself' : ', so add it yourself'}. It’ll count towards your muscles like anything else.</p>}
+      {!results.length && <p className="py-4">Nothing in the app matches{mine ? '. Try turning off “Only what I can do”, or add it yourself' : ', so add it yourself'}. It’ll count towards your muscles like anything else.</p>}
       {make && <ExerciseForm name={q} muscle={m || undefined} onClose={() => setMake(false)} onSaved={(id) => { setMake(false); onPick(id, [id]); }} />}
     </div>
   );
