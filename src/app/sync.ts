@@ -1,6 +1,6 @@
 import { registerPlugin } from '@capacitor/core';
 import Dexie from 'dexie';
-import { mergeDevices, parseDoc, prune, sameRecords, settleSettings, toDoc, type Devices } from '../core/merge';
+import { mergeDevices, parseDoc, sameRecords, settleSettings, toDoc, type Devices } from '../core/merge';
 import { dayKey } from '../core/dates';
 import { lock, readLocked, unlock } from '../core/secret';
 import type { Rec } from '../core/types';
@@ -31,12 +31,12 @@ export const otherDevices = () => Object.entries(known()).filter(([id]) => id !=
 async function takeIn(remote: Rec[], devices: Devices = {}) {
   local.set('devices', mergeDevices(known(), devices));
   const settled = local.get('joining', false) ? settleSettings(allRecords(), remote) : [];
-  await mergeIn(remote);
-  if (settled.length) await mergeIn(settled);
+  await mergeIn([...remote, ...settled]);
 }
 function outgoing(): { records: Rec[]; text: string } {
-  const now = Date.now(), records = prune(allRecords(), now), devices = Object.fromEntries(Object.entries(mergeDevices(known(), { [me()]: { name: isAndroid ? 'Phone' : 'PC', at: now } })).filter(([, d]) => now - d.at < 90 * DAY));
-  return { records, text: JSON.stringify(toDoc(records, now, devices)) };
+  const now = Date.now(), devices = Object.fromEntries(Object.entries(mergeDevices(known(), { [me()]: { name: isAndroid ? 'Phone' : 'PC', at: now } })).filter(([, d]) => now - d.at < 90 * DAY));
+  const doc = toDoc(allRecords(), now, devices);
+  return { records: doc.records, text: JSON.stringify(doc) };
 }
 /** Files are also rewritten twice a day with nothing new, so each device can show when it last saw the others. */
 const quiet = (d: Devices) => Date.now() - (d[me()]?.at ?? 0) > DAY / 2;
@@ -165,7 +165,10 @@ async function folderSync(tapped: boolean) {
   const seen: { name: string; recs: Rec[]; devices: Devices }[] = [];
   for (const { name, text } of folder.files) {
     if (!text.trim()) { if (OURS.test(name)) seen.push({ name, recs: [], devices: {} }); continue; }
-    try { const d = parseDoc(text); if (OURS.test(name)) seen.push({ name, recs: d.records, devices: d.devices ?? {} }); await takeIn(d.records, d.devices); } catch (e) { if (name === FILE) throw e; } // a spare copy can't hold everything up
+    let d;
+    try { d = parseDoc(text); } catch (e) { if (name === FILE) throw e; continue; }
+    if (OURS.test(name)) seen.push({ name, recs: d.records, devices: d.devices ?? {} });
+    await takeIn(d.records, d.devices); // Never ignore a failed local write, even for a spare copy.
   }
   if (!seen.some((x) => x.name === FILE)) seen.push({ name: FILE, recs: [], devices: {} });
   const mine = outgoing();
@@ -217,7 +220,7 @@ async function fileSync(f: Chosen) {
   let remote: Rec[] = [], devices: Devices = {};
   if (text.trim()) try { ({ records: remote, devices = {} } = parseDoc(text)); } catch (e) {
     // Unreadable because this phone was cut off while saving it: everything's still here, so save it again.
-    if (!local.get('file.writing', false)) throw e;
+    if (!local.get('file.writing', false) || !(e instanceof Error && e.message.includes('isn’t readable'))) throw e;
   }
   await takeIn(remote, devices);
   const mine = outgoing();
@@ -250,7 +253,7 @@ export async function syncNow(tapped = false): Promise<void> {
   } catch (e) {
     unsaved = true;
     console.warn('sync failed', e);
-    set({ error: e instanceof SyncError || (e instanceof Error && /Wellness backup|readable|newer version/.test(e.message)) ? e.message : 'Sync didn’t finish. Your data is safe on this device.' });
+    set({ error: e instanceof SyncError || (e instanceof Error && /Wellness backup|readable|newer version|storage|save imported entries|Storage changed/.test(e.message)) ? e.message : 'Sync didn’t finish. Your data is safe on this device.' });
   }
   set({ busy: false });
   if (again) { again = false; void syncNow(); }
@@ -285,5 +288,7 @@ export async function importBackup(f: File, ask: () => Promise<string | null>): 
   if (l) { const pw = await ask(); if (!pw) return null; text = await unlock(l, pw); }
   const d = parseDoc(text);
   const changed = await mergeIn(d.records);
-  return changed ? `Added ${d.records.filter((r) => !r.deleted).length} entries from the backup.` : 'Nothing new in that backup.';
+  if (!changed) return 'Nothing new in that backup.';
+  const { added, updated, removed, markers } = changed;
+  return `Applied entries from the backup. ${added} added, ${updated} updated, ${removed} removed.${markers ? ` ${markers} deletion markers saved.` : ''}`;
 }

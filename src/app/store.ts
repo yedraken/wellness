@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_BANDS, DEFAULT_GYM, readGym } from '../core/equipment';
 import { setOwnExercises } from '../core/exercises';
-import { merge, sameRecords, scrub } from '../core/merge';
+import { incomingChanges, merge, scrub } from '../core/merge';
 import { applyPreset, catchUp, oldDefault, type NotifySettings } from '../core/notify';
 import { setOwnPlans, type Plan } from '../core/plans';
 import { sampleRecords } from '../core/sample';
@@ -88,16 +88,32 @@ export function restore(id: string): void {
 }
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 export const allRecords = () => [...recs.values()];
-/** Folds in entries from a file or another device. Returns true if anything here changed. */
-export async function mergeIn(other: Rec[]): Promise<boolean> {
-  if (sample) return false;
-  const next = merge(allRecords(), other);
-  if (sameRecords(next, allRecords())) return false;
-  recs = new Map(next.map((r) => [r.id, r]));
-  clock = next.reduce((a, r) => Math.max(a, r.updatedAt), clock);
-  await save(next);
+// Serialize imports. A failed attempt must leave the next retry able to see the same changes.
+let importing = Promise.resolve();
+export function mergeIn(other: Rec[]) {
+  const job = importing.then(() => applyIncoming(other));
+  importing = job.then(() => {}, () => {});
+  return job;
+}
+async function applyIncoming(other: Rec[]) {
+  const target = recs, database = db;
+  if (sample || !database) throw new Error('Local storage is unavailable. Nothing was imported.');
+  const { changed, ...counts } = incomingChanges(target, other);
+  if (!changed.length) return null;
+  // A tap during the transaction gets a newer timestamp and queues its write behind ours.
+  clock = changed.reduce((a, r) => Math.max(a, r.updatedAt), clock);
+  try {
+    await database.transaction('rw', database.records, () => database.records.bulkPut(changed));
+  } catch {
+    throw new Error('Couldn’t save imported entries on this device. Check storage space and retry.');
+  }
+  if (target !== recs) throw new Error('Storage changed during import. Reopen Wellness and check the result.');
+  for (const r of changed) {
+    const local = target.get(r.id);
+    if (!local || local.updatedAt <= r.updatedAt) target.set(r.id, r);
+  }
   emit(false);
-  return true;
+  return counts;
 }
 export async function eraseAll(): Promise<void> {
   recs = new Map(); binned.clear();

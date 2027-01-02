@@ -39,13 +39,28 @@ export function parseDoc(text: string): SyncDoc {
   if (!doc || doc.app !== 'wellness' || !Array.isArray(doc.records)) throw new Error('That isn’t a Wellness backup.');
   if (doc.version !== 1) throw new Error('That backup is from a newer version of the app. Update this device first.');
   // Kinds this version doesn't know are kept, so an older app on another device can't lose what a newer one saved.
-  const records = doc.records.filter((r) => r && typeof r.id === 'string' && typeof r.kind === 'string' && Number.isFinite(r.updatedAt) && r.data && typeof r.data === 'object');
+  const records = doc.records.filter((r) => r && typeof r.id === 'string' && r.id.trim() && typeof r.kind === 'string' && r.kind.trim()
+    && Number.isSafeInteger(r.updatedAt) && r.updatedAt >= 0 && (r.deleted === undefined || typeof r.deleted === 'boolean')
+    && r.data && typeof r.data === 'object' && !Array.isArray(r.data));
+  if (records.length !== doc.records.length) throw new Error('This Wellness backup contains damaged entries. Nothing was imported from it.');
   const devices = Object.fromEntries(Object.entries(doc.devices && typeof doc.devices === 'object' ? doc.devices : {}).filter(([, d]) => d && typeof d.name === 'string' && Number.isFinite(d.at)).map(([id, d]) => [id, { name: d.name.slice(0, 40), at: d.at }]));
   return { ...doc, records, devices };
 }
-/** Deleted entries are kept long enough for every device to hear about them. */
-export const prune = (r: Rec[], now: number) => r.filter((x) => !x.deleted || now - x.updatedAt < 180 * 86_400_000).map(scrub);
-export const toDoc = (records: Rec[], now = Date.now(), devices?: Devices): SyncDoc => ({ app: 'wellness', version: 1, savedAt: now, ...(devices ? { devices } : {}), records: prune(records, now) });
+/** A device can come back after any interval. Keep the scrubbed marker to prevent resurrection. */
+export const toDoc = (records: Rec[], now = Date.now(), devices?: Devices): SyncDoc => ({ app: 'wellness', version: 1, savedAt: now, ...(devices ? { devices } : {}), records: records.map(scrub) });
+
+/** Compare only the winning version per ID, after resolving conflicts and duplicates. */
+export function incomingChanges(current: Map<string, Rec>, incoming: Rec[]) {
+  const changed = merge([...current.values()], incoming).filter((r) => JSON.stringify(r) !== JSON.stringify(current.get(r.id)));
+  let added = 0, updated = 0, removed = 0, markers = 0;
+  for (const r of changed) {
+    const old = current.get(r.id), live = old && !old.deleted;
+    if (r.deleted) { if (live) removed++; else markers++; }
+    else if (live) updated++;
+    else added++;
+  }
+  return { changed, added, updated, removed, markers };
+}
 export const mergeDevices = (a: Devices, b: Devices): Devices => {
   const out = { ...a };
   for (const [id, d] of Object.entries(b)) if (!out[id] || out[id].at < d.at) out[id] = d;
