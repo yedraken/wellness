@@ -1,3 +1,6 @@
+import { Choice } from './bits';
+import { Fly } from './Fly';
+import type { FlyView } from '../core/fly';
 import { MuscleThumb } from './Muscles';
 import { Check, ChevronDown, ExternalLink, Pause, Play, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -102,6 +105,9 @@ export function Trainer(p: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
 }
 function Moving({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
   const id = moveFor(e), s = steps(e), c = coaching(e), rep = useMemo(() => parts(s, movePeriod(id)), [s, id]);
+  const [view, setView] = useState<FlyView>('Front');
+  const dual = id === 'pecdeck' || id === 'revpec';
+  const label = `${e.name}, done well. ${c.see}.`;
   const total = rep.reduce((a, p) => a + p.secs, 0);
   const [on, setOn] = useState(!still()), [slow, setSlow] = useState(false), [x, setX] = useState(0);
   const pos = useRef(0);
@@ -119,7 +125,11 @@ function Moving({ e, swipe }: { e: Exercise; swipe?: (by: 1 | -1) => void }) {
   const start = useRef<[number, number] | null>(null);
   return (
     <div className="floor rounded-md overflow-hidden border border-line" onTouchStart={(ev) => { start.current = (ev.target as HTMLElement).closest('input') ? null : [ev.touches[0].clientX, ev.touches[0].clientY]; }} onTouchEnd={(ev) => { const a = start.current, b = ev.changedTouches[0]; start.current = null; if (a && swipe && Math.abs(b.clientX - a[0]) > 60 && Math.abs(b.clientY - a[1]) < 50) swipe(b.clientX < a[0] ? 1 : -1); }}>
-      <Stage e={e} at={c.watch} t={t} label={`${e.name}, done well. ${c.see}.`} />
+      {dual ? <>
+        <div className="p-2"><Choice<FlyView> label="Viewing angle" value={view} onChange={setView}
+          options={[{ id: 'Front', name: 'Front' }, { id: 'Side', name: 'Side' }, { id: 'Above', name: 'Above' }]} /></div>
+        <Fly view={view} rear={id === 'revpec'} t={t} label={label} />
+      </> : <Stage e={e} at={c.watch} t={t} label={label} />}
       <div className="px-4 pt-2.5 pb-3">
         <div className="flex items-baseline justify-between gap-3" aria-hidden="true"><span className="wide text-[1.5rem]">{say}</span>{breath && <span className="text-soft shrink-0">{breath}</span>}</div>
         <p className="min-h-[2.9em] leading-snug" aria-hidden="true">{p.cue}</p>

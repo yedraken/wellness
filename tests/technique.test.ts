@@ -34,7 +34,7 @@ describe('moving pictures', () => {
     const bad = new Set<string>();
     for (const e of EXERCISES) for (const not of [undefined, ...coaching(e).faults.map((f) => f.not)]) for (const t of [0, 0.25, 0.5, 0.75, 1]) for (const s of frame(e, t, undefined, not)) {
       const pts = s.k === 'path' ? s.pts : s.k === 'line' ? [[s.x1, s.y1], [s.x2, s.y2]] : [[s.x, s.y]];
-      for (const [x, y] of pts) { expect(Number.isFinite(x + y)).toBe(true); if (x < -2 || x > 202 || y < -26 || y > (not ? 159 : 157)) bad.add(`${moveFor(e)}${not ? ' wrong' : ''} ${Math.round(x)},${Math.round(y)}`); }
+      for (const [x, y] of pts) { if (!Number.isFinite(x + y) || x < -2 || x > 202 || y < -26 || y > (not ? 159 : 157)) bad.add(`${moveFor(e)}${not ? ' wrong' : ''} ${Math.round(x)},${Math.round(y)}`); }
     }
     expect([...bad]).toEqual([]);
   }, 40_000);
